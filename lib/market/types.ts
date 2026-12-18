@@ -14,6 +14,8 @@ export type SourceRef = { provider: string; ticker: string };
 export type Instrument = {
   symbol: string; nameFa: string; market: Market; quote: "USDT" | "IRT" | "USD";
   decimals: number; sources: SourceRef[]; tradingHours: "24x7" | "tse";
+  /** Only these timeframes exist (end-of-day sources). Default: all. */
+  timeframes?: Timeframe[];
 };
 
 /** A swappable data source (spec §2: every source must be replaceable). */

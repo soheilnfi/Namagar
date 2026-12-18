@@ -26,7 +26,7 @@ export type Tool = "cursor" | "trend" | "ray" | "hline" | "vline" | "rect" | "fi
 export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: { t: number; p: number }; b: { t: number; p: number } };
 export type HoverInfo = { candle: Candle; index: number; values: { label: string; color: string; value: number }[] } | null;
 
-const AXIS_W = 70, TIME_H = 26, STUDY_H = 110, PAD_TOP = 8;
+const TIME_H = 26, STUDY_H = 110, PAD_TOP = 8;
 const OVERLAY_COLORS = ["#2962ff", "#ff9800", "#e91e63", "#00bcd4", "#9c27b0"];
 export { OVERLAY_COLORS };
 
@@ -118,7 +118,8 @@ export class ChartEngine {
   }
 
   // ---- geometry ----
-  private get plotW() { return this.w - AXIS_W; }
+  private axisW = 70;
+  private get plotW() { return this.w - this.axisW; }
   private get mainH() { return this.h - TIME_H - this.studies.length * STUDY_H; }
   private idxToX(i: number) { const n = this.view.length; return this.plotW - (n - 1 - i + this.offset) * this.spacing - this.spacing / 2; }
   private xToIdx(x: number) { const n = this.view.length; return n - 1 + this.offset - (this.plotW - this.spacing / 2 - x) / this.spacing; }
@@ -187,6 +188,9 @@ export class ChartEngine {
     if (!Number.isFinite(min)) { min = 0; max = 1; }
     const pad = (max - min) * 0.08 || Math.abs(max) * 0.01 || 1;
     this.range = this.priceLock ?? { min: min - pad, max: max + pad };
+    // price axis grows to fit the widest label (rial figures are long)
+    const widest = Math.max(ctx.measureText(this.opts.formatPrice(this.range.max)).width, ctx.measureText(this.opts.formatPrice(this.range.min)).width);
+    this.axisW = Math.max(60, Math.ceil(widest + 18));
 
     const mainH = this.mainH, pw = this.plotW;
     // grid + price axis ticks
@@ -209,7 +213,7 @@ export class ChartEngine {
     for (const s of this.studies) { this.drawStudy(s, closes, a, b, top); top += STUDY_H; }
 
     // axes
-    ctx.fillStyle = T.bg; ctx.fillRect(pw, 0, AXIS_W, this.h); ctx.fillRect(0, this.h - TIME_H, this.w, TIME_H);
+    ctx.fillStyle = T.bg; ctx.fillRect(pw, 0, this.axisW, this.h); ctx.fillRect(0, this.h - TIME_H, this.w, TIME_H);
     ctx.strokeStyle = T.border; ctx.beginPath();
     ctx.moveTo(pw + 0.5, 0); ctx.lineTo(pw + 0.5, this.h); ctx.moveTo(0, this.h - TIME_H + 0.5); ctx.lineTo(this.w, this.h - TIME_H + 0.5);
     for (let k = 0; k < this.studies.length; k++) { const y = mainH + k * STUDY_H + 0.5; ctx.moveTo(0, y); ctx.lineTo(this.w, y); }
@@ -364,7 +368,7 @@ export class ChartEngine {
   }
 
   private axisLabel(y: number, text: string, bg: string, fg: string) {
-    const { ctx } = this; ctx.fillStyle = bg; ctx.fillRect(this.plotW + 1, y - 10, AXIS_W - 1, 20);
+    const { ctx } = this; ctx.fillStyle = bg; ctx.fillRect(this.plotW + 1, y - 10, this.axisW - 1, 20);
     ctx.fillStyle = fg; ctx.textAlign = "left"; ctx.fillText(text, this.plotW + 8, y);
   }
 
@@ -379,8 +383,17 @@ export class ChartEngine {
   private pt(e: PointerEvent | WheelEvent) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   private toTP(x: number, y: number) { return { t: this.idxToT(this.xToIdx(x)), p: this.yToP(y) }; }
 
+  private touches = new Map<number, { x: number; y: number }>();
+  private pinch: { dist: number; spacing: number } | null = null;
   private onMove = (e: PointerEvent) => {
     const p = this.pt(e); this.mouse = p;
+    if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, p);
+    if (this.pinch && this.touches.size === 2) {
+      const [a, b] = [...this.touches.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      this.zoomAt((a.x + b.x) / 2, (this.pinch.spacing * d) / this.pinch.dist / this.spacing);
+      return;
+    }
     if (this.drag) {
       const dx = p.x - this.drag.x;
       this.offset = Math.max(-this.view.length + 5, Math.min(this.view.length, this.drag.offset + dx / this.spacing));
@@ -391,6 +404,14 @@ export class ChartEngine {
   };
   private onDown = (e: PointerEvent) => {
     const p = this.pt(e);
+    if (e.pointerType === "touch") {
+      this.touches.set(e.pointerId, p);
+      if (this.touches.size === 2) {
+        const [a, b] = [...this.touches.values()];
+        this.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, spacing: this.spacing }; this.drag = null;
+        return;
+      }
+    }
     if (this.tool !== "cursor" && p.x < this.plotW && p.y < this.mainH) {
       const tp = this.toTP(p.x, p.y);
       if (this.pending) { this.pending.b = tp; this.commit(); return; }
@@ -406,7 +427,11 @@ export class ChartEngine {
     this.drawings = [...this.drawings, this.pending]; this.pending = null;
     this.opts.onDrawingsChange?.(this.drawings); this.request();
   }
-  private onUp = () => { this.drag = null; };
+  private onUp = (e: PointerEvent) => {
+    this.drag = null;
+    if (this.touches.delete(e.pointerId) && this.touches.size < 2) this.pinch = null;
+    if (e.pointerType === "touch" && !this.pending) { this.mouse = null; this.lastHover = -2; this.request(); }
+  };
   private onLeave = () => { this.mouse = null; this.lastHover = -2; this.request(); };
   private onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && this.pending) { this.pending = null; this.request(); }
@@ -414,14 +439,15 @@ export class ChartEngine {
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.offset = Math.max(-this.view.length + 5, Math.min(this.view.length, this.offset - e.deltaX / this.spacing)); this.request(); return; }
-    const p = this.pt(e); const anchor = this.xToIdx(p.x);
-    const f = Math.exp(-e.deltaY * 0.0015);
-    this.spacing = Math.max(1.5, Math.min(60, this.spacing * f));
-    // keep the bar under the cursor fixed
-    const n = this.view.length;
-    this.offset = (this.plotW - this.spacing / 2 - p.x) / this.spacing - (n - 1 - anchor);
-    this.request();
+    this.zoomAt(this.pt(e).x, Math.exp(-e.deltaY * 0.0015));
   };
+  /** Zoom by factor, keeping the bar under x fixed. */
+  private zoomAt(x: number, factor: number) {
+    const anchor = this.xToIdx(x);
+    this.spacing = Math.max(1.5, Math.min(60, this.spacing * factor));
+    this.offset = (this.plotW - this.spacing / 2 - x) / this.spacing - (this.view.length - 1 - anchor);
+    this.request();
+  }
   clearDrawings() { this.drawings = []; this.opts.onDrawingsChange?.([]); this.request(); }
 }
 

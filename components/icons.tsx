@@ -18,6 +18,7 @@ const P: Record<string, string> = {
   vline: "M9 1v16",
   rect: "M3 4h12v10H3z",
   fib: "M2 3h14M2 7h14M2 10h14M2 15h14",
+  list: "M6 4h10M6 9h10M6 14h10M2 4h.01M2 9h.01M2 14h.01",
   trash: "M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11",
 };
 export function Icon({ n, size = 18 }: { n: string; size?: number }) {

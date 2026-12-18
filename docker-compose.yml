@@ -1,7 +1,27 @@
+# Production-like stack. Font file must be in public/fonts before `docker compose build`.
 services:
   db:
     image: timescale/timescaledb:latest-pg16
-    environment: { POSTGRES_USER: namagar, POSTGRES_PASSWORD: namagar, POSTGRES_DB: namagar }
-    ports: ["5432:5432"]
+    environment: { POSTGRES_USER: namagar, POSTGRES_PASSWORD: "${DB_PASSWORD:-namagar}", POSTGRES_DB: namagar }
     volumes: [dbdata:/var/lib/postgresql/data]
+    restart: unless-stopped
+  web:
+    build: .
+    image: namagar-web:latest
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
+    ports: ["3300:3300"]
+    depends_on: [db]
+    restart: unless-stopped
+  migrate:
+    image: namagar-web:latest
+    command: ["node", "jobs/migrate.mjs"]
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar" }
+    depends_on: [db]
+    restart: "no"
+  ingest:
+    image: namagar-web:latest
+    command: ["node", "jobs/ingest.mjs"]
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar" }
+    depends_on: [db, web]
+    restart: unless-stopped
 volumes: { dbdata: {} }

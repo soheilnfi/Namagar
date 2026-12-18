@@ -55,7 +55,8 @@ class Feed {
         for (const c of s.candles) this.emit({ type: "bar", candle: c, source: s.source, live: false });
       } catch {}
     };
-    tick(); this.timer = setInterval(tick, 10_000);
+    const eod = !!findInstrument(this.symbol)?.timeframes;
+    tick(); this.timer = setInterval(tick, eod ? 5 * 60_000 : 10_000);
   }
   private stopPoll() { if (this.timer) clearInterval(this.timer); this.timer = null; }
 

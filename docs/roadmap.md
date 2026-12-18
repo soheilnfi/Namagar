@@ -6,12 +6,14 @@
 - [x] Own chart engine: 5 chart types, volume, SMA/EMA/BB, RSI/MACD, 6 drawing tools, log scale, dark/light
 - [x] Account (email), sessions, server-synced watchlist
 - [x] Archive candles in Postgres; serve the archive when every source is down
-- [ ] Background ingest job (fill history without a viewer)
+- [x] Background ingest job (`npm run ingest`, 15 min rounds) + `/api/health` feed freshness
 - [x] Live prices: shared upstream WebSocket per symbol → SSE to browsers, polling fallback, gap refill on reconnect
-- [ ] More data: TSE end-of-day, global FX, Iranian gold coin and gold gram
+- [x] Iranian data: Wallex as second toman source; coin, 18k gram, mesghal, free USD/EUR (tgju, end of day)
+- [~] TSE end-of-day (tsetmc provider written; reachable only from Iran, untested)
 - [x] Save chart settings and drawings per account (local work uploaded on first sign-in)
-- [ ] Mobile layout polish, PWA
-- [ ] CI, Docker image, deploy target, monitoring of feed freshness
+- [x] Mobile layout (bottom bar, tool strip, pinch zoom) and installable PWA with offline page
+- [x] CI (GitHub Actions), Docker image + compose (db, migrate, web, ingest)
+- [ ] Choose the Iranian host and deploy; uptime alert on `/api/health`
 Exit: smooth chart with correct data on mobile and desktop.
 
 ## Phase 1 — usable product

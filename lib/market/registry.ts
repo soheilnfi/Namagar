@@ -3,19 +3,26 @@ import { TF_SECONDS } from "./types";
 import { findInstrument } from "./instruments";
 import { binance } from "./providers/binance";
 import { nobitex } from "./providers/nobitex";
+import { wallex } from "./providers/wallex";
+import { tgju } from "./providers/tgju";
+import { tsetmc } from "./providers/tsetmc";
 import { saveCandles, loadCandles } from "../server/candleStore";
 
-const PROVIDERS: Record<string, Provider> = { binance, nobitex };
+const PROVIDERS: Record<string, Provider> = { binance, nobitex, wallex, tgju, tsetmc };
 const cache = new Map<string, { at: number; v: SeriesResult }>();
+/** Per-provider health, for monitoring feed freshness. */
+export const health: Record<string, { lastOk?: number; lastError?: { at: number; message: string } }> = {};
 const TTL = (tf: Timeframe) => Math.min(30_000, TF_SECONDS[tf] * 250);
+const EOD_TTL = 10 * 60_000;
 
 /** Tries each source in order; a dead source falls through to the next (spec §2). */
 export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Promise<SeriesResult> {
   const inst = findInstrument(symbol);
   if (!inst) throw new Error("unknown symbol");
+  if (inst.timeframes && !inst.timeframes.includes(tf)) throw new Error("timeframe not available for this symbol");
   const key = `${inst.symbol}:${tf}:${limit}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL(tf)) return hit.v;
+  if (hit && Date.now() - hit.at < (inst.timeframes ? EOD_TTL : TTL(tf))) return hit.v;
   const errors: string[] = [];
   for (const src of inst.sources) {
     const p = PROVIDERS[src.provider];
@@ -23,11 +30,15 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
     try {
       const candles = await p.candles(src.ticker, tf, limit);
       if (!candles.length) throw new Error("empty");
-      const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: "delayed", asOf: Math.floor(Date.now() / 1000) };
+      (health[p.id] ??= {}).lastOk = Date.now();
+      const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: inst.timeframes ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) };
       cache.set(key, { at: Date.now(), v });
       saveCandles(inst.symbol, tf, candles, p.id).catch((e) => console.error("candle archive", e.message));
       return v;
-    } catch (e) { errors.push(`${src.provider}: ${(e as Error).message}`); }
+    } catch (e) {
+      errors.push(`${src.provider}: ${(e as Error).message}`);
+      (health[src.provider] ??= {}).lastError = { at: Date.now(), message: (e as Error).message };
+    }
   }
   if (hit) return hit.v; // stale beats nothing; asOf tells the user how old
   const archived = await loadCandles(inst.symbol, tf, limit).catch(() => null);

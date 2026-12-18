@@ -12,7 +12,19 @@ echo "DATABASE_URL=postgres://localhost/namagar" > .env.local
 DATABASE_URL=postgres://localhost/namagar npm run migrate
 npm run dev        # http://localhost:3300
 npm test
+npm run ingest   # background job: fills the candle archive every 15 min
 ```
+
+## Deploy (Docker)
+
+```bash
+cp ~/path/IRANYekanXVF.ttf public/fonts/   # licensed font, not in git
+DB_PASSWORD=... docker compose up -d db
+DB_PASSWORD=... docker compose run --rm migrate
+DB_PASSWORD=... docker compose up -d web ingest
+```
+
+Health and feed freshness: `GET /api/health`. Toman sources (Nobitex, Wallex, tgju, tsetmc) should be fetched from a server in Iran; tsetmc answers only Iranian IPs.
 
 Dev test account (local DB only): see `docs/dev-seed.md`.
 

@@ -32,7 +32,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ChartEngine | null>(null);
   const [prefs, setPrefs] = useLocal<Prefs>("ng.prefs", DEFAULT_PREFS);
-  const [tf, setTf] = useLocal<Timeframe>("ng.tf", "1D");
+  const [tfPref, setTf] = useLocal<Timeframe>("ng.tf", "1D");
+  const tf: Timeframe = inst.timeframes && !inst.timeframes.includes(tfPref) ? inst.timeframes[0] : tfPref;
   const [type, setType] = useLocal<ChartType>("ng.type", "candles");
   const [overlays, setOverlays] = useLocal<Overlay[]>("ng.overlays", [{ id: "ema20", kind: "ema", period: 20, color: OVERLAY_COLORS[1] }]);
   const [studies, setStudies] = useLocal<Study[]>("ng.studies", [{ id: "rsi", kind: "rsi" }]);
@@ -46,6 +47,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [menu, setMenu] = useState<null | "type" | "ind" | "settings" | "account">(null);
   const [search, setSearch] = useState(false);
+  const [mobile, setMobile] = useState<"chart" | "watch">("chart");
+  const [mTools, setMTools] = useState(false);
   const prefsRef = useRef(prefs); prefsRef.current = prefs;
   const drawingsRef = useRef(drawings); drawingsRef.current = drawings;
   const dec = inst.decimals;
@@ -91,7 +94,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     es.addEventListener("bar", (m) => {
       const e = JSON.parse((m as MessageEvent).data);
       engine.current?.update(e.candle);
-      setSeries((s) => s && { ...s, source: e.source, freshness: e.live ? "live" : "delayed", asOf: Math.floor(Date.now() / 1000) });
+      setSeries((s) => s && { ...s, source: e.source, freshness: e.live ? "live" : s.freshness === "eod" ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) });
     });
     es.addEventListener("status", (m) => setLive(JSON.parse((m as MessageEvent).data).live));
     es.onopen = () => { if (dropped) { dropped = false; load(false); } };
@@ -115,9 +118,9 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const put = (body: unknown) => fetch("/api/layout", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   useEffect(() => {
     if (!user || loaded.current !== inst.symbol) return;
-    const id = setTimeout(() => put({ settings: { tf, type, overlays, studies, logScale } }), 800);
+    const id = setTimeout(() => put({ settings: { tf: tfPref, type, overlays, studies, logScale } }), 800);
     return () => clearTimeout(id);
-  }, [user, inst.symbol, tf, type, overlays, studies, logScale]);
+  }, [user, inst.symbol, tfPref, type, overlays, studies, logScale]);
   useEffect(() => {
     if (!user || loaded.current !== inst.symbol) return;
     const id = setTimeout(() => put({ symbol: inst.symbol, drawings }), 800);
@@ -167,13 +170,15 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const stale = series ? Date.now() / 1000 - series.asOf > 120 : false;
 
   return (
-    <div className="ws" onClick={() => setMenu(null)}>
+    <div className={`ws ${mobile === "watch" ? "m-watch" : ""} ${mTools ? "m-tools" : ""}`} onClick={() => setMenu(null)}>
       <header className="topbar" onClick={(e) => e.stopPropagation()}>
         <span className="brand">نماگر</span>
         <button className="tb-btn sym-btn" onClick={() => setSearch(true)}><Icon n="search" /><span className="ltr">{inst.symbol}</span></button>
         <button className="tb-btn hide-sm" title="افزودن به واچ‌لیست" onClick={() => !watch.includes(inst.symbol) && saveWatch([...watch, inst.symbol])}><Icon n="plus" /></button>
         <span className="sep" />
-        {TIMEFRAMES.map((t) => <button key={t} className={`tb-btn ${t === tf ? "on" : ""}`} onClick={() => setTf(t)} title={t}>{TF_FA[t]}</button>)}
+        {TIMEFRAMES.map((t) => { const off = !!inst.timeframes && !inst.timeframes.includes(t); return (
+          <button key={t} className={`tb-btn ${t === tf ? "on" : ""}`} disabled={off} style={off ? { opacity: 0.3, cursor: "default" } : undefined}
+            onClick={() => setTf(t)} title={off ? "این نماد فقط دیتای پایان‌روز دارد" : t}>{TF_FA[t]}</button>); })}
         <span className="sep" />
         <div style={{ position: "relative" }}>
           <button className="tb-btn" onClick={() => setMenu(menu === "type" ? null : "type")}><Icon n={TYPES.find((t) => t.id === type)!.icon} /></button>
@@ -220,7 +225,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
 
       <div className="body" dir="ltr">
         <nav className="lefttools">
-          {TOOLS.map((t) => <button key={t.id} className={`tool ${tool === t.id ? "on" : ""}`} title={t.fa} onClick={() => setTool(t.id)}><Icon n={t.icon} /></button>)}
+          {TOOLS.map((t) => <button key={t.id} className={`tool ${tool === t.id ? "on" : ""}`} title={t.fa} onClick={() => { setTool(t.id); setMTools(false); }}><Icon n={t.icon} /></button>)}
           <span style={{ height: 8 }} />
           <button className="tool" title="پاک‌کردن همه‌ی رسم‌ها" onClick={() => engine.current?.clearDrawings()}><Icon n="trash" /></button>
         </nav>
@@ -263,13 +268,20 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       </div>
 
       <footer className="status">
-        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{err ? "قطع از منبع" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
+        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{err ? "قطع از منبع" : series?.freshness === "eod" ? "پایان‌روز" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
         <span>منبع: <span className="ltr">{series?.source ?? "—"}</span></span>
         <span>آخرین به‌روزرسانی: {series ? fmtDateTime(series.asOf, prefs) : "—"}</span>
         <span className="hide-sm">وقت تهران</span>
         <span style={{ flex: 1 }} />
         <span className="hide-sm">{tool !== "cursor" ? "برای لغو رسم، Esc را بزنید" : "برای بزرگ‌نمایی، چرخ ماوس · برای بازنشانی، دوبار کلیک"}</span>
       </footer>
+
+      <nav className="mnav">
+        <button className={mobile === "chart" ? "on" : ""} onClick={() => setMobile("chart")}><Icon n="candles" />چارت</button>
+        <button className={mTools ? "on" : ""} onClick={() => { setMobile("chart"); setMTools(!mTools); }}><Icon n="trend" />رسم</button>
+        <button className={mobile === "watch" ? "on" : ""} onClick={() => { setMobile("watch"); setMTools(false); }}><Icon n="list" />واچ‌لیست</button>
+        <button onClick={() => setSearch(true)}><Icon n="search" />جست‌وجو</button>
+      </nav>
 
       {search && <SymbolSearch instruments={instruments} quotes={quotes} prefs={prefs} onClose={() => setSearch(false)}
         onPick={(s, add) => { setSearch(false); if (add && !watch.includes(s)) saveWatch([...watch, s]); else router.push(`/chart/${s}`); }} />}
@@ -294,7 +306,7 @@ function SymbolSearch({ instruments, onPick, onClose }: { instruments: Instrumen
             if (e.key === "Enter" && list[act]) onPick(list[act].symbol, false);
           }} />
         <div style={{ display: "flex", gap: 4, padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
-          {["all", "crypto", "gold", "fx"].map((m) => <button key={m} className={`tb-btn ${mk === m ? "on" : ""}`} style={{ height: 26 }} onClick={() => setMk(m)}>{m === "all" ? "همه" : MARKET_FA[m as Instrument["market"]]}</button>)}
+          {["all", "crypto", "gold", "fx", "stock"].map((m) => <button key={m} className={`tb-btn ${mk === m ? "on" : ""}`} style={{ height: 26 }} onClick={() => setMk(m)}>{m === "all" ? "همه" : MARKET_FA[m as Instrument["market"]]}</button>)}
         </div>
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
           {list.map((i, k) => (

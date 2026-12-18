@@ -10,3 +10,6 @@
 8. **Live prices over SSE, not WebSocket, to the browser.** Next.js route handlers can stream SSE natively; it reconnects by itself and passes Iranian proxies on plain HTTPS. Upstream, one WebSocket per (symbol, timeframe) is shared by all viewers and closed 30 s after the last one leaves. Single-process hub for now; move to Redis pub/sub when running more than one instance.
 9. **Candle archive** in Postgres (`candles`, NUMERIC prices). Every fetch is upserted; when all sources fail the archive is served, marked with its source and age.
 10. **Never run `next build` in the dev folder while `next dev` runs**: it overwrites `.next` and the dev pages lose CSS/JS.
+11. **tgju is an unofficial source.** Its public JSON is used for coin, gold gram and free-market currency end-of-day bars until a licensed feed is signed (spec §20). It is listed as a replaceable provider; swap it by changing `sources` in `lib/market/instruments.ts`.
+12. **End-of-day instruments declare `timeframes: ["1D","1W"]`**; the UI disables the rest and the live hub polls them every 5 min.
+13. **Background jobs are bundled with esbuild** (`npm run build:jobs` → `dist/*.mjs`) so the production image runs them with plain Node.
