@@ -1,0 +1,7 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment: { POSTGRES_USER: namagar, POSTGRES_PASSWORD: namagar, POSTGRES_DB: namagar }
+    ports: ["5432:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+volumes: { dbdata: {} }

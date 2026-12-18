@@ -1,0 +1,19 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@/lib/server/db";
+import { verifyPassword, createSession } from "@/lib/server/auth";
+import { bad, ip, limited, sameOrigin } from "@/lib/server/http";
+
+const Body = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+export async function POST(req: NextRequest) {
+  if (!sameOrigin(req)) return bad("forbidden", 403);
+  const p = Body.safeParse(await req.json().catch(() => null));
+  if (!p.success) return bad("ایمیل و رمز را وارد کنید");
+  if (limited(`login:${ip(req)}`, 20, 900_000) || limited(`login:${p.data.email.toLowerCase()}`, 8, 900_000)) return bad("تعداد تلاش زیاد است؛ ۱۵ دقیقه بعد امتحان کنید", 429);
+  const r = await db.query("SELECT id,password_hash FROM users WHERE email=lower($1)", [p.data.email]);
+  const u = r.rows[0];
+  // same message either way: no account enumeration
+  if (!u || !(await verifyPassword(p.data.password, u.password_hash))) return bad("ایمیل یا رمز نادرست است", 401);
+  await createSession(Number(u.id));
+  return NextResponse.json({ ok: true });
+}

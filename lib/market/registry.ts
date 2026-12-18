@@ -1,0 +1,38 @@
+import type { Provider, SeriesResult, Timeframe, Quote } from "./types";
+import { TF_SECONDS } from "./types";
+import { findInstrument } from "./instruments";
+import { binance } from "./providers/binance";
+import { nobitex } from "./providers/nobitex";
+
+const PROVIDERS: Record<string, Provider> = { binance, nobitex };
+const cache = new Map<string, { at: number; v: SeriesResult }>();
+const TTL = (tf: Timeframe) => Math.min(30_000, TF_SECONDS[tf] * 250);
+
+/** Tries each source in order; a dead source falls through to the next (spec §2). */
+export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Promise<SeriesResult> {
+  const inst = findInstrument(symbol);
+  if (!inst) throw new Error("unknown symbol");
+  const key = `${inst.symbol}:${tf}:${limit}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL(tf)) return hit.v;
+  const errors: string[] = [];
+  for (const src of inst.sources) {
+    const p = PROVIDERS[src.provider];
+    if (!p) continue;
+    try {
+      const candles = await p.candles(src.ticker, tf, limit);
+      if (!candles.length) throw new Error("empty");
+      const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: "delayed", asOf: Math.floor(Date.now() / 1000) };
+      cache.set(key, { at: Date.now(), v });
+      return v;
+    } catch (e) { errors.push(`${src.provider}: ${(e as Error).message}`); }
+  }
+  if (hit) return hit.v; // stale beats nothing; asOf tells the user how old
+  throw new Error(`no source available (${errors.join("; ")})`);
+}
+
+export async function getQuote(symbol: string): Promise<Quote> {
+  const s = await getSeries(symbol, "1D", 2);
+  const [prev, last] = s.candles.length > 1 ? s.candles.slice(-2) : [s.candles[0], s.candles[0]];
+  return { symbol: s.symbol, last: last.c, changePct: prev.c ? ((last.c - prev.c) / prev.c) * 100 : 0, source: s.source, freshness: s.freshness, asOf: s.asOf };
+}
