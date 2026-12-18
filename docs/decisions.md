@@ -13,3 +13,7 @@
 11. **tgju is an unofficial source.** Its public JSON is used for coin, gold gram and free-market currency end-of-day bars until a licensed feed is signed (spec §20). It is listed as a replaceable provider; swap it by changing `sources` in `lib/market/instruments.ts`.
 12. **End-of-day instruments declare `timeframes: ["1D","1W"]`**; the UI disables the rest and the live hub polls them every 5 min.
 13. **Background jobs are bundled with esbuild** (`npm run build:jobs` → `dist/*.mjs`) so the production image runs them with plain Node.
+14. **Plan limits are checked inside the INSERT** (`... WHERE (SELECT count(*) ...) < limit`), so parallel requests cannot pass a cap.
+15. **Payments**: price from `lib/billing/plans.ts` on the server; callback ignores the browser's Status for success and verifies with Zarinpal using the stored amount; `UPDATE ... WHERE status='pending'` applies a payment once. No auto-renewal (spec §15).
+16. **Portfolio encryption**: AES-256-GCM, key `PORTFOLIO_KEY`, AAD binds each ciphertext to its row id so rows can't be swapped. Amounts are computed in the app after decryption.
+17. **Push endpoints are restricted to known push services**, because the server POSTs to them (SSRF guard). Webhooks are not offered yet.

@@ -1,0 +1,29 @@
+import type { PoolClient } from "pg";
+import { planById, type PlanId } from "./plans";
+
+/**
+ * New expiry when buying `months` of `plan`. Same plan: extend. Different plan:
+ * the unused value of the old plan becomes days of the new one (pro-rata).
+ */
+export function newExpiry(now: Date, current: { plan: PlanId; expiresAt: Date } | null, plan: PlanId, months: number): Date {
+  const day = 864e5; let start = now.getTime(); let bonusDays = 0;
+  if (current && current.expiresAt.getTime() > start) {
+    if (current.plan === plan) start = current.expiresAt.getTime();
+    else {
+      const left = (current.expiresAt.getTime() - start) / day;
+      const oldDaily = (planById(current.plan)?.monthlyToman ?? 0) / 30, newDaily = (planById(plan)?.monthlyToman ?? 1) / 30;
+      bonusDays = (left * oldDaily) / newDaily;
+    }
+  }
+  return new Date(start + (months * 30 + bonusDays) * day);
+}
+
+/** Applies a verified payment exactly once (status guard + row lock). */
+export async function applyPayment(c: PoolClient, paymentId: string, refId: string, cardPan?: string): Promise<boolean> {
+  const p = (await c.query("UPDATE payments SET status='paid', ref_id=$2, card_pan=$3, paid_at=now() WHERE id=$1 AND status='pending' RETURNING user_id, plan, months", [paymentId, refId, cardPan ?? null])).rows[0];
+  if (!p) return false;
+  const cur = (await c.query("SELECT plan, expires_at FROM subscriptions WHERE user_id=$1 FOR UPDATE", [p.user_id])).rows[0];
+  const exp = newExpiry(new Date(), cur ? { plan: cur.plan, expiresAt: cur.expires_at } : null, p.plan, p.months);
+  await c.query("INSERT INTO subscriptions(user_id,plan,expires_at) VALUES($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET plan=EXCLUDED.plan, expires_at=EXCLUDED.expires_at, updated_at=now()", [p.user_id, p.plan, exp]);
+  return true;
+}

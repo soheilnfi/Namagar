@@ -1,0 +1,64 @@
+// Visual screener (spec §6): metrics per symbol + nested AND/OR conditions.
+import { z } from "zod";
+import { rsi, sma } from "../chart/indicators";
+import type { Candle } from "../market/types";
+
+export const METRICS = {
+  price: { fa: "قیمت", unit: "" },
+  chg1d: { fa: "تغییر ۱ روزه", unit: "٪" },
+  chg7d: { fa: "تغییر ۷ روزه", unit: "٪" },
+  chg30d: { fa: "تغییر ۳۰ روزه", unit: "٪" },
+  rsi14: { fa: "RSI ۱۴ روزه", unit: "" },
+  distSma20: { fa: "فاصله از میانگین ۲۰", unit: "٪" },
+  distSma50: { fa: "فاصله از میانگین ۵۰", unit: "٪" },
+  distSma200: { fa: "فاصله از میانگین ۲۰۰", unit: "٪" },
+  volRatio: { fa: "حجم به میانگین ۲۰ روز", unit: "×" },
+  fromHigh52: { fa: "فاصله از سقف ۵۲ هفته", unit: "٪" },
+  fromLow52: { fa: "فاصله از کف ۵۲ هفته", unit: "٪" },
+  bubble: { fa: "حباب (سکه و طلا)", unit: "٪" },
+} as const;
+export type Metric = keyof typeof METRICS;
+export type Metrics = Partial<Record<Metric, number>>;
+
+export type Cond = { metric: Metric; op: ">" | "<"; value: number };
+export type Group = { op: "and" | "or"; items: (Cond | Group)[] };
+const CondS = z.object({ metric: z.enum(Object.keys(METRICS) as [Metric, ...Metric[]]), op: z.enum([">", "<"]), value: z.number().finite() });
+export const GroupS: z.ZodType<Group> = z.lazy(() => z.object({ op: z.enum(["and", "or"]), items: z.array(z.union([CondS, GroupS])).max(40) }));
+
+export const isGroup = (x: Cond | Group): x is Group => "items" in x;
+export function countConds(g: Group, depth = 0): number {
+  if (depth > 3) return Infinity; // nesting cap
+  return g.items.reduce((n, x) => n + (isGroup(x) ? countConds(x, depth + 1) : 1), 0);
+}
+/** Missing metric → condition is false (e.g. bubble for a non-gold symbol). */
+export function matches(g: Group, m: Metrics): boolean {
+  if (!g.items.length) return true;
+  const r = g.items.map((x) => (isGroup(x) ? matches(x, m) : m[x.metric] != null && (x.op === ">" ? m[x.metric]! > x.value : m[x.metric]! < x.value)));
+  return g.op === "and" ? r.every(Boolean) : r.some(Boolean);
+}
+
+const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : NaN);
+const fin = (n: number) => (Number.isFinite(n) ? n : undefined);
+/** Metrics from daily candles (oldest first). */
+export function computeMetrics(c: Candle[]): Metrics {
+  if (c.length < 2) return {};
+  const close = c.map((x) => x.c); const n = close.length; const last = close[n - 1];
+  const back = (k: number) => (n > k ? close[n - 1 - k] : NaN);
+  const s = (p: number) => sma(close, p)[n - 1];
+  const vol = c.map((x) => x.v); const vAvg = n > 21 ? vol.slice(n - 21, n - 1).reduce((a, b) => a + b, 0) / 20 : NaN;
+  const yr = c.slice(-365); const hi = Math.max(...yr.map((x) => x.h)); const lo = Math.min(...yr.map((x) => x.l));
+  return {
+    price: last, chg1d: fin(pct(last, back(1))), chg7d: fin(pct(last, back(7))), chg30d: fin(pct(last, back(30))),
+    rsi14: fin(rsi(close, 14)[n - 1]), distSma20: fin(pct(last, s(20))), distSma50: fin(pct(last, s(50))), distSma200: fin(pct(last, s(200))),
+    volRatio: vAvg ? fin(vol[n - 1] / vAvg) : undefined, fromHigh52: fin(pct(last, hi)), fromLow52: fin(pct(last, lo)),
+  };
+}
+
+export const PRESETS: { id: string; fa: string; group: Group }[] = [
+  { id: "oversold", fa: "اشباع فروش (RSI زیر ۳۰)", group: { op: "and", items: [{ metric: "rsi14", op: "<", value: 30 }] } },
+  { id: "overbought", fa: "اشباع خرید (RSI بالای ۷۰)", group: { op: "and", items: [{ metric: "rsi14", op: ">", value: 70 }] } },
+  { id: "uptrend", fa: "روند صعودی (بالای میانگین ۵۰ و ۲۰۰)", group: { op: "and", items: [{ metric: "distSma50", op: ">", value: 0 }, { metric: "distSma200", op: ">", value: 0 }] } },
+  { id: "near-high", fa: "نزدیک سقف سالانه (کمتر از ۵٪)", group: { op: "and", items: [{ metric: "fromHigh52", op: ">", value: -5 }] } },
+  { id: "volume", fa: "حجم مشکوک (بیش از ۲ برابر میانگین)", group: { op: "and", items: [{ metric: "volRatio", op: ">", value: 2 }] } },
+  { id: "low-bubble", fa: "سکه و طلای کم‌حباب (زیر ۳٪)", group: { op: "and", items: [{ metric: "bubble", op: "<", value: 3 }] } },
+];

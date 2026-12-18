@@ -200,7 +200,11 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             </div>
           )}
         </div>
+        <a className="tb-btn" href={`/alerts?symbol=${inst.symbol}`} title="هشدار قیمت برای این نماد">⏰<span className="hide-sm">هشدار</span></a>
         <span style={{ flex: 1 }} />
+        <nav className="hide-sm" style={{ display: "flex", gap: 2 }}>
+          <a className="tb-btn" href="/tools/gold">طلا و سکه</a><a className="tb-btn" href="/tools/crypto">تتر</a><a className="tb-btn" href="/screener">فیلتر</a><a className="tb-btn" href="/portfolio">پرتفوی</a>
+        </nav>
         <button className={`tb-btn hide-sm ${logScale ? "on" : ""}`} onClick={() => setLog(!logScale)} title="مقیاس لگاریتمی">log</button>
         <button className="tb-btn" title="تغییر پوسته" onClick={() => setPrefs({ ...prefs, theme: prefs.theme === "dark" ? "light" : "dark" })}><Icon n={prefs.theme === "dark" ? "sun" : "moon"} /></button>
         <div style={{ position: "relative" }}>

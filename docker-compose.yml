@@ -8,6 +8,7 @@ services:
   web:
     build: .
     image: namagar-web:latest
+    env_file: [.env.production]
     environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
     ports: ["3300:3300"]
     depends_on: [db]
@@ -22,6 +23,13 @@ services:
     image: namagar-web:latest
     command: ["node", "jobs/ingest.mjs"]
     environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar" }
+    depends_on: [db, web]
+    restart: unless-stopped
+  alerts:
+    image: namagar-web:latest
+    command: ["node", "jobs/alerts.mjs"]
+    env_file: [.env.production]
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
     depends_on: [db, web]
     restart: unless-stopped
 volumes: { dbdata: {} }

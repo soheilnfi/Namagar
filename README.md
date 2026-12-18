@@ -13,6 +13,7 @@ DATABASE_URL=postgres://localhost/namagar npm run migrate
 npm run dev        # http://localhost:3300
 npm test
 npm run ingest   # background job: fills the candle archive every 15 min
+npm run alerts   # background job: evaluates alerts every 10 s
 ```
 
 ## Deploy (Docker)
@@ -21,12 +22,15 @@ npm run ingest   # background job: fills the candle archive every 15 min
 cp ~/path/IRANYekanXVF.ttf public/fonts/   # licensed font, not in git
 DB_PASSWORD=... docker compose up -d db
 DB_PASSWORD=... docker compose run --rm migrate
-DB_PASSWORD=... docker compose up -d web ingest
+cp .env.example .env.production   # fill VAPID, PORTFOLIO_KEY, ZARINPAL_MERCHANT, PUBLIC_URL
+DB_PASSWORD=... docker compose up -d web ingest alerts
 ```
 
 Health and feed freshness: `GET /api/health`. Toman sources (Nobitex, Wallex, tgju, tsetmc) should be fetched from a server in Iran; tsetmc answers only Iranian IPs.
 
-Dev test account (local DB only): see `docs/dev-seed.md`.
+Dev test account (local DB only): see `docs/dev-seed.md`. Without `ZARINPAL_MERCHANT`, development uses a mock gateway (`/api/billing/mock`, disabled in production).
+
+**`PORTFOLIO_KEY` encrypts every portfolio. Back it up outside the server: losing it makes all portfolios unreadable.**
 
 ## Layout
 

@@ -54,3 +54,14 @@ export async function getQuote(symbol: string): Promise<Quote> {
   const [prev, last] = s.candles.length > 1 ? s.candles.slice(-2) : [s.candles[0], s.candles[0]];
   return { symbol: s.symbol, last: last.c, changePct: prev.c ? ((last.c - prev.c) / prev.c) * 100 : 0, source: s.source, freshness: s.freshness, asOf: s.asOf };
 }
+
+/** Latest price from one specific source (for cross-exchange tables). Cached 20 s. */
+const lastCache = new Map<string, { at: number; v: number }>();
+export async function providerLast(provider: string, ticker: string): Promise<number> {
+  const key = `${provider}:${ticker}`; const hit = lastCache.get(key);
+  if (hit && Date.now() - hit.at < 20_000) return hit.v;
+  const p = PROVIDERS[provider]; if (!p) throw new Error("unknown provider");
+  const c = await p.candles(ticker, provider === "tgju" ? "1D" : "1m", provider === "tgju" ? 2 : 3);
+  const v = c[c.length - 1]?.c; if (!v) throw new Error("no price");
+  lastCache.set(key, { at: Date.now(), v }); return v;
+}

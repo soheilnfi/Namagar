@@ -10,7 +10,8 @@
     "test": "vitest run",
     "migrate": "tsx scripts/migrate.mts",
     "ingest": "tsx --env-file-if-exists=.env.local scripts/ingest.mts",
-    "build:jobs": "esbuild scripts/ingest.mts scripts/migrate.mts --bundle --platform=node --format=esm --target=node22 --packages=external --outdir=dist --out-extension:.js=.mjs"
+    "build:jobs": "esbuild scripts/ingest.mts scripts/migrate.mts scripts/alerts.mts --bundle --platform=node --format=esm --target=node22 --packages=external --outdir=dist --out-extension:.js=.mjs",
+    "alerts": "tsx --env-file-if-exists=.env.local scripts/alerts.mts"
   },
   "engines": {
     "node": ">=22"
@@ -20,6 +21,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,6 +29,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "5.9",

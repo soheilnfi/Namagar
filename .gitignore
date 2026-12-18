@@ -7,3 +7,4 @@ next-env.d.ts
 public/fonts/*.ttf
 .claude/settings.local.json
 dist
+.env.production

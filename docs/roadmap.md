@@ -16,8 +16,17 @@
 - [ ] Choose the Iranian host and deploy; uptime alert on `/api/health`
 Exit: smooth chart with correct data on mobile and desktop.
 
-## Phase 1 — usable product
-Gold/crypto tools (bubble, spreads, ratios), alerts, visual screener, manual portfolio, subscription and payment. Exit: first paying users + independent pen test.
+## Phase 1 — usable product (built, not launched)
+- [x] Gold tools: coin/gold bubble, intrinsic value, hidden dollar, bubble history, gold/silver, BTC/gold and coin/USD ratios
+- [x] Crypto tools: tether across Iranian exchanges (robust median, outlier drop) vs free USD; BTC/ETH spread vs global after fees
+- [x] Alerts: price cross, daily %, coin bubble; one-shot/repeat, cooldown, expiry; in-app inbox + browser push; worker `npm run alerts`
+- [x] Visual screener: 12 metrics, nested AND/OR (3 levels), market filter, presets, saved filters, server-side
+- [x] Portfolio: multi-portfolio, average cost, realized/unrealized P&L, value in toman/USD/gold grams, journal note, CSV export; AES-256-GCM at rest; delete needs password
+- [x] Plans (free/basic/pro/premium) enforced on the server; Zarinpal checkout with server verification, single application, pro-rata upgrade
+- [ ] Owner: real prices, business registration, e-namad, Zarinpal merchant id (spec §20)
+- [ ] SMS/OTP login, email/Bale/Eitaa alert channels (need providers)
+- [ ] Independent penetration test
+Exit: first paying users + independent pen test.
 
 ## Phases 2–6
 TSE live + order book reading + fundamentals + options → scripting/backtest/paper trading/AI/API → social → broker/exchange connections → algo trading.
