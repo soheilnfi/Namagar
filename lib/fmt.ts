@@ -13,11 +13,17 @@ export function autoDecimals(n: number) {
   const a = Math.abs(n);
   return a >= 1000 ? 0 : a >= 100 ? 2 : a >= 1 ? 3 : a >= 0.01 ? 4 : 6;
 }
+/** Integers and toman prices: no forced decimals, at most one when the value has a fraction. */
+export const fmtInt = (n: number, p: Prefs) => fmtNum(n, p, Number.isInteger(n) ? 0 : 1);
 export function fmtPct(n: number, p: Prefs) {
   const s = fmtNum(Math.abs(n), p, 2); return `${n > 0 ? "+" : n < 0 ? "−" : ""}${s}٪`;
 }
+/** "۹۸۶ میلیارد": Persian unit words are wrapped in a right-to-left isolate so they read correctly inside LTR number cells. */
 export function fmtCompact(n: number, p: Prefs) {
-  return new Intl.NumberFormat(p.digits === "fa" ? "fa-IR" : "en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
+  if (!Number.isFinite(n)) return "—";
+  const s = new Intl.NumberFormat(p.digits === "fa" ? "fa-IR" : "en-US", { notation: "compact", maximumFractionDigits: 2 }).format(Math.abs(n)).replace(/[\u200e\u200f]/g, "");
+  const out = (n < 0 ? "−" : "") + s;
+  return p.digits === "fa" ? `\u2067${out}\u2069` : out;
 }
 /** t in unix seconds. Displayed in Tehran time. */
 export function fmtTime(t: number, p: Prefs, withTime: boolean) {

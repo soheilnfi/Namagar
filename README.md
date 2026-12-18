@@ -26,7 +26,7 @@ cp .env.example .env.production   # fill VAPID, PORTFOLIO_KEY, ZARINPAL_MERCHANT
 DB_PASSWORD=... docker compose up -d web ingest alerts
 ```
 
-Health and feed freshness: `GET /api/health`. Toman sources (Nobitex, Wallex, tgju, tsetmc) should be fetched from a server in Iran; tsetmc answers only Iranian IPs.
+Health and feed freshness: `GET /api/health`. Outside Iran, set `TSE_SAMPLE=1` in `.env.local` so the stock-market pages use the recorded data in `data/tse-sample`. Toman sources (Nobitex, Wallex, tgju, tsetmc) should be fetched from a server in Iran; tsetmc answers only Iranian IPs.
 
 Dev test account (local DB only): see `docs/dev-seed.md`. Without `ZARINPAL_MERCHANT`, development uses a mock gateway (`/api/billing/mock`, disabled in production).
 

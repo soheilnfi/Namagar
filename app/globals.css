@@ -131,3 +131,5 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: va
 .grid > *, .shell-main > * { min-width: 0; }
 .shell { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 800px) { .grid[style*="minmax(0, 2fr)"] { grid-template-columns: 1fr !important; } }
+ul.letters { list-style: none; margin: 0; padding: 0; } ul.letters li { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; } ul.letters li:last-child { border: 0; }
+@media (max-width: 520px) { .g4 { grid-template-columns: 1fr 1fr; gap: 10px; } .stat .v { font-size: 18px; } }

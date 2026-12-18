@@ -28,5 +28,20 @@ Exit: smooth chart with correct data on mobile and desktop.
 - [ ] Independent penetration test
 Exit: first paying users + independent pen test.
 
-## Phases 2–6
-TSE live + order book reading + fundamentals + options → scripting/backtest/paper trading/AI/API → social → broker/exchange connections → algo trading.
+## Phase 2 — Iranian stock market (first part built)
+Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian IP only), cached 20 s in session / 5 min outside. Recorded samples in `data/tse-sample` for development and tests.
+- [x] Market watch `/market`: all stocks, sort/search/sector filter, buy/sell queues, breadth (up/down, queues, value, individual money flow)
+- [x] Market map: squarified treemap by sector or symbol (size = traded value, colour = close change); sector money-flow table
+- [x] Symbol board `/symbol/<insCode>`: prices, allowed range, 5-level order book with queue value, individual/institutional split, per-capita, buyer power, net money flow, 120-day money-flow history, Codal letters
+- [x] Options `/options`: chain by underlying and expiry, implied volatility and Greeks (Black-Scholes, adjustable risk-free rate, thin contracts flagged), strategy builder with 8 presets, payoff at expiry and today, breakevens, max profit/loss, probability of profit; covered-call returns
+- [x] Codal `/codal`: latest letters by symbol, category filter, links to the official letter and PDF
+- [ ] Verify live on the Iranian server during a trading session (only recorded data tested so far)
+- [ ] Order-book depth beyond 5 levels, trade-by-trade, order behaviour (large orders, sudden removal), queue speed: need intraday collection and storage
+- [ ] Funds (NAV, bubble), major shareholders, block trades, IPO calendar, end-of-day report
+- [ ] Fundamentals: structured statements and monthly activity from Codal (sandboxed parser), ratios, DCF/comparables, peer comparison, calendar, bonds/YTM, macro data
+- [ ] Options: binomial model, IV smile/surface, margin per TSE formula (configurable), contract adjustments, futures, leveraged funds, saved strategies (encrypted like portfolio)
+- [ ] TSE stocks in the screener and alerts
+- [ ] Data contract for live/real-time TSE feed (spec §20)
+
+## Phases 3–6
+Scripting/backtest/paper trading/AI/API → social → broker/exchange connections → algo trading.

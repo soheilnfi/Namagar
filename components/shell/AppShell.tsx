@@ -4,6 +4,9 @@ import ShellClient from "./ShellClient";
 
 export const NAV = [
   { href: "/chart/BTCUSDT", fa: "چارت" },
+  { href: "/market", fa: "دیده‌بان" },
+  { href: "/options", fa: "آپشن" },
+  { href: "/codal", fa: "کدال" },
   { href: "/tools/gold", fa: "طلا و سکه" },
   { href: "/tools/crypto", fa: "رمزارز و تتر" },
   { href: "/screener", fa: "فیلتر" },

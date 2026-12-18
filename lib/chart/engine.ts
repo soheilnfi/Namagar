@@ -19,7 +19,7 @@ export const LIGHT: Theme = {
   cross: "#9598a1", labelBg: "#131722", draw: "#2962ff",
 };
 
-export type ChartType = "candles" | "bars" | "line" | "area" | "heikin";
+export type ChartType = "candles" | "bars" | "line" | "area" | "heikin" | "columns";
 export type Overlay = { id: string; kind: "sma" | "ema" | "bb"; period: number; color: string };
 export type Study = { id: string; kind: "rsi" | "macd" };
 export type Tool = "cursor" | "trend" | "ray" | "hline" | "vline" | "rect" | "fib";
@@ -182,6 +182,7 @@ export class ChartEngine {
     for (let i = a; i <= b; i++) {
       const k = this.view[i];
       if (this.type === "line" || this.type === "area") { min = Math.min(min, k.c); max = Math.max(max, k.c); }
+      else if (this.type === "columns") { min = Math.min(min, k.c, 0); max = Math.max(max, k.c, 0); }
       else { min = Math.min(min, k.l); max = Math.max(max, k.h); }
       for (const ln of lines) { const v = ln.values[i]; if (!Number.isNaN(v)) { min = Math.min(min, v); max = Math.max(max, v); } }
     }
@@ -225,7 +226,7 @@ export class ChartEngine {
 
     // last price line
     const last = this.view[this.view.length - 1], prev = this.view[this.view.length - 2];
-    const lastColor = !prev || last.c >= (this.type === "line" ? prev.c : last.o) ? T.up : T.down;
+    const lastColor = !prev || last.c >= (this.type === "line" ? prev.c : this.type === "columns" ? 0 : last.o) ? T.up : T.down;
     const ly = this.pToY(last.c);
     if (ly >= 0 && ly <= mainH) {
       ctx.setLineDash([2, 2]); ctx.strokeStyle = lastColor; ctx.beginPath(); ctx.moveTo(0, Math.round(ly) + 0.5); ctx.lineTo(pw, Math.round(ly) + 0.5); ctx.stroke(); ctx.setLineDash([]);
@@ -238,6 +239,11 @@ export class ChartEngine {
   private drawSeries(a: number, b: number) {
     const { ctx, theme: T } = this; const v = this.view;
     const bw = Math.max(1, Math.floor(this.spacing * 0.7)); const half = bw / 2;
+    if (this.type === "columns") { // signed bars from zero (e.g. net money flow)
+      const y0 = this.pToY(0);
+      for (let i = a; i <= b; i++) { const y = this.pToY(v[i].c); ctx.fillStyle = v[i].c >= 0 ? T.up : T.down; ctx.fillRect(Math.round(this.idxToX(i) - half), Math.min(y, y0), bw, Math.max(1, Math.abs(y - y0))); }
+      return;
+    }
     if (this.type === "line" || this.type === "area") {
       ctx.beginPath();
       for (let i = a; i <= b; i++) { const x = this.idxToX(i), y = this.pToY(v[i].c); i === a ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }

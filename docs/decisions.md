@@ -17,3 +17,7 @@
 15. **Payments**: price from `lib/billing/plans.ts` on the server; callback ignores the browser's Status for success and verifies with Zarinpal using the stored amount; `UPDATE ... WHERE status='pending'` applies a payment once. No auto-renewal (spec §15).
 16. **Portfolio encryption**: AES-256-GCM, key `PORTFOLIO_KEY`, AAD binds each ciphertext to its row id so rows can't be swapped. Amounts are computed in the app after decryption.
 17. **Push endpoints are restricted to known push services**, because the server POSTs to them (SSRF guard). Webhooks are not offered yet.
+18. **TSE data from public tsetmc/Codal JSON** for now, read by the server only (they answer Iranian IPs only) and cached, so users never hit the source directly. A data contract replaces this before charging for TSE features (spec §20). Recorded responses in `data/tse-sample` serve development (`TSE_SAMPLE=1`, ignored in production) and tests.
+19. **Bulk market tables are rate-limited** per user and, more strictly, per IP (spec §4: cheapest target for scraping).
+20. **Money-flow labels are statistics** ("buyer power", "net individual money"), shown with their formula; no wording that implies manipulation by a person or group (spec §4).
+21. **Option figures**: Black-Scholes (European, TSE style) with a user-set risk-free rate (default 30%); IV by bisection; contracts with no trades and no two-sided quote are flagged and left out of the median IV. Annualized covered-call return is simple, not compounded. Strategy probabilities are lognormal estimates and say so.
