@@ -16,7 +16,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
   return (
     <div className="auth">
-      <form className="card" onSubmit={submit}>
+      <form className="card" method="post" onSubmit={submit}>
         <a href="/" className="brand" style={{ color: "var(--text)", padding: 0 }}>نماگر</a>
         <h1 style={{ marginTop: 14 }}>{mode === "login" ? "ورود به حساب" : "ساخت حساب"}</h1>
         {mode === "register" && <label className="field">نام نمایشی<input name="displayName" required minLength={2} maxLength={60} autoComplete="nickname" /></label>}

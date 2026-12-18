@@ -3,6 +3,7 @@ import { TF_SECONDS } from "./types";
 import { findInstrument } from "./instruments";
 import { binance } from "./providers/binance";
 import { nobitex } from "./providers/nobitex";
+import { saveCandles, loadCandles } from "../server/candleStore";
 
 const PROVIDERS: Record<string, Provider> = { binance, nobitex };
 const cache = new Map<string, { at: number; v: SeriesResult }>();
@@ -24,10 +25,16 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
       if (!candles.length) throw new Error("empty");
       const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: "delayed", asOf: Math.floor(Date.now() / 1000) };
       cache.set(key, { at: Date.now(), v });
+      saveCandles(inst.symbol, tf, candles, p.id).catch((e) => console.error("candle archive", e.message));
       return v;
     } catch (e) { errors.push(`${src.provider}: ${(e as Error).message}`); }
   }
   if (hit) return hit.v; // stale beats nothing; asOf tells the user how old
+  const archived = await loadCandles(inst.symbol, tf, limit).catch(() => null);
+  if (archived) {
+    const last = archived.candles[archived.candles.length - 1];
+    return { symbol: inst.symbol, tf, candles: archived.candles, source: `${archived.source} (آرشیو)`, freshness: "eod", asOf: last.t + TF_SECONDS[tf] };
+  }
   throw new Error(`no source available (${errors.join("; ")})`);
 }
 

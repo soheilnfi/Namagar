@@ -47,6 +47,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const [menu, setMenu] = useState<null | "type" | "ind" | "settings" | "account">(null);
   const [search, setSearch] = useState(false);
   const prefsRef = useRef(prefs); prefsRef.current = prefs;
+  const drawingsRef = useRef(drawings); drawingsRef.current = drawings;
   const dec = inst.decimals;
 
   // engine lifecycle
@@ -70,23 +71,58 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     engine.current?.setTheme(prefs.theme === "dark" ? DARK : LIGHT);
   }, [prefs]);
 
-  // data: full load, then poll the last bars
+  // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap
+  const [live, setLive] = useState(false);
   useEffect(() => {
-    let dead = false; setErr(null);
+    let dead = false; setErr(null); setLive(false);
     const load = async (full: boolean) => {
       try {
-        const r = await fetch(`/api/candles?symbol=${inst.symbol}&tf=${tf}&limit=${full ? 1000 : 3}`);
+        const r = await fetch(`/api/candles?symbol=${inst.symbol}&tf=${tf}&limit=${full ? 1000 : 5}`);
         const j = await r.json(); if (!r.ok) throw new Error(j.error);
         if (dead) return;
         if (full) { engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); }
-        else { for (const c of j.candles) engine.current?.update(c); setSeries((s) => s && { ...s, asOf: j.asOf, source: j.source }); }
+        else for (const c of j.candles) engine.current?.update(c);
         setErr(null);
       } catch (e) { if (!dead) setErr((e as Error).message); }
     };
     load(true);
-    const id = setInterval(() => load(false), 10_000);
-    return () => { dead = true; clearInterval(id); };
+    const es = new EventSource(`/api/stream?symbol=${inst.symbol}&tf=${tf}`);
+    let dropped = false;
+    es.addEventListener("bar", (m) => {
+      const e = JSON.parse((m as MessageEvent).data);
+      engine.current?.update(e.candle);
+      setSeries((s) => s && { ...s, source: e.source, freshness: e.live ? "live" : "delayed", asOf: Math.floor(Date.now() / 1000) });
+    });
+    es.addEventListener("status", (m) => setLive(JSON.parse((m as MessageEvent).data).live));
+    es.onopen = () => { if (dropped) { dropped = false; load(false); } };
+    es.onerror = () => { dropped = true; setLive(false); };
+    return () => { dead = true; es.close(); };
   }, [inst.symbol, tf]);
+
+  // account layout: load once per symbol, then save changes (debounced)
+  const loaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    loaded.current = null;
+    fetch(`/api/layout?symbol=${inst.symbol}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (j?.settings) { setTf(j.settings.tf); setType(j.settings.type); setOverlays(j.settings.overlays); setStudies(j.settings.studies); setLog(j.settings.logScale); }
+      if (j?.drawings) setDrawings(j.drawings);
+      else if (j && drawingsRef.current.length) put({ symbol: inst.symbol, drawings: drawingsRef.current }); // first sign-in: keep local work
+      loaded.current = inst.symbol;
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, inst.symbol]);
+  const put = (body: unknown) => fetch("/api/layout", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  useEffect(() => {
+    if (!user || loaded.current !== inst.symbol) return;
+    const id = setTimeout(() => put({ settings: { tf, type, overlays, studies, logScale } }), 800);
+    return () => clearTimeout(id);
+  }, [user, inst.symbol, tf, type, overlays, studies, logScale]);
+  useEffect(() => {
+    if (!user || loaded.current !== inst.symbol) return;
+    const id = setTimeout(() => put({ symbol: inst.symbol, drawings }), 800);
+    return () => clearTimeout(id);
+  }, [user, inst.symbol, drawings]);
 
   // watchlist: server copy wins when signed in
   useEffect(() => {
@@ -227,7 +263,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       </div>
 
       <footer className="status">
-        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : "#f7a600" }} />{err ? "قطع از منبع" : stale ? "دیتای قدیمی" : "تأخیری"}</span>
+        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{err ? "قطع از منبع" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
         <span>منبع: <span className="ltr">{series?.source ?? "—"}</span></span>
         <span>آخرین به‌روزرسانی: {series ? fmtDateTime(series.asOf, prefs) : "—"}</span>
         <span className="hide-sm">وقت تهران</span>

@@ -5,10 +5,11 @@
 - [x] Swappable data layer: Binance (global crypto, gold via PAXG), Nobitex (toman prices)
 - [x] Own chart engine: 5 chart types, volume, SMA/EMA/BB, RSI/MACD, 6 drawing tools, log scale, dark/light
 - [x] Account (email), sessions, server-synced watchlist
-- [ ] Persist candles to Postgres/Timescale + background ingest
-- [ ] WebSocket live prices (replace 10 s polling)
+- [x] Archive candles in Postgres; serve the archive when every source is down
+- [ ] Background ingest job (fill history without a viewer)
+- [x] Live prices: shared upstream WebSocket per symbol → SSE to browsers, polling fallback, gap refill on reconnect
 - [ ] More data: TSE end-of-day, global FX, Iranian gold coin and gold gram
-- [ ] Save chart layouts and drawings per account
+- [x] Save chart settings and drawings per account (local work uploaded on first sign-in)
 - [ ] Mobile layout polish, PWA
 - [ ] CI, Docker image, deploy target, monitoring of feed freshness
 Exit: smooth chart with correct data on mobile and desktop.
