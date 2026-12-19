@@ -139,3 +139,12 @@ Roles: admin (everything), support (users read, tickets, FAQ, health), finance (
 - [x] Channels: in-app, browser push, webhook, email (verified address; minimal SMTP client), Telegram and Bale bots (one-time `/start` code), Eitaa (user's own eitaayar token, verified by a code), SMS and voice call (verified phone); daily caps per channel set in the admin panel; every send logged in `alert_deliveries`
 - [ ] Needs keys from the owner: SMTP account, Telegram and Bale bot tokens, Kavenegar (SMS and TTS call)
 - [ ] Halted / reopened symbol alert: waits for a reliable halt flag in the TSE feed
+
+## Completing the spec — screener (§6)
+- [x] Code filters in a closed expression language (parsed, never executed as code; size, node and depth caps): product metric names and the common tsetmc filter style (`(pl)>(py)`, `ct.Buy_I_Volume`, `pd1`/`qd1`…); combined with the visual builder
+- [x] Historical run on daily candles for any past day, with forward returns, average and win rate (board data for past days is not archived, so those conditions do not hold there)
+- [x] Preset library by category (money inflow, breakout, value, trend, options, crypto)
+- [x] Sharing: private link or public library with description (plain text), category, copy, 1–5 rating and comments; search and sort in the library
+- [x] Alert when a symbol enters or leaves a saved filter's result (live screeners capped per plan)
+- [x] Export: CSV for Excel, new watchlist from the result
+- [ ] tsetmc history arrays (`[ih]`, `[cs]`) in code filters: needs per-symbol daily history for the whole market

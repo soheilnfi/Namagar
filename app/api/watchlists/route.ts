@@ -4,6 +4,7 @@ import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
 import { bad, sameOrigin } from "@/lib/server/http";
 import { findInstrument } from "@/lib/market/instruments";
+import { watch } from "@/lib/tse/server";
 
 // Several named watchlists per account. The first one mirrors the legacy single list (watchlist_items) on first use.
 const Item = z.object({ symbol: z.string().max(40), note: z.string().max(300).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).optional() });
@@ -26,6 +27,7 @@ export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
   const p = List.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  if (p.data.items.some((i) => /^TSE_/i.test(i.symbol))) { await watch().catch(() => null); }
   const items = p.data.items.map((i) => ({ ...i, symbol: i.symbol.toUpperCase() })).filter((i, k, a) => findInstrument(i.symbol) && a.findIndex((x) => x.symbol === i.symbol) === k);
   if (p.data.id) {
     const r = await db.query("UPDATE watchlists SET name=$3, color=$4, items=$5, columns=COALESCE($6,columns) WHERE id=$1 AND user_id=$2 RETURNING id", [p.data.id, u.id, p.data.name, p.data.color ?? null, JSON.stringify(items), p.data.columns ? JSON.stringify(p.data.columns) : null]);

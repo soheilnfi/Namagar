@@ -18,6 +18,7 @@ import { compile, run } from "../lib/script/lang.ts";
 import { getTxs } from "../lib/portfolio/server.ts";
 import { positions } from "../lib/portfolio/calc.ts";
 import type { Candle, Timeframe } from "../lib/market/types.ts";
+import { prepare, run as runScreener } from "../lib/screener/server.ts";
 
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 }).format(n);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -66,6 +67,17 @@ async function evaluate(a: Row, s: Snapshot | undefined, series: (sym: string, t
       if (a.kind === "overweight") { const w = m.rows.filter((r) => r.weightPct >= v).sort((x, y) => y.weightPct - x.weightPct)[0]; res.fire = !!w; if (w) detail = `${findInstrument(w.symbol)?.nameFa ?? w.symbol}: وزن ${fmt(w.weightPct)}٪`; }
       break;
     }
+    case "screener": {
+      const d = (await db.query("SELECT name, definition FROM saved_screeners WHERE id=$1 AND user_id=$2", [p.screenerId, a.user_id])).rows[0]; if (!d) break;
+      const now = (await runScreener(prepare(d.definition))).slice(0, 500); const names = new Map(now.map((r) => [r.symbol, r.nameFa.split(" — ")[0]]));
+      const cur = now.map((r) => r.symbol); const prev = st.members as string[] | undefined; st.members = cur;
+      if (!prev) break; // first run: remember the current result
+      const was = new Set(prev), is = new Set(cur); const inn = cur.filter((x) => !was.has(x)), out = prev.filter((x) => !is.has(x));
+      if (!inn.length && !out.length) break;
+      const nm = (x: string) => names.get(x) ?? findInstrument(x)?.nameFa.split(" — ")[0] ?? x;
+      res = { fire: true }; detail = `«${d.name}» ${inn.length ? `ورود: ${inn.slice(0, 8).map(nm).join("، ")}${inn.length > 8 ? ` و ${inn.length - 8} نماد دیگر` : ""}` : ""}${inn.length && out.length ? " · " : ""}${out.length ? `خروج: ${out.slice(0, 8).map(nm).join("، ")}${out.length > 8 ? ` و ${out.length - 8} نماد دیگر` : ""}` : ""}`;
+      break;
+    }
     case "spread": {
       const srcs = findInstrument(a.symbol)?.sources ?? []; const pa = String(p.a ?? srcs[0]?.provider), pb = String(p.b ?? srcs[1]?.provider);
       const ta = srcs.find((x) => x.provider === pa)?.ticker, tb = srcs.find((x) => x.provider === pb)?.ticker; if (!ta || !tb || !s) break;
@@ -89,7 +101,7 @@ async function tick() {
   try {
     await c.query("BEGIN");
     const rows = (await c.query("SELECT * FROM alerts WHERE active AND NOT paused FOR UPDATE SKIP LOCKED")).rows as Row[];
-    const snaps = await snapshots([...new Set(rows.filter((a) => !a.portfolio_id).map((a) => a.symbol))]);
+    const snaps = await snapshots([...new Set(rows.filter((a) => !a.portfolio_id && a.kind !== "screener").map((a) => a.symbol))]);
     const cache = new Map<string, Promise<Candle[]>>();
     const series = (sym: string, tf: string) => { const k = `${sym}:${tf}`; if (!cache.has(k)) cache.set(k, getSeries(sym, (TFS.includes(tf) ? tf : "1D") as Timeframe, 300).then((r) => r.candles).catch(() => [])); return cache.get(k)!; };
     const letters = new Map<string, Promise<Awaited<ReturnType<typeof codal>>>>();
@@ -104,7 +116,7 @@ async function tick() {
       await c.query("UPDATE alerts SET last_price=COALESCE($2,last_price), state=$4, last_fired_at=CASE WHEN $3 THEN now() ELSE last_fired_at END, active=CASE WHEN $3 AND NOT repeat THEN false ELSE active END WHERE id=$1",
         [a.id, s?.price ?? null, fire, JSON.stringify(st)]);
       if (!fire) continue;
-      const name = a.portfolio_id ? "پرتفوی" : findInstrument(a.symbol)?.nameFa ?? a.symbol;
+      const name = a.portfolio_id ? "پرتفوی" : a.kind === "screener" ? "فیلتر بازار" : findInstrument(a.symbol)?.nameFa ?? a.symbol;
       const vars = { symbol: a.symbol, name, price: s ? fmt(s.price) : "", value: fmt(v), change: s ? `${fmt(s.changePct)}٪` : "", detail: out.detail,
         time: new Date().toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" }) };
       const msg = a.note.includes("{") ? render(a.note, vars) : `${name}: ${describe(a, s, v, out.detail)}${a.note ? ` · ${a.note}` : ""}`;

@@ -60,16 +60,21 @@ export function computeMetrics(c: Candle[]): Metrics {
   };
 }
 
-export const PRESETS: { id: string; fa: string; group: Group }[] = [
-  { id: "oversold", fa: "اشباع فروش (RSI زیر ۳۰)", group: { op: "and", items: [{ metric: "rsi14", op: "<", value: 30 }] } },
-  { id: "overbought", fa: "اشباع خرید (RSI بالای ۷۰)", group: { op: "and", items: [{ metric: "rsi14", op: ">", value: 70 }] } },
-  { id: "uptrend", fa: "روند صعودی (بالای میانگین ۵۰ و ۲۰۰)", group: { op: "and", items: [{ metric: "distSma50", op: ">", value: 0 }, { metric: "distSma200", op: ">", value: 0 }] } },
-  { id: "near-high", fa: "نزدیک سقف سالانه (کمتر از ۵٪)", group: { op: "and", items: [{ metric: "fromHigh52", op: ">", value: -5 }] } },
-  { id: "volume", fa: "حجم مشکوک (بیش از ۲ برابر میانگین)", group: { op: "and", items: [{ metric: "volRatio", op: ">", value: 2 }] } },
-  { id: "low-bubble", fa: "سکه و طلای کم‌حباب (زیر ۳٪)", group: { op: "and", items: [{ metric: "bubble", op: "<", value: 3 }] } },
-  { id: "tse-inflow", fa: "بورس: ورود پول حقیقی بیش از ۵ میلیارد و قدرت خریدار بالای ۱٫۵", group: { op: "and", items: [{ metric: "netInflowB", op: ">", value: 5 }, { metric: "buyerPower", op: ">", value: 1.5 }] } },
-  { id: "tse-cheap", fa: "بورس: P/E زیر ۶ با ارزش معاملات بیش از ۱۰ میلیارد", group: { op: "and", items: [{ metric: "pe", op: "<", value: 6 }, { metric: "pe", op: ">", value: 0 }, { metric: "valueB", op: ">", value: 10 }] } },
-  { id: "tse-buyq", fa: "بورس: صف خرید", group: { op: "and", items: [{ metric: "queue", op: ">", value: 0 }] } },
+export const CATEGORIES: Record<string, string> = { inflow: "ورود پول", breakout: "شکست و حجم", value: "ارزندگی", trend: "روند", options: "آپشن", crypto: "رمزارز", other: "سایر" };
+export const PRESETS: { id: string; fa: string; group: Group; cat: string; code?: string }[] = [
+  { id: "oversold", cat: "trend", fa: "اشباع فروش (RSI زیر ۳۰)", group: { op: "and", items: [{ metric: "rsi14", op: "<", value: 30 }] } },
+  { id: "overbought", cat: "trend", fa: "اشباع خرید (RSI بالای ۷۰)", group: { op: "and", items: [{ metric: "rsi14", op: ">", value: 70 }] } },
+  { id: "uptrend", cat: "trend", fa: "روند صعودی (بالای میانگین ۵۰ و ۲۰۰)", group: { op: "and", items: [{ metric: "distSma50", op: ">", value: 0 }, { metric: "distSma200", op: ">", value: 0 }] } },
+  { id: "near-high", cat: "breakout", fa: "نزدیک سقف سالانه (کمتر از ۵٪)", group: { op: "and", items: [{ metric: "fromHigh52", op: ">", value: -5 }] } },
+  { id: "volume", cat: "breakout", fa: "حجم مشکوک (بیش از ۲ برابر میانگین)", group: { op: "and", items: [{ metric: "volRatio", op: ">", value: 2 }] } },
+  { id: "low-bubble", cat: "value", fa: "سکه و طلای کم‌حباب (زیر ۳٪)", group: { op: "and", items: [{ metric: "bubble", op: "<", value: 3 }] } },
+  { id: "tse-inflow", cat: "inflow", fa: "بورس: ورود پول حقیقی بیش از ۵ میلیارد و قدرت خریدار بالای ۱٫۵", group: { op: "and", items: [{ metric: "netInflowB", op: ">", value: 5 }, { metric: "buyerPower", op: ">", value: 1.5 }] } },
+  { id: "tse-cheap", cat: "value", fa: "بورس: P/E زیر ۶ با ارزش معاملات بیش از ۱۰ میلیارد", group: { op: "and", items: [{ metric: "pe", op: "<", value: 6 }, { metric: "pe", op: ">", value: 0 }, { metric: "valueB", op: ">", value: 10 }] } },
+  { id: "tse-break", cat: "breakout", fa: "بورس: آخرین قیمت بالای دیروز با حجم بیش از ۲ برابر و خرید حقیقی غالب", group: { op: "and", items: [] }, code: "(pl)>(py) && (volRatio>2 || tvol>2*bvol) && (ct.Buy_I_Volume)>(ct.Sell_I_Volume)" },
+  { id: "tse-smart", cat: "inflow", fa: "بورس: سرانه‌ی خرید حقیقی بیش از ۲ برابر سرانه‌ی فروش", group: { op: "and", items: [] }, code: "(ct.Buy_CountI)>0 && (ct.Sell_CountI)>0 && ((ct.Buy_I_Volume)/(ct.Buy_CountI)) > 2*((ct.Sell_I_Volume)/(ct.Sell_CountI))" },
+  { id: "tse-near-limit", cat: "breakout", fa: "بورس: نزدیک سقف مجاز (کمتر از ۱٪)", group: { op: "and", items: [] }, code: "tmax > 0 && (tmax - pl) / tmax < 0.01" },
+  { id: "crypto-momo", cat: "crypto", fa: "رمزارز: رشد ۷ روزه بیش از ۱۰٪ و RSI زیر ۷۵", group: { op: "and", items: [{ metric: "chg7d", op: ">", value: 10 }, { metric: "rsi14", op: "<", value: 75 }] } },
+  { id: "tse-buyq", cat: "inflow", fa: "بورس: صف خرید", group: { op: "and", items: [{ metric: "queue", op: ">", value: 0 }] } },
 ];
 
 /** Metrics for a TSE stock from the market-watch snapshot (today's session; no candle history needed). */

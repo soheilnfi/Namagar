@@ -18,7 +18,7 @@ export async function GET() {
   const r = await db.query(`SELECT ${COLS} FROM alerts WHERE user_id=$1 ORDER BY group_name NULLS LAST, created_at DESC`, [u.id]);
   const plan = await userPlan(u.id);
   if (r.rows.some((a) => a.symbol.startsWith("TSE_"))) await watch().catch(() => null); // fills stock names
-  for (const a of r.rows) { a.id = Number(a.id); a.name = a.portfolio_id ? "پرتفوی" : findInstrument(a.symbol)?.nameFa ?? a.symbol; }
+  for (const a of r.rows) { a.id = Number(a.id); a.name = a.portfolio_id ? "پرتفوی" : a.kind === "screener" ? "فیلتر بازار" : findInstrument(a.symbol)?.nameFa ?? a.symbol; }
   const ch = await userChannels(u.id);
   return NextResponse.json({ alerts: r.rows, limit: plan.limits.alerts, plan: plan.id, push: plan.limits.pushAlerts, groups: GROUPS, kindFa: KIND_FA,
     channels: { ready: ch.ready, configured: ch.configured, fa: CHANNEL_FA, links: ch.links, emailVerified: ch.emailVerified, phone: !!ch.phone }, prefs: ch.prefs });

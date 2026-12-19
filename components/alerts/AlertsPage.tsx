@@ -17,18 +17,19 @@ const PATTERNS: [string, string][] = [["hammer", "چکش"], ["invhammer", "چک�
   ["piercing", "نفوذی"], ["darkcloud", "ابر سیاه"], ["soldiers", "سه سرباز سفید"], ["crows", "سه کلاغ سیاه"], ["doji", "دوجی"], ["shooting", "ستاره‌ی دنباله‌دار"], ["hanging", "مرد آویزان"]];
 const OPS: Record<string, string> = { cross_above: "قطع رو به بالا", cross_below: "قطع رو به پایین", above: "بالاتر از", below: "پایین‌تر از" };
 const TFS = ["5m", "15m", "1h", "4h", "1D", "1W"];
-const NO_VALUE: AlertKind[] = ["queue_buy", "queue_sell", "limit_up", "limit_down", "line", "pattern", "script", "codal"];
+const NO_VALUE: AlertKind[] = ["queue_buy", "queue_sell", "limit_up", "limit_down", "line", "pattern", "script", "codal", "screener"];
 const num = (s: string) => Number(String(s).replace(/[٬,]/g, "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))));
 
-export default function AlertsPage({ instruments, initialSymbol, initialPrice, initialLine }: { instruments: { symbol: string; nameFa: string; tse?: boolean }[]; initialSymbol?: string; initialPrice?: number; initialLine?: number[] }) {
+export default function AlertsPage({ instruments, initialSymbol, initialPrice, initialLine, initialScreener }: { instruments: { symbol: string; nameFa: string; tse?: boolean }[]; initialSymbol?: string; initialPrice?: number; initialLine?: number[]; initialScreener?: string }) {
   const p = usePrefs();
   const list = useJson<List>("/api/alerts");
   const events = useJson<Ev[]>("/api/alerts/events?limit=50", 20_000);
   const scripts = useJson<{ scripts: { id: string; name: string }[] }>("/api/scripts");
   const portfolios = useJson<{ portfolios: { id: string; name: string }[] }>("/api/portfolios");
+  const screeners = useJson<{ id: string; name: string }[]>("/api/screener/saved");
   const start = initialSymbol && instruments.some((i) => i.symbol === initialSymbol) ? initialSymbol : "BTCUSDT";
-  const [f, setF] = useState({ symbol: start, formula: "", kind: (initialLine ? "line" : "cross_above") as AlertKind, value: initialPrice ? String(initialPrice) : "", hi: "", note: "", repeat: false, cooldownMin: 60, expiresDays: "", group: "",
-    channels: ["inapp"] as string[], ind: "rsi", op: "cross_above", target: "value", tf: "1D", patterns: [] as string[], keyword: "", scriptId: "", portfolioId: "", spreadA: "", spreadB: "" });
+  const [f, setF] = useState({ symbol: start, formula: "", kind: (initialLine ? "line" : initialScreener ? "screener" : "cross_above") as AlertKind, value: initialPrice ? String(initialPrice) : "", hi: "", note: "", repeat: false, cooldownMin: 60, expiresDays: "", group: "",
+    channels: ["inapp"] as string[], ind: "rsi", op: "cross_above", target: "value", tf: "1D", patterns: [] as string[], keyword: "", scriptId: "", screenerId: initialScreener ?? "", portfolioId: "", spreadA: "", spreadB: "" });
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [filter, setFilter] = useState("");
   const useFormula = f.symbol === "=";
@@ -42,7 +43,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
     return true;
   };
   const kfa = list.data?.kindFa;
-  const portfolio = PORTFOLIO_KINDS.includes(f.kind);
+  const portfolio = PORTFOLIO_KINDS.includes(f.kind); const isScreener = f.kind === "screener";
   const noValue = NO_VALUE.includes(f.kind);
   const unit = f.kind.startsWith("pct") || f.kind.startsWith("bubble") || portfolio || f.kind === "spread" || f.kind === "funding" ? "درصد" : f.kind.endsWith("flow_above") ? "میلیارد تومان"
     : f.kind === "volume_spike" ? "چند برابر میانگین" : f.kind === "option_expiry" ? "روز مانده" : f.kind === "in_range" ? "کف بازه" : f.kind === "indicator" ? "مقدار" : "قیمت";
@@ -60,11 +61,12 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
     if (f.kind === "indicator") Object.assign(params, { ind: f.ind, op: f.op, target: f.target, tf: f.tf });
     if (f.kind === "pattern") Object.assign(params, { tf: f.tf, kinds: f.patterns.length ? f.patterns : undefined });
     if (f.kind === "script") Object.assign(params, { scriptId: f.scriptId, tf: f.tf });
+    if (isScreener) params.screenerId = f.screenerId;
     if (f.kind === "codal" && f.keyword) params.keyword = f.keyword;
     if (f.kind === "line" && initialLine) Object.assign(params, { a: { t: initialLine[0], p: initialLine[1] }, b: { t: initialLine[2], p: initialLine[3] } });
     if (f.kind === "spread" && f.spreadA && f.spreadB) Object.assign(params, { a: f.spreadA, b: f.spreadB });
     const r = await fetch("/api/alerts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-      symbol: useFormula ? `=${f.formula}` : f.symbol, kind: f.kind, value: noValue ? 0 : value || 0, params, note: f.note, repeat: f.repeat || f.kind === "codal", cooldownMin: f.cooldownMin,
+      symbol: useFormula ? `=${f.formula}` : f.symbol, kind: f.kind, value: noValue ? 0 : value || 0, params, note: f.note, repeat: f.repeat || f.kind === "codal" || isScreener, cooldownMin: f.cooldownMin,
       expiresDays: f.expiresDays ? Number(f.expiresDays) : undefined, channels: f.channels, group: f.group || undefined, portfolioId: portfolio ? f.portfolioId : undefined }) });
     const j = await r.json();
     if (!r.ok) return setMsg({ ok: false, t: j.error });
@@ -77,7 +79,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
   const groups = useMemo(() => [...new Set(list.data?.alerts.map((a) => a.group_name ?? "") ?? [])], [list.data]);
   const shown = list.data?.alerts.filter((a) => !filter || (a.group_name ?? "") === filter || (filter === "_on" && a.active && !a.paused)) ?? [];
   const ch = list.data?.channels;
-  const valueText = (a: Alert) => NO_VALUE.includes(a.kind) ? (a.kind === "pattern" ? ((a.params.kinds as string[] | undefined)?.map((k) => PATTERNS.find((x) => x[0] === k)?.[1] ?? k).join("، ") || "همه") : a.kind === "codal" ? String(a.params.keyword ?? "همه") : "—")
+  const valueText = (a: Alert) => NO_VALUE.includes(a.kind) ? (a.kind === "pattern" ? ((a.params.kinds as string[] | undefined)?.map((k) => PATTERNS.find((x) => x[0] === k)?.[1] ?? k).join("، ") || "همه") : a.kind === "codal" ? String(a.params.keyword ?? "همه") : a.kind === "screener" ? (screeners.data?.find((x) => x.id === a.params.screenerId)?.name ?? "—") : "—")
     : a.kind === "in_range" ? `${fmtNum(a.value, p)} تا ${fmtNum(Number(a.params.hi), p)}` : a.kind === "indicator" ? `${String(a.params.ind).toUpperCase()} ${OPS[String(a.params.op)]} ${a.params.target === "price" ? "قیمت" : fmtNum(a.value, p, 2)} (${a.params.tf})` : fmtNum(a.value, p, Math.abs(a.value) < 100 ? 2 : 0);
 
   return (
@@ -88,7 +90,8 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
         <form className="panel" onSubmit={create}>
           <h2>هشدار جدید</h2>
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            {!portfolio && <label className="field">نماد<select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>
+            {isScreener && <label className="field">فیلتر ذخیره‌شده<select className="inp" value={f.screenerId} onChange={(e) => setF({ ...f, screenerId: e.target.value })}><option value="">انتخاب کنید</option>{screeners.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+            {!portfolio && !isScreener && <label className="field">نماد<select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>
               {instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}<option value="=">فرمول یا نسبت دو دارایی…</option></select></label>}
             {portfolio && <label className="field">پرتفوی<select className="inp" value={f.portfolioId} onChange={(e) => setF({ ...f, portfolioId: e.target.value })}><option value="">انتخاب کنید</option>{portfolios.data?.portfolios.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
             <label className="field">شرط<select className="inp" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AlertKind })}>
@@ -111,7 +114,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
             <label className="field">انقضا (روز، اختیاری)<input className="inp" type="number" min={1} max={365} dir="ltr" value={f.expiresDays} onChange={(e) => setF({ ...f, expiresDays: e.target.value })} /></label>
           </div>
           {f.kind === "pattern" && <div className="chips" style={{ margin: "4px 0 10px" }}>{PATTERNS.map(([k, v]) => <label key={k} className="pill"><input type="checkbox" checked={f.patterns.includes(k)} onChange={(e) => setF({ ...f, patterns: e.target.checked ? [...f.patterns, k] : f.patterns.filter((x) => x !== k) })} /> {v}</label>)}<span className="muted" style={{ fontSize: 12 }}>هیچ‌کدام = همه</span></div>}
-          {f.kind !== "codal" && <label style={{ display: "flex", gap: 8, fontSize: 13, marginBottom: 8 }}><input type="checkbox" checked={f.repeat} onChange={(e) => setF({ ...f, repeat: e.target.checked })} /> تکرارشونده (بعد از ارسال فعال بماند)</label>}
+          {f.kind !== "codal" && !isScreener && <label style={{ display: "flex", gap: 8, fontSize: 13, marginBottom: 8 }}><input type="checkbox" checked={f.repeat} onChange={(e) => setF({ ...f, repeat: e.target.checked })} /> تکرارشونده (بعد از ارسال فعال بماند)</label>}
           <div style={{ fontSize: 13, marginBottom: 6 }}>کانال‌ها:</div>
           <div className="chips" style={{ marginBottom: 12 }}>{ch && Object.keys(ch.fa).map((c) => { const ready = c === "push" ? !!list.data?.push : ch.ready[c]; const can = c === "inapp" || ready || c === "push";
             return <label key={c} className="pill" style={{ opacity: can ? 1 : 0.45 }} title={can ? "" : "اول از بخش «کانال‌ها» وصل کنید"}><input type="checkbox" disabled={c === "inapp" || !can} checked={f.channels.includes(c)} onChange={(e) => setF({ ...f, channels: e.target.checked ? [...f.channels, c] : f.channels.filter((x) => x !== c) })} /> {ch.fa[c]}</label>; })}</div>
@@ -135,7 +138,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
           <tbody>
             {shown.map((a) => (
               <tr key={a.id}>
-                <td>{a.symbol.startsWith("=") || a.symbol === "PORTFOLIO" ? <span dir="ltr">{a.name}</span> : <Link href={`/chart/${a.symbol}`}>{a.name ?? a.symbol}</Link>}</td><td>{kfa?.[a.kind] ?? a.kind}</td>
+                <td>{a.symbol.startsWith("=") || a.symbol === "PORTFOLIO" || a.symbol === "SCREENER" ? <span dir="ltr">{a.name}</span> : <Link href={`/chart/${a.symbol}`}>{a.name ?? a.symbol}</Link>}</td><td>{kfa?.[a.kind] ?? a.kind}</td>
                 <td className="num">{valueText(a)}</td><td>{a.group_name ?? ""}</td>
                 <td style={{ fontSize: 12 }}>{a.channels.map((c) => ch?.fa[c] ?? c).join("، ")}</td>
                 <td>{a.last_fired_at ? fmtDateTime(new Date(a.last_fired_at).getTime() / 1000, p) : "—"}</td>

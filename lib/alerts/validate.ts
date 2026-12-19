@@ -17,7 +17,7 @@ const Params = z.object({
   ind: z.string().max(30).optional(), p: z.record(z.string(), z.number().finite()).optional(), line: z.number().int().min(0).max(5).optional(),
   tf: z.enum(["1m", "5m", "15m", "1h", "4h", "1D", "1W"]).optional(), op: z.enum(["above", "below", "cross_above", "cross_below"]).optional(), target: z.enum(["value", "price"]).optional(),
   a: z.union([Point, z.string().max(20)]).optional(), b: z.union([Point, z.string().max(20)]).optional(),   // line points, or spread providers
-  kinds: z.array(z.string().max(30)).max(20).optional(), keyword: z.string().max(60).optional(), scriptId: z.string().max(40).optional(),
+  kinds: z.array(z.string().max(30)).max(20).optional(), keyword: z.string().max(60).optional(), scriptId: z.string().max(40).optional(), screenerId: z.string().uuid().optional(),
 }).strict();
 export const Body = z.object({
   symbol: z.string().max(80), kind: z.enum(ALERT_KINDS), value: z.number().finite().default(0), params: Params.default({}),
@@ -29,6 +29,13 @@ export const Body = z.object({
 export async function validate(userId: number, a: z.infer<typeof Body>): Promise<{ symbol: string } | { error: string }> {
   await syncInstruments();
   if (PORTFOLIO_KINDS.includes(a.kind)) { if (!a.portfolioId || !(await owned(userId, a.portfolioId))) return { error: "پرتفوی را انتخاب کنید" }; return { symbol: "PORTFOLIO" }; }
+  if (a.kind === "screener") {
+    if (!a.params.screenerId || !(await db.query("SELECT 1 FROM saved_screeners WHERE id=$1 AND user_id=$2", [a.params.screenerId, userId])).rowCount) return { error: "فیلتر ذخیره‌شده را انتخاب کنید" };
+    const n = (await db.query("SELECT count(*)::int n FROM alerts WHERE user_id=$1 AND kind='screener' AND active", [userId])).rows[0].n;
+    const cap = Math.max(1, Math.min(10, (await userPlan(userId)).limits.screenerSaved)); // live screeners are costly: capped per plan
+    if (n >= cap) return { error: `حداکثر ${cap} هشدار فیلتر فعال در اشتراک شما` };
+    return { symbol: "SCREENER" };
+  }
   let symbol: string;
   if (a.symbol.startsWith("=")) { // ratio or spread of assets, e.g. =SEKKEH/GERAM18
     try { const syms = [...symbolsOf(parseFormula(a.symbol))]; if (syms.length > 4 || syms.some((s) => !findInstrument(s))) return { error: "نمادهای فرمول شناخته نشد" }; } catch (e) { return { error: (e as Error).message }; }

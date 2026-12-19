@@ -3,7 +3,7 @@ export const ALERT_KINDS = ["cross_above", "cross_below", "pct_up", "pct_down", 
   "in_range", "limit_up", "limit_down", "spread", "funding",
   "indicator", "line", "pattern", "volume_spike", "script",
   "codal", "option_expiry",
-  "pnl_above", "pnl_below", "holding_loss", "overweight"] as const;
+  "pnl_above", "pnl_below", "holding_loss", "overweight", "screener"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 /** Kinds evaluated from candles or other data in the worker (lib/alerts/advanced), not from the price snapshot alone. */
 export const CANDLE_KINDS: AlertKind[] = ["indicator", "line", "pattern", "volume_spike", "script"];
@@ -15,6 +15,7 @@ export const GROUPS: { fa: string; kinds: AlertKind[] }[] = [
   { fa: "رویداد", kinds: ["codal", "option_expiry"] },
   { fa: "بین‌بازاری", kinds: ["bubble_above", "bubble_below", "spread", "funding"] },
   { fa: "پرتفوی", kinds: ["pnl_above", "pnl_below", "holding_loss", "overweight"] },
+  { fa: "فیلتر بازار", kinds: ["screener"] },
 ];
 /** Kinds that only make sense for Tehran Stock Exchange symbols (need the market-watch snapshot). */
 export const TSE_KINDS: AlertKind[] = ["queue_buy", "queue_sell", "inflow_above", "outflow_above"];
@@ -25,7 +26,7 @@ export const KIND_FA: Record<AlertKind, string> = {
   in_range: "ورود به بازه‌ی", limit_up: "رسیدن به سقف دامنه", limit_down: "رسیدن به کف دامنه", spread: "اختلاف قیمت بین صرافی‌ها بیش از", funding: "نرخ فاندینگ (قدر مطلق) بیش از",
   indicator: "شرط اندیکاتور", line: "برخورد با خط رسم‌شده", pattern: "الگوی کندلی", volume_spike: "حجم غیرعادی (چند برابر میانگین ۲۰ روز)", script: "هشدار اسکریپت",
   codal: "اطلاعیه‌ی تازه‌ی کدال", option_expiry: "روز مانده به سررسید آپشن",
-  pnl_above: "سود کل پرتفوی بیش از", pnl_below: "زیان کل پرتفوی بیش از", holding_loss: "زیان یک دارایی بیش از", overweight: "وزن یک دارایی بیش از",
+  screener: "ورود یا خروج نماد از نتیجه‌ی فیلتر", pnl_above: "سود کل پرتفوی بیش از", pnl_below: "زیان کل پرتفوی بیش از", holding_loss: "زیان یک دارایی بیش از", overweight: "وزن یک دارایی بیش از",
 };
 export type AlertRow = { kind: AlertKind; value: number; repeat: boolean; cooldownSec: number; expiresAt: number | null; lastFiredAt: number | null; lastPrice: number | null };
 export type AlertRow2 = AlertRow & { params?: Record<string, unknown> };
