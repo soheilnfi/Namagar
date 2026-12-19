@@ -1,4 +1,5 @@
 "use client";
+import SymbolIcon from "@/components/SymbolIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, TOOL_POINTS, type ChartType, type Drawing, type HoverInfo, type Marker, type Overlay, type Study, type Tool } from "@/lib/chart/engine";
@@ -332,7 +333,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     <div className={`ws ${mobile === "watch" ? "m-watch" : ""} ${mTools ? "m-tools" : ""}`} onClick={() => setMenu(null)}>
       <header className="topbar" onClick={(e) => e.stopPropagation()}>
         <span className="brand">نماگر</span>
-        <button className="tb-btn sym-btn" onClick={() => setModal("search")}><Icon n="search" /><span className="ltr">{inst.symbol}</span></button>
+        <button className="tb-btn sym-btn" onClick={() => setModal("search")} title={inst.nameFa}>{inst.symbol.startsWith("=") ? <Icon n="search" /> : <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={22} />}<span className="ltr">{inst.symbol.replace(/^TSE_/, "")}</span></button>
         <button className="tb-btn hide-sm" title="مقایسه با نماد دیگر" onClick={() => setModal("compare")}><Icon n="compare" /></button>
         <span className="sep" />
         {TIMEFRAMES.map((t) => { const off = !!inst.timeframes && !inst.timeframes.includes(t); return (

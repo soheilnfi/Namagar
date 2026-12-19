@@ -5,11 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE_MENU, Logo } from "./menu";
-import { LangSwitch, useT } from "@/components/i18n/Lang";
 
 export default function SiteChrome({ name, user, children, footer }: { name: string; user: boolean; children: React.ReactNode; footer: React.ReactNode }) {
   const [tone, setTone] = useState<"dark" | "light">("dark"); const [menu, setMenu] = useState<string | null>(null); const [cta, setCta] = useState(false); const [mob, setMob] = useState(false);
-  const t = useT(); const path = usePathname(); const head = useRef<HTMLElement>(null);
+  const path = usePathname(); const head = useRef<HTMLElement>(null);
   useEffect(() => { setMenu(null); setMob(false); }, [path]);
   useEffect(() => {
     const bands = [...document.querySelectorAll<HTMLElement>("[data-tone]")];
@@ -28,22 +27,21 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
     <header ref={head} className={`st-head ${tone}`} onMouseLeave={() => setMenu(null)}>
       <Logo name={name} />
       <nav className="st-nav">{SITE_MENU.map((m) => <div key={m.fa} className="st-nav-g" onMouseEnter={() => setMenu(m.fa)}>
-        <button aria-expanded={menu === m.fa} onClick={() => setMenu(menu === m.fa ? null : m.fa)}>{t(m.fa)}<span className="st-car">⌄</span></button>
-        {menu === m.fa && <div className="st-mega">{m.cols.map((c, i) => <div key={i} className="st-col">{c.title && <div className="st-eyebrow">{t(c.title)}</div>}
-          {c.items.map((it) => <Link key={it.href} href={it.href}><b>{t(it.fa)}</b>{it.sub && <span>{t(it.sub)}</span>}</Link>)}</div>)}</div>}
-      </div>)}<Link href="/#pricing" className="st-nav-a">{t("قیمت‌ها")}</Link></nav>
+        <button aria-expanded={menu === m.fa} onClick={() => setMenu(menu === m.fa ? null : m.fa)}>{m.fa}<span className="st-car">⌄</span></button>
+        {menu === m.fa && <div className="st-mega">{m.cols.map((c, i) => <div key={i} className="st-col">{c.title && <div className="st-eyebrow">{c.title}</div>}
+          {c.items.map((it) => <Link key={it.href} href={it.href}><b>{it.fa}</b>{it.sub && <span>{it.sub}</span>}</Link>)}</div>)}</div>}
+      </div>)}<Link href="/#pricing" className="st-nav-a">قیمت‌ها</Link></nav>
       <span style={{ flex: 1 }} />
-      <LangSwitch className="st-link" />
-      {user ? <Link className="st-btn solid" href="/market">{t("ورود به پنل")}</Link> : <><Link className="st-link" href="/login">{t("ورود")}</Link><Link className="st-btn solid" href="/register">{t("شروع رایگان")}</Link></>}
+      {user ? <Link className="st-btn solid" href="/market">ورود به پنل</Link> : <><Link className="st-link" href="/login">ورود</Link><Link className="st-btn solid" href="/register">شروع رایگان</Link></>}
       <button className="st-burger" onClick={() => setMob(!mob)} aria-label="منو">☰</button>
     </header>
-    {mob && <div className="st-mob">{SITE_MENU.map((m) => <div key={m.fa}><div className="st-eyebrow">{t(m.fa)}</div>{m.cols.flatMap((c) => c.items).map((it) => <Link key={it.href} href={it.href}>{t(it.fa)}</Link>)}</div>)}</div>}
+    {mob && <div className="st-mob">{SITE_MENU.map((m) => <div key={m.fa}><div className="st-eyebrow">{m.fa}</div>{m.cols.flatMap((c) => c.items).map((it) => <Link key={it.href} href={it.href}>{it.fa}</Link>)}</div>)}</div>}
     <main>{children}</main>
     {footer}
     <div className={`st-float ${cta ? "on" : ""}`} aria-hidden={!cta}>
       <span className="st-float-ic"><svg width="22" height="22" viewBox="0 0 32 32"><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-      <Link href="/chart/BTCUSDT" className="st-float-a">{t("دیدن چارت")}</Link>
-      <Link href={user ? "/market" : "/register"} className="st-float-b">{t(user ? "ورود به پنل" : "شروع رایگان")} {"←"}</Link>
+      <Link href="/chart/BTCUSDT" className="st-float-a">دیدن چارت</Link>
+      <Link href={user ? "/market" : "/register"} className="st-float-b">{user ? "ورود به پنل" : "شروع رایگان"} ←</Link>
     </div>
   </div>;
 }

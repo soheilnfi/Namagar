@@ -1,4 +1,5 @@
 "use client";
+import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useJson, usePrefs } from "@/lib/client/usePrefs";
@@ -138,7 +139,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
           <tbody>
             {shown.map((a) => (
               <tr key={a.id}>
-                <td>{a.symbol.startsWith("=") || a.symbol === "PORTFOLIO" || a.symbol === "SCREENER" ? <span dir="ltr">{a.name}</span> : <Link href={`/chart/${a.symbol}`}>{a.name ?? a.symbol}</Link>}</td><td>{kfa?.[a.kind] ?? a.kind}</td>
+                <td>{a.symbol.startsWith("=") || a.symbol === "PORTFOLIO" || a.symbol === "SCREENER" ? <span dir="ltr">{a.name}</span> : <Link href={`/chart/${a.symbol}`} className="sym-cell"><SymbolIcon symbol={a.symbol} name={a.name ?? undefined} size={20} />{a.name ?? a.symbol}</Link>}</td><td>{kfa?.[a.kind] ?? a.kind}</td>
                 <td className="num">{valueText(a)}</td><td>{a.group_name ?? ""}</td>
                 <td style={{ fontSize: 12 }}>{a.channels.map((c) => ch?.fa[c] ?? c).join("، ")}</td>
                 <td>{a.last_fired_at ? fmtDateTime(new Date(a.last_fired_at).getTime() / 1000, p) : "—"}</td>

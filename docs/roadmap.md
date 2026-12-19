@@ -89,8 +89,8 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 ## Phase 6 — automation (built, real money behind flags)
 - [x] Algorithmic trading: own or marketplace strategies run on closed bars on a trading connection, frozen code snapshot, same risk checks, daily loss limit stops all automation (`ALGO_LIVE_ENABLED` for real money)
 - [x] Copy trading: leaders opt in, followers mirror fills at a ratio through their own risk checks (`COPY_TRADING_ENABLED` for real money — needs a licence)
-- [x] Desktop: installable PWA, plus an Electron shell in `desktop/` (signing certificates not obtained)
-- [ ] Leader track records and fees for copy trading, signed desktop installers
+- [x] Desktop: installable PWA (no native or Electron app: decided against)
+- [ ] Leader track records and fees for copy trading
 
 ## Completing the spec — charting (§2–4)
 - [x] 15 chart types: candles, hollow, bars, line, step line, area, baseline, high-low, Heikin Ashi, columns, Renko, Kagi, line break, point & figure, range bars
@@ -166,7 +166,7 @@ Roles: admin (everything), support (users read, tickets, FAQ, health), finance (
 - Widgets (`/embed/*`, cookie-free, framed only on allowed domains), reshares, direct messages with anti-spam rules, symbol chat rooms.
 - News: RSS feeds from admin settings, fetched every 15 minutes by the alerts worker, tagged with symbols (curated keywords and Tehran tickers). Economic calendar edited in admin.
 - Messenger bots answer price, chart link and help; nothing account-related.
-- English: interface dictionary keyed by the Persian text, a language cookie and a switch; the menus, header and landing are translated and the page turns left-to-right. Page bodies still need translating screen by screen.
+- Persian only: the product is single-language and has no native mobile or desktop app (owner's decision); the web app installs as a PWA.
 - Data-based extras: similar symbols (correlation of daily returns), unusual activity on the last bar (volume, move, gap, range), and a journal coach built from the person's own closed trades.
 - Trading: fee preview in the ticket, baskets (2–10 orders, one code confirms the large ones), time-sliced orders (TWAP; every slice passes the automation risk checks and the kill switch cancels them), position, limit-order and stop/take lines on the chart, and a «سفارش» button on a horizontal line that opens the ticket with that price.
 - Needs the operator: feed URLs, bot tokens (`TELEGRAM_BOT_TOKEN`, `BALE_BOT_TOKEN`, names), `PUBLIC_URL` for bot links, `NOBITEX_FEE` if the estimate differs.

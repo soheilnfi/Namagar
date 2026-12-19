@@ -579,12 +579,12 @@ button.hsearch { cursor: pointer; border: 0; font: inherit; text-align: start; }
 .sc-read { display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding-top: 6px; }
 @media (max-width: 960px) { .sp-grid, .sp-two { grid-template-columns: 1fr; } .sp-px b { font-size: 26px; } }
 /* ---------- side rail ---------- */
-.rail { position: fixed; inset-inline-end: 0; top: 64px; bottom: 0; width: 54px; z-index: 18; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; background: var(--page); border-inline-start: 1px solid var(--line); }
+.rail { position: fixed; inset-inline-end: 0; top: 56px; bottom: 0; width: 54px; z-index: 18; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; background: var(--page); border-inline-start: 1px solid var(--line); }
 .rail-b { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: var(--text); flex: none; }
 .rail-b:hover { background: var(--hover); } .rail-b.on { background: var(--panel2); color: var(--strong); }
 .rail-b.apps { background: var(--strong); color: var(--page); border-radius: 50%; } .rail-b.apps.on { box-shadow: 0 0 0 3px var(--accent); }
 .rail-gap { flex: 1; } .rail-sep { width: 30px; height: 1px; background: var(--line); margin: 4px 0; }
-.rail-panel { position: fixed; inset-inline-end: 54px; top: 64px; bottom: 0; width: 340px; z-index: 17; background: var(--page); border-inline-start: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.rail-panel { position: fixed; inset-inline-end: 54px; top: 56px; bottom: 0; width: 340px; z-index: 17; background: var(--page); border-inline-start: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: var(--shadow); }
 .rp-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); } .rp-head button { color: var(--muted); }
 .rp-body { flex: 1; overflow-y: auto; font-size: 13px; } .rp-empty { padding: 20px 14px; text-align: center; }
 .rw-cols, .rw-row { display: grid; grid-template-columns: minmax(0, 1.5fr) 1fr .8fr .8fr; gap: 6px; align-items: center; padding: 0 12px; }
@@ -710,8 +710,6 @@ button.hsearch { cursor: pointer; border: 0; font: inherit; text-align: start; }
 .st-hits a { display: flex; flex-direction: column; gap: 4px; padding: 12px 18px; color: #fff; border-bottom: 1px solid rgba(255,255,255,.06); } .st-hits a span { font-size: 13px; color: rgba(255,255,255,.55); }
 .st-hits a:hover { background: rgba(255,255,255,.05); }
 .hnav-pop.wide { grid-template-columns: 1fr 1fr; min-width: 560px; inset-inline-start: auto; inset-inline-end: -120px; } .hnav-pop.wide a span:empty { display: none; }
-.lang-sw { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .02em; cursor: pointer; background: none; border: 1px solid currentColor; border-radius: 999px; padding: 3px 9px; opacity: .8; }
-.lang-sw:hover { opacity: 1; } .icon-btn.lang-sw { width: auto; color: var(--text-2, inherit); }
 .sp-flag { margin: 0 0 8px; padding-inline-start: 10px; border-inline-start: 3px solid var(--warn, #f5a623); font-size: 13px; }
 .sp-sim { display: flex; align-items: center; gap: 8px; padding: 6px 0; color: inherit; border-bottom: 1px solid var(--border); } .sp-sim span { flex: 1; } .sp-sim:last-of-type { border-bottom: 0; }
 .coach { margin: 0 0 8px; padding: 8px 12px; border-radius: 6px; font-size: 13px; background: var(--bg-2, rgba(127,127,127,.08)); border-inline-start: 3px solid var(--text-3, #888); } .coach.good { border-color: var(--up); } .coach.warn { border-color: #f5a623; }
@@ -839,3 +837,7 @@ html { font-size: 13px; } body { font-size: 13px; line-height: 1.7; }
 .wl-row { position: relative; } .wl-row .sym-cell { min-width: 0; overflow: hidden; }
 .wl-act { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); background: var(--card); border-radius: 8px; padding: 2px; box-shadow: var(--shadow); }
 .wl-row.sel { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* side rail on the chart page: full height next to the workspace */
+.rail.on-chart, .rail-panel.on-chart { top: 0; }
+.rail-panel.on-chart { box-shadow: var(--shadow); }
+@media (min-width: 900px) { .chart-page .ws { margin-inline-end: 54px; width: auto; } }

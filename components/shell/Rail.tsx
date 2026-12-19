@@ -1,10 +1,12 @@
 "use client";
 // Side rail (TradingView-style): icon buttons that open panels for the watchlist, alerts, calendar, news,
 // notifications and messages, plus the products grid and help. On the inline-end side; hidden on phones.
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import SymbolIcon from "@/components/SymbolIcon";
 import type { NavGroup } from "./ShellClient";
+const OnChart = createContext(false);
+const useSymHref = () => { const c = useContext(OnChart); return (s: string) => (c && !s.startsWith("TSE_") ? `/chart/${s}` : `/symbols/${s}`); };
 
 type P = "watch" | "alerts" | "hot" | "calendar" | "news" | "notes" | "chat" | "apps";
 const I = (d: React.ReactNode) => <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>;
@@ -33,6 +35,7 @@ function useData<T>(url: string | null, every = 0) {
 
 type W = { symbol: string; name: string; market: string; decimals: number; last: number | null; change: number | null; changePct: number | null };
 function Watch() {
+  const href = useSymHref();
   const d = useData<{ mine: boolean; items: W[] }>("/api/rail", 30_000); const [closed, setClosed] = useState<Record<string, boolean>>({});
   if (!d) return <p className="muted rp-empty">…</p>;
   return <>
@@ -41,7 +44,7 @@ function Watch() {
       return <div key={g.k}>
         <button className="rw-group" onClick={() => setClosed({ ...closed, [g.k]: !closed[g.k] })}><span className={`rw-car ${closed[g.k] ? "c" : ""}`}>⌄</span>{g.fa}</button>
         {!closed[g.k] && rows.map((r) => { const cls = r.changePct == null ? "" : r.changePct >= 0 ? "up" : "down";
-          return <Link key={r.symbol} href={`/symbols/${r.symbol}`} className="rw-row">
+          return <Link key={r.symbol} href={href(r.symbol)} className="rw-row">
             <span className="rw-sym"><SymbolIcon symbol={r.symbol} name={r.name} market={r.market} size={24} /><b>{r.market === "stock" ? r.name.split(" — ")[0] : r.symbol}</b></span>
             <span dir="ltr">{r.last == null ? "—" : nf(r.last, dec(r.last, r.decimals))}</span><span className={cls} dir="ltr">{r.change == null ? "" : nf(r.change, dec(r.last ?? 0, r.decimals))}</span>
             <span className={cls} dir="ltr">{r.changePct == null ? "" : `${nf(r.changePct)}٪`}</span></Link>; })}
@@ -57,10 +60,11 @@ function Alerts({ user }: { user: boolean }) {
     : <p className="muted rp-empty">هشداری ندارید.</p>}<div className="rp-foot"><Link href="/alerts">+ هشدار تازه</Link></div></>;
 }
 function Hot() {
+  const href = useSymHref();
   const d = useData<{ items: W[] }>("/api/rail?hot=1", 60_000);
   const items = d ? [...d.items].filter((x) => x.changePct != null).sort((a, b) => Math.abs(b.changePct!) - Math.abs(a.changePct!)).slice(0, 12) : null;
   if (!items) return <p className="muted rp-empty">…</p>;
-  return <>{items.map((r) => <Link key={r.symbol} href={`/symbols/${r.symbol}`} className="rp-item"><span className="rw-sym"><SymbolIcon symbol={r.symbol} name={r.name} market={r.market} size={22} /><b>{r.market === "stock" ? r.name.split(" — ")[0] : r.symbol}</b></span>
+  return <>{items.map((r) => <Link key={r.symbol} href={href(r.symbol)} className="rp-item"><span className="rw-sym"><SymbolIcon symbol={r.symbol} name={r.name} market={r.market} size={22} /><b>{r.market === "stock" ? r.name.split(" — ")[0] : r.symbol}</b></span>
     <span className={r.changePct! >= 0 ? "up" : "down"} dir="ltr">{nf(r.changePct)}٪</span></Link>)}<div className="rp-foot"><Link href="/screener">فیلتر کامل بازار</Link> · <Link href="/market">دیده‌بان بورس</Link></div></>;
 }
 function Calendar() {
@@ -99,14 +103,14 @@ function Apps({ nav }: { nav: NavGroup[] }) {
   return <>{nav.map((g) => <div key={g.fa}><div className="rw-group">{g.fa}</div><div className="rp-apps">{g.items.map((i) => <Link key={i.href} href={i.href}><b>{i.fa}</b>{i.sub && <span className="muted">{i.sub}</span>}</Link>)}</div></div>)}</>;
 }
 
-export default function Rail({ nav, user }: { nav: NavGroup[]; user: boolean }) {
+export default function Rail({ nav, user, onChart = false }: { nav: NavGroup[]; user: boolean; onChart?: boolean }) {
   const [open, setOpen] = useState<P | null>(null);
   useEffect(() => { try { const v = localStorage.getItem("ng.rail") as P | null; if (v && v in TITLE && innerWidth > 1300) setOpen(v); } catch {} }, []);
   const pick = (p: P) => { const v = open === p ? null : p; setOpen(v); try { v ? localStorage.setItem("ng.rail", v) : localStorage.removeItem("ng.rail"); } catch {} };
   useEffect(() => { document.documentElement.classList.toggle("rail-open", !!open); return () => document.documentElement.classList.remove("rail-open"); }, [open]);
   const Btn = ({ p }: { p: P }) => <button className={`rail-b ${open === p ? "on" : ""}`} onClick={() => pick(p)} title={TITLE[p]} aria-label={TITLE[p]} aria-pressed={open === p}>{ICONS[p]}</button>;
-  return <>
-    <nav className="rail" aria-label="ابزارهای کناری">
+  return <OnChart.Provider value={onChart}>
+    <nav className={`rail ${onChart ? "on-chart" : ""}`} aria-label="ابزارهای کناری">
       <Btn p="watch" /><Btn p="alerts" />
       <span className="rail-gap" />
       <Btn p="hot" /><Btn p="calendar" /><Btn p="news" /><Btn p="notes" /><Btn p="chat" />
@@ -114,11 +118,11 @@ export default function Rail({ nav, user }: { nav: NavGroup[]; user: boolean }) 
       <span className="rail-sep" />
       <Link className="rail-b" href="/help" title="راهنما" aria-label="راهنما">{ICONS.help}</Link>
     </nav>
-    {open && <aside className="rail-panel" aria-label={TITLE[open]}>
+    {open && <aside className={`rail-panel ${onChart ? "on-chart" : ""}`} aria-label={TITLE[open]}>
       <div className="rp-head"><b>{TITLE[open]}</b><button onClick={() => pick(open)} aria-label="بستن">✕</button></div>
       <div className="rp-body">
         {open === "watch" ? <Watch /> : open === "alerts" ? <Alerts user={user} /> : open === "hot" ? <Hot /> : open === "calendar" ? <Calendar /> : open === "news" ? <News /> : open === "notes" ? <Notes user={user} /> : open === "chat" ? <Chat user={user} /> : <Apps nav={nav} />}
       </div>
     </aside>}
-  </>;
+  </OnChart.Provider>;
 }

@@ -23,10 +23,7 @@ function Spark({ c, w = 260, h = 70 }: { c: number[]; w?: number; h?: number }) 
   return <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} preserveAspectRatio="none" aria-hidden><path d={`${d}L${w},${h}L0,${h}Z`} fill={up ? "rgba(8,153,129,.14)" : "rgba(242,54,69,.14)"} /><path d={d} fill="none" stroke={up ? "#089981" : "#f23645"} strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
-import { getLang } from "@/lib/i18n/server";
-import { tr } from "@/lib/i18n";
 export default async function Home() {
-  const lang = await getLang(); const t = (x: string) => tr(lang, x);
   await syncInstruments();
   const [u, site, plans, per, faqs, quotes, btc] = await Promise.all([
     currentUser(), getSetting("site"), getPlans(), periods(),
@@ -45,10 +42,10 @@ export default async function Home() {
       <HeroCanvas />
       <div className="st-wrap st-hero-in">
         <div className="st-hero-txt">
-          <h1 className="st-h1" data-reveal><span>{t("همه‌ی بازارها، یک نما.")}</span><span className="dim">{t("تصمیم بهتر، سریع‌تر.")}</span></h1>
+          <h1 className="st-h1" data-reveal><span>همه‌ی بازارها، یک نما.</span><span className="dim">تصمیم بهتر، سریع‌تر.</span></h1>
           <div className="st-rule" data-reveal />
-          <p className="st-lead" data-reveal>{lang === "en" ? <>{name} brings Tehran stocks, gold and coins, currencies and crypto <b>together</b>: pro charts, order books, screeners, alerts, portfolio and backtests, with a clear source for every number.</> : <>{name} بورس تهران، طلا و سکه، ارز و رمزارز را <b>در یک‌جا</b> می‌آورد: چارت حرفه‌ای، تابلوخوانی، فیلتر، هشدار، پرتفوی و بک‌تست — فارسی، دقیق و با منبع روشن برای هر عدد.</>}</p>
-          <div className="st-ctas" data-reveal><Link className="st-btn ghost" href="/chart/BTCUSDT">{t("دیدن چارت")}</Link><Link className="st-btn solid" href={primary.href}>{t(primary.fa)}</Link></div>
+          <p className="st-lead" data-reveal>{name} بورس تهران، طلا و سکه، ارز و رمزارز را <b>در یک‌جا</b> می‌آورد: چارت حرفه‌ای، تابلوخوانی، فیلتر، هشدار، پرتفوی و بک‌تست — فارسی، دقیق و با منبع روشن برای هر عدد.</p>
+          <div className="st-ctas" data-reveal><Link className="st-btn ghost" href="/chart/BTCUSDT">دیدن چارت</Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
         </div>
       </div>
     </section>
@@ -59,13 +56,13 @@ export default async function Home() {
       <div className="st-marquee" aria-label="منابع دیتا"><div>{[...SOURCES, ...SOURCES].map((s, i) => <span key={i}>{s}</span>)}</div></div>
       {qs.length > 0 && <div className="st-wrap st-ticker" data-reveal>{qs.map((q) => <Link key={q.s} href={`/symbols/${q.s}`} className="st-tick">
         <SymbolIcon symbol={q.s} name={q.fa} market={q.market} size={28} /><span><b>{q.fa}</b><span dir="ltr">{f(q.last, q.last < 100 ? 2 : q.dec)} <i className={q.ch >= 0 ? "up" : "down"}>{q.ch >= 0 ? "+" : ""}{f(q.ch, 2)}٪</i></span></span></Link>)}</div>}
-      <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/market">{t("دیده‌بان بازار ←")}</Link><Link className="st-btn solid" href={primary.href}>{t(primary.fa)}</Link></div>
+      <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/market">دیده‌بان بازار ←</Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
     </section>
 
     {/* product bento */}
     <section className="st-band light" data-tone="light" id="features">
       <div className="st-wrap">
-        <h2 className="st-h2" data-reveal><span>{t("ابزارهای حرفه‌ای،")}</span><span className="dim">{t("روی همه‌ی آن‌چه بازار می‌داند.")}</span></h2>
+        <h2 className="st-h2" data-reveal><span>ابزارهای حرفه‌ای،</span><span className="dim">روی همه‌ی آن‌چه بازار می‌داند.</span></h2>
         <p className="st-p" data-reveal>فراتر از یک چارت: تابلو و کدال، جریان پول حقیقی، حباب سکه، صورت‌های مالی و هزاران نماد، همه در یک محیط که با شما هماهنگ می‌شود.</p>
         <div className="st-bento">
           <Link href="/chart/BTCUSDT" className="st-card span2" data-reveal>
@@ -99,10 +96,10 @@ export default async function Home() {
     <section className="st-band light alt" data-tone="light" id="markets">
       <div className="st-wrap st-split">
         <div data-reveal>
-          <div className="st-eyebrow">{t("برای بازار ایران ساخته شده")}</div>
-          <h2 className="st-h2"><span>{t("صف، حقیقی و حقوقی، حباب سکه —")}</span><span className="dim">{t("همان چیزی که بازار ایران لازم دارد.")}</span></h2>
+          <div className="st-eyebrow">برای بازار ایران ساخته شده</div>
+          <h2 className="st-h2"><span>صف، حقیقی و حقوقی، حباب سکه —</span><span className="dim">همان چیزی که بازار ایران لازم دارد.</span></h2>
           <p className="st-p">ساعت معاملات بورس، دامنه‌ی نوسان، تعطیلات رسمی، کارمزد کارگزاری و تاریخ شمسی همه در محاسبات هست. قیمت‌های بازار آزاد با منبع و زمان دقیق نمایش داده می‌شوند.</p>
-          <div className="st-ctas"><Link className="st-btn dark" href="/market">{t("دیده‌بان بورس")}</Link><Link className="st-btn ghost-d" href="/symbols/SEKKEH">{t("صفحه‌ی سکه")}</Link></div>
+          <div className="st-ctas"><Link className="st-btn dark" href="/market">دیده‌بان بورس</Link><Link className="st-btn ghost-d" href="/symbols/SEKKEH">صفحه‌ی سکه</Link></div>
         </div>
         <div className="st-tiles" data-reveal>{[["FOOLAD", "بورس و فرابورس", "/market"], ["SEKKEH", "طلا و سکه", "/symbols/SEKKEH"], ["USDIRT", "دلار و ارز", "/symbols/USDIRT"], ["BTCUSDT", "رمزارز", "/symbols/BTCUSDT"], ["XAUUSD", "انس و فلزات", "/symbols/XAUUSD"], ["TSE_FUNDS", "صندوق و اوراق", "/funds"]].map(([s, t, h]) =>
           <Link key={t} href={h} className="st-tile"><SymbolIcon symbol={s === "TSE_FUNDS" ? "FUND" : s} name={t} market={s === "FOOLAD" ? "stock" : undefined} size={36} /><b>{t}</b></Link>)}</div>
@@ -112,7 +109,7 @@ export default async function Home() {
     {/* dark band: trust */}
     <section className="st-band dark" data-tone="dark">
       <div className="st-wrap">
-        <h2 className="st-h2 st-center" data-reveal><span>{t("دیتای بیشتر، حدس کمتر.")}</span></h2>
+        <h2 className="st-h2 st-center" data-reveal><span>دیتای بیشتر، حدس کمتر.</span></h2>
         <p className="st-p st-center" data-reveal>هر عدد منبع و زمان دارد، هر تحلیل کارنامه‌ی واقعی دارد و حساب شما پشت چند لایه‌ی امنیتی است.</p>
         <div className="st-duo">
           <div className="st-dcard" data-reveal><h3>امنیت از روز اول</h3><p>ورود دومرحله‌ای، رمزگذاری داده‌ی پرتفوی و کلیدهای صرافی، و ثبت همه‌ی رویدادهای حساس. خروجی کامل پرتفوی فقط با تکرار رمز.</p>
@@ -126,13 +123,13 @@ export default async function Home() {
     {/* pricing */}
     <section className="st-band light" data-tone="light" id="pricing">
       <div className="st-wrap">
-        <h2 className="st-h2 st-center" data-reveal><span>{t("قیمت‌ها")}</span></h2>
+        <h2 className="st-h2 st-center" data-reveal><span>قیمت‌ها</span></h2>
         <p className="st-p st-center" data-reveal>با نسخه‌ی رایگان شروع کنید؛ هر وقت لازم شد ارتقا دهید.{yearly?.discount ? ` خرید سالانه ${f(Math.round(yearly.discount * 100))}٪ تخفیف دارد.` : ""}</p>
         <div className="st-plans">{shown.map((p, i) => <div key={p.id} className={`st-plan ${i === Math.min(2, shown.length - 1) && shown.length > 2 ? "hl" : ""}`} data-reveal style={{ transitionDelay: `${i * 70}ms` }}>
           <h3>{p.fa}</h3>
           <div className="st-price">{p.monthlyToman ? <><b>{f(p.monthlyToman)}</b> تومان / ماه</> : <><b>۰</b> تومان، برای همیشه</>}</div>
           <ul>{p.perks.slice(0, 7).map((x) => <li key={x}>{x}</li>)}</ul>
-          <Link className={`st-btn ${p.monthlyToman ? "dark" : "ghost-d"}`} href={u ? "/pricing" : `/register?next=${encodeURIComponent("/pricing")}`}>{t(p.monthlyToman ? "انتخاب" : "شروع رایگان")}</Link>
+          <Link className={`st-btn ${p.monthlyToman ? "dark" : "ghost-d"}`} href={u ? "/pricing" : `/register?next=${encodeURIComponent("/pricing")}`}>{p.monthlyToman ? "انتخاب" : "شروع رایگان"}</Link>
         </div>)}</div>
         <p className="st-center" style={{ marginTop: 18 }}><Link href="/pricing" className="st-link-d">مقایسه‌ی کامل اشتراک‌ها ←</Link></p>
       </div>
@@ -140,7 +137,7 @@ export default async function Home() {
 
     {faqs.length > 0 && <section className="st-band light alt" data-tone="light" id="faq">
       <div className="st-wrap st-narrow">
-        <h2 className="st-h2 st-center" data-reveal><span>{t("پرسش‌های پرتکرار")}</span></h2>
+        <h2 className="st-h2 st-center" data-reveal><span>پرسش‌های پرتکرار</span></h2>
         <div className="st-faq">{faqs.map((x) => <details key={x.q} data-reveal><summary>{x.q}</summary><p>{x.a}</p></details>)}</div>
         <p className="st-center"><Link href="/help" className="st-link-d">مرکز راهنما ←</Link></p>
       </div>
@@ -148,8 +145,8 @@ export default async function Home() {
 
     <section className="st-band dark st-final" data-tone="dark">
       <div className="st-wrap st-center">
-        <h2 className="st-h2" data-reveal><span>{t("همین حالا شروع کنید.")}</span><span className="dim">{t("رایگان، بدون کارت بانکی.")}</span></h2>
-        <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/chart/BTCUSDT">{t("دیدن چارت")}</Link><Link className="st-btn solid" href={primary.href}>{t(primary.fa)}</Link></div>
+        <h2 className="st-h2" data-reveal><span>همین حالا شروع کنید.</span><span className="dim">رایگان، بدون کارت بانکی.</span></h2>
+        <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/chart/BTCUSDT">دیدن چارت</Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
       </div>
     </section>
   </>;
