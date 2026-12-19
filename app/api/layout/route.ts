@@ -5,14 +5,26 @@ import { currentUser } from "@/lib/server/auth";
 import { bad, sameOrigin } from "@/lib/server/http";
 import { findInstrument } from "@/lib/market/instruments";
 
+import { TOOL_POINTS } from "@/lib/chart/engine";
+import { byId } from "@/lib/chart/library";
+import { TYPE_FA } from "@/lib/chart/transforms";
+
 const Point = z.object({ t: z.number().finite(), p: z.number().finite() });
-const Drawing = z.object({ id: z.string().max(40), tool: z.enum(["trend", "ray", "hline", "vline", "rect", "fib"]), a: Point, b: Point });
+const Drawing = z.object({
+  id: z.string().max(40), tool: z.enum(Object.keys(TOOL_POINTS) as [string, ...string[]]), a: Point, b: Point, more: z.array(Point).max(100).optional(),
+  text: z.string().max(200).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), dash: z.boolean().optional(), locked: z.boolean().optional(),
+});
+const known = (k: string) => byId.has(k) || k.startsWith("iran_");
+const Params = z.record(z.string().max(20), z.number().finite()).optional();
 const Settings = z.object({
   tf: z.enum(["1m", "5m", "15m", "1h", "4h", "1D", "1W"]),
-  type: z.enum(["candles", "bars", "line", "area", "heikin"]),
-  overlays: z.array(z.object({ id: z.string().max(20), kind: z.enum(["sma", "ema", "bb"]), period: z.number().int().min(2).max(500), color: z.string().regex(/^#[0-9a-f]{6}$/i) })).max(10),
-  studies: z.array(z.object({ id: z.string().max(20), kind: z.enum(["rsi", "macd"]) })).max(4),
+  type: z.enum(Object.keys(TYPE_FA) as [string, ...string[]]),
+  overlays: z.array(z.object({ id: z.string().max(40), kind: z.string().max(30).refine(known), period: z.number().int().min(1).max(500).optional(), params: Params, color: z.string().regex(/^#[0-9a-f]{6}$/i), hidden: z.boolean().optional() })).max(30),
+  studies: z.array(z.object({ id: z.string().max(40), kind: z.string().max(30).refine(known), params: Params, hidden: z.boolean().optional() })).max(10),
   logScale: z.boolean(),
+  scaleMode: z.enum(["price", "percent", "indexed"]).optional(),
+  volumeProfile: z.boolean().optional(),
+  box: z.number().min(0).optional(),
 });
 const Body = z.union([
   z.object({ symbol: z.string(), drawings: z.array(Drawing).max(300) }),

@@ -91,3 +91,14 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [x] Copy trading: leaders opt in, followers mirror fills at a ratio through their own risk checks (`COPY_TRADING_ENABLED` for real money — needs a licence)
 - [x] Desktop: installable PWA, plus an Electron shell in `desktop/` (signing certificates not obtained)
 - [ ] Leader track records and fees for copy trading, signed desktop installers
+
+## Completing the spec — charting (§2–4)
+- [x] 15 chart types: candles, hollow, bars, line, step line, area, baseline, high-low, Heikin Ashi, columns, Renko, Kagi, line break, point & figure, range bars
+- [x] 66 indicators with editable parameters, grouped picker, per-indicator show/hide, saved indicator templates
+- [x] Iran-specific studies for TSE: retail buyer power and retail money flow (daily individual/institutional history)
+- [x] ~27 drawing tools: lines/rays/channels, Fibonacci retracement/extension/fan, pitchfork, Gann fan/box, XABCD/ABCD, Elliott 0–5 and ABC, long/short position with risk/reward, ruler, text, price label, shapes, free path; select, drag handles, colour, dash, lock, delete, undo, magnet
+- [x] Price, percent, indexed and log scales; compare up to 5 symbols; formula symbols (`=BTCUSDT/ETHUSDT`, safe parser); volume profile
+- [x] Pattern detection with a confidence value and this symbol's own hit rate: candle patterns, double top/bottom, head and shoulders, RSI divergence, support/resistance zones, automatic trendlines
+- [x] Event markers: dividends and capital increases (tsetmc adjustments), Codal letters, the user's own fills
+- [x] Replay with practice trades (results saved), multi-chart page (1–16 charts, symbol/timeframe/crosshair sync, saved layouts)
+- [x] Several named watchlists with notes, colour flags, sorting, CSV import/export; share link (unguessable id), PNG export, keyboard shortcuts

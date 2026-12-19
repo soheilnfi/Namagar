@@ -1,24 +1,34 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, type ChartType, type Drawing, type HoverInfo, type Overlay, type Study, type Tool } from "@/lib/chart/engine";
-import { TIMEFRAMES, TF_SECONDS, type Instrument, type Quote, type SeriesResult, type Timeframe } from "@/lib/market/types";
+import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, TOOL_POINTS, type ChartType, type Drawing, type HoverInfo, type Marker, type Overlay, type Study, type Tool } from "@/lib/chart/engine";
+import { TYPE_FA, NON_TIME } from "@/lib/chart/transforms";
+import { byId, defaults } from "@/lib/chart/library";
+import { candlePatterns, chartPatterns, divergences, hitRate, trendlines, zones, type Hit } from "@/lib/chart/patterns";
+import { TIMEFRAMES, TF_SECONDS, type Candle, type Instrument, type Quote, type SeriesResult, type Timeframe } from "@/lib/market/types";
 import { MARKET_FA } from "@/lib/market/instruments";
 import { DEFAULT_PREFS, fmtCompact, fmtDateTime, fmtNum, fmtPct, fmtTime, normalizeFa, type Prefs } from "@/lib/fmt";
 import { Icon } from "./icons";
+import { IndicatorPicker, ParamsEditor, IRAN_INDICATORS, type Template } from "./chart/IndicatorPicker";
+import { WatchPanel } from "./chart/WatchPanel";
 
 type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null };
 const TF_FA: Record<Timeframe, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1D": "1D", "1W": "1W" };
-const TYPES: { id: ChartType; fa: string; icon: string }[] = [
-  { id: "candles", fa: "شمعی", icon: "candles" }, { id: "heikin", fa: "هیکن‌آشی", icon: "candles" },
-  { id: "bars", fa: "میله‌ای", icon: "bars" }, { id: "line", fa: "خطی", icon: "line" }, { id: "area", fa: "سطحی", icon: "area" },
+const TYPE_ICON: Partial<Record<ChartType, string>> = { bars: "bars", line: "line", stepline: "line", area: "area", baseline: "area" };
+type TT = Exclude<Tool, "cursor">;
+const TOOL_GROUPS: { fa: string; tools: { id: TT; fa: string; key?: string }[] }[] = [
+  { fa: "خطوط", tools: [{ id: "trend", fa: "خط روند", key: "T" }, { id: "ray", fa: "پرتو" }, { id: "extended", fa: "خط ممتد" }, { id: "hline", fa: "خط افقی", key: "H" }, { id: "hray", fa: "پرتو افقی" }, { id: "vline", fa: "خط عمودی", key: "V" }, { id: "arrow", fa: "پیکان" }, { id: "channel", fa: "کانال موازی" }] },
+  { fa: "فیبوناچی و گن", tools: [{ id: "fib", fa: "فیبوناچی اصلاحی", key: "F" }, { id: "fibext", fa: "فیبوناچی گسترشی" }, { id: "fibfan", fa: "بادبزن فیبوناچی" }, { id: "pitchfork", fa: "چنگال اندروز" }, { id: "gannfan", fa: "بادبزن گن" }, { id: "gannbox", fa: "جعبه‌ی گن" }] },
+  { fa: "الگوها", tools: [{ id: "xabcd", fa: "الگوی هارمونیک XABCD" }, { id: "abcd", fa: "الگوی ABCD" }, { id: "elliott", fa: "امواج الیوت ۰ تا ۵" }, { id: "elliottabc", fa: "موج اصلاحی ABC" }] },
+  { fa: "پیش‌بینی و اندازه", tools: [{ id: "long", fa: "موقعیت خرید (ریسک به بازده)" }, { id: "short", fa: "موقعیت فروش (ریسک به بازده)" }, { id: "measure", fa: "خط‌کش" }] },
+  { fa: "اشکال و متن", tools: [{ id: "rect", fa: "مستطیل", key: "R" }, { id: "ellipse", fa: "بیضی" }, { id: "path", fa: "مسیر آزاد (دوبار کلیک برای پایان)" }, { id: "text", fa: "متن" }, { id: "label", fa: "برچسب قیمت" }] },
 ];
-const TOOLS: { id: Tool; fa: string; icon: string }[] = [
-  { id: "cursor", fa: "نشانگر", icon: "cursor" }, { id: "trend", fa: "خط روند", icon: "trend" }, { id: "ray", fa: "پرتو", icon: "ray" },
-  { id: "hline", fa: "خط افقی", icon: "hline" }, { id: "vline", fa: "خط عمودی", icon: "vline" }, { id: "rect", fa: "مستطیل", icon: "rect" },
-  { id: "fib", fa: "فیبوناچی اصلاحی", icon: "fib" },
-];
+const ALL_TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);
+const DRAW_COLORS = ["#2962ff", "#f23645", "#089981", "#ff9800", "#9c27b0", "#00bcd4", "#787b86", "#ffffff"];
 const DEFAULT_WL = ["BTCUSDT", "ETHUSDT", "XAUUSD", "USDTIRT", "BTCIRT", "XAUIRT", "SOLUSDT"];
+const EV_COLOR: Record<string, string> = { dividend: "#089981", capital: "#2962ff", codal: "#ff9800" };
+const EV_LETTER: Record<string, string> = { dividend: "س", capital: "ا", codal: "ک" };
+const uid = () => Math.random().toString(36).slice(2, 10);
 
 function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(init);
@@ -26,47 +36,76 @@ function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
   const set = useCallback((x: T) => { setV(x); try { localStorage.setItem(key, JSON.stringify(x)); } catch {} }, [key]);
   return [v, set];
 }
+const send = (url: string, body: unknown, method = "PUT") => fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+type RTrade = { side: "long" | "short"; t: number; price: number; exitT: number; exitPrice: number };
+type Replay = { start: number; idx: number; playing: boolean; speed: number; pos: { side: "long" | "short"; t: number; price: number } | null; trades: RTrade[] };
 
 export default function Workspace({ instrument: inst, instruments, user }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ChartEngine | null>(null);
+  const formula = inst.symbol.startsWith("=");
   const [prefs, setPrefs] = useLocal<Prefs>("ng.prefs", DEFAULT_PREFS);
   const [tfPref, setTf] = useLocal<Timeframe>("ng.tf", "1D");
   const tf: Timeframe = inst.timeframes && !inst.timeframes.includes(tfPref) ? inst.timeframes[0] : tfPref;
   const [type, setType] = useLocal<ChartType>("ng.type", "candles");
+  const [box, setBox] = useLocal("ng.box", 0);
   const [overlays, setOverlays] = useLocal<Overlay[]>("ng.overlays", [{ id: "ema20", kind: "ema", period: 20, color: OVERLAY_COLORS[1] }]);
   const [studies, setStudies] = useLocal<Study[]>("ng.studies", [{ id: "rsi", kind: "rsi" }]);
   const [logScale, setLog] = useLocal("ng.log", false);
+  const [scaleMode, setScaleMode] = useLocal<"price" | "percent" | "indexed">("ng.scale", "price");
+  const [vp, setVp] = useLocal("ng.vp", false);
   const [watch, setWatch] = useLocal<string[]>("ng.watch", DEFAULT_WL);
   const [drawings, setDrawings] = useLocal<Drawing[]>(`ng.draw.${inst.symbol}`, []);
+  const [compares, setCompares] = useLocal<{ symbol: string; color: string }[]>("ng.compare", []);
+  const [showPatterns, setShowPatterns] = useLocal("ng.patterns", false);
+  const [showEvents, setShowEvents] = useLocal("ng.events", true);
+  const [magnet, setMagnet] = useLocal("ng.magnet", false);
+  const [lastTool, setLastTool] = useLocal<Record<number, TT>>("ng.lasttools", {});
   const [tool, setTool] = useState<Tool>("cursor");
   const [series, setSeries] = useState<SeriesResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverInfo>(null);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
-  const [menu, setMenu] = useState<null | "type" | "ind" | "settings" | "account">(null);
-  const [search, setSearch] = useState(false);
+  const [menu, setMenu] = useState<null | string>(null);
+  const [modal, setModal] = useState<null | "ind" | "search" | "compare" | { edit: string }>(null);
   const [mobile, setMobile] = useState<"chart" | "watch">("chart");
   const [mTools, setMTools] = useState(false);
+  const [sel, setSel] = useState<Drawing | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [events, setEvents] = useState<{ t: number; kind: string; label: string; url?: string }[]>([]);
+  const [hits, setHits] = useState<{ list: Hit[]; rates: Map<string, { n: number; ok: number }> } | null>(null);
+  const [replay, setReplay] = useState<Replay | null>(null);
   const prefsRef = useRef(prefs); prefsRef.current = prefs;
   const drawingsRef = useRef(drawings); drawingsRef.current = drawings;
+  const replayRef = useRef(replay); replayRef.current = replay;
+  const fullRef = useRef<Candle[]>([]);
+  const undoRef = useRef<Drawing[][]>([]);
   const dec = inst.decimals;
+  const tse = inst.market === "stock" && !formula;
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2800); };
 
   // engine lifecycle
   useEffect(() => {
     const e = new ChartEngine(canvasRef.current!, {
-      formatPrice: (p) => fmtNum(p, prefsRef.current, Math.abs(p) >= 10000 ? 0 : Math.abs(p) >= 1000 ? Math.min(dec, 2) : undefined),
+      formatPrice: (p) => fmtNum(p, prefsRef.current, Math.abs(p) >= 10000 ? 0 : Math.abs(p) >= 1000 ? Math.min(dec, 2) : formula && Math.abs(p) < 10 ? 4 : undefined),
       formatTime: (t, wt) => fmtTime(t, prefsRef.current, wt),
       onHover: setHover,
-      onDrawingsChange: (d) => { setDrawings(d); setTool("cursor"); },
+      onDrawingsChange: (d) => { undoRef.current.push(drawingsRef.current); if (undoRef.current.length > 50) undoRef.current.shift(); setDrawings(d); setTool("cursor"); },
+      onSelect: setSel,
+      askText: (init) => prompt("متن:", init),
     });
     engine.current = e;
     return () => e.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inst.symbol]);
-  useEffect(() => { const e = engine.current; if (!e) return; e.overlays = overlays; e.studies = studies; e.logScale = logScale; e.request(); }, [overlays, studies, logScale]);
-  useEffect(() => { engine.current?.setType(type); }, [type]);
+  // legacy overlays were saved as {kind, period}; unknown kinds are dropped
+  const ovs = useMemo(() => overlays.filter((o) => byId.has(o.kind)), [overlays]);
+  const sts = useMemo(() => studies.filter((s) => s.kind === "script" || byId.has(s.kind) || (tse && s.kind.startsWith("iran_"))), [studies, tse]);
+  useEffect(() => { const e = engine.current; if (!e) return; e.overlays = ovs; e.studies = sts; e.logScale = logScale; e.scaleMode = scaleMode; e.volumeProfile = vp; e.magnet = magnet; e.request(); }, [ovs, sts, logScale, scaleMode, vp, magnet]);
+  useEffect(() => { const e = engine.current; if (!e) return; e.box = box; e.setType(type); }, [type, box]);
   useEffect(() => { engine.current?.setDrawings(drawings); }, [drawings]);
   useEffect(() => { if (engine.current) engine.current.tool = tool; }, [tool]);
   useEffect(() => {
@@ -74,256 +113,445 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     engine.current?.setTheme(prefs.theme === "dark" ? DARK : LIGHT);
   }, [prefs]);
 
-  // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap
+  // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap. Replay ignores live bars.
   const [live, setLive] = useState(false);
   useEffect(() => {
-    let dead = false; setErr(null); setLive(false);
+    let dead = false; setErr(null); setLive(false); setReplay(null);
+    const enc = encodeURIComponent(inst.symbol);
     const load = async (full: boolean) => {
       try {
-        const r = await fetch(`/api/candles?symbol=${inst.symbol}&tf=${tf}&limit=${full ? 1000 : 5}`);
+        const r = await fetch(`/api/candles?symbol=${enc}&tf=${tf}&limit=${full ? 1000 : 5}`);
         const j = await r.json(); if (!r.ok) throw new Error(j.error);
         if (dead) return;
-        if (full) { engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); }
-        else for (const c of j.candles) engine.current?.update(c);
+        if (full) { fullRef.current = j.candles; engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); }
+        else if (!replayRef.current) for (const c of j.candles) engine.current?.update(c);
         setErr(null);
       } catch (e) { if (!dead) setErr((e as Error).message); }
     };
     load(true);
-    const es = new EventSource(`/api/stream?symbol=${inst.symbol}&tf=${tf}`);
+    if (formula) return () => { dead = true; };
+    const es = new EventSource(`/api/stream?symbol=${enc}&tf=${tf}`);
     let dropped = false;
     es.addEventListener("bar", (m) => {
       const e = JSON.parse((m as MessageEvent).data);
-      engine.current?.update(e.candle);
-      setSeries((s) => s && { ...s, source: e.source, freshness: e.live ? "live" : s.freshness === "eod" ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) });
+      const f = fullRef.current; const last = f[f.length - 1];
+      if (last && last.t === e.candle.t) f[f.length - 1] = e.candle; else if (!last || e.candle.t > last.t) f.push(e.candle);
+      if (replayRef.current) return;
+      engine.current?.setData(f, TF_SECONDS[tf], true);
+      setSeries((s) => s && { ...s, candles: f, source: e.source, freshness: e.live ? "live" : s.freshness === "eod" ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) });
     });
     es.addEventListener("status", (m) => setLive(JSON.parse((m as MessageEvent).data).live));
     es.onopen = () => { if (dropped) { dropped = false; load(false); } };
     es.onerror = () => { dropped = true; setLive(false); };
     return () => { dead = true; es.close(); };
-  }, [inst.symbol, tf]);
+  }, [inst.symbol, tf, formula]);
+
+  // compared symbols
+  useEffect(() => {
+    let dead = false;
+    Promise.all(compares.map((c) => fetch(`/api/candles?symbol=${encodeURIComponent(c.symbol)}&tf=${tf}&limit=1000`).then((r) => r.json()).then((j) => ({ ...c, candles: (j.candles ?? []) as Candle[] })).catch(() => ({ ...c, candles: [] as Candle[] }))))
+      .then((list) => { if (dead || !engine.current) return; engine.current.compares = list.filter((x) => x.candles.length); engine.current.request(); });
+    return () => { dead = true; };
+  }, [compares, tf, inst.symbol]);
+
+  // Iran-specific series (TSE only)
+  const iranOn = tse && studies.some((s) => s.kind.startsWith("iran_"));
+  useEffect(() => {
+    const e = engine.current; if (!e) return; e.external.clear(); e.request();
+    if (!iranOn) return;
+    fetch(`/api/chart/iran?symbol=${inst.symbol}`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j || !engine.current) return; for (const k of Object.keys(j)) engine.current.external.set(k, j[k]); engine.current.request(); }).catch(() => {});
+  }, [iranOn, inst.symbol]);
+
+  // events (dividends, capital increases, Codal, own trades)
+  useEffect(() => {
+    setEvents([]); if (formula) return;
+    fetch(`/api/chart/events?symbol=${inst.symbol}`).then((r) => (r.ok ? r.json() : [])).then(setEvents).catch(() => {});
+  }, [inst.symbol, formula, user]);
+
+  // markers, pattern levels and auto trendlines
+  const shown = useMemo(() => (replay ? fullRef.current.slice(0, replay.idx + 1) : series?.candles ?? []), [replay, series]);
+  useEffect(() => {
+    const e = engine.current; if (!e) return;
+    const c = shown; const m: Marker[] = [];
+    if (showEvents) for (const ev of events) {
+      if (ev.kind === "buy" || ev.kind === "sell") m.push({ t: ev.t, kind: ev.kind, label: ev.label });
+      else m.push({ t: ev.t, kind: "event", label: EV_LETTER[ev.kind] ?? "•", color: EV_COLOR[ev.kind] });
+    }
+    for (const t of replay?.trades ?? []) { m.push({ t: t.t, kind: t.side === "long" ? "buy" : "sell", label: "" }); m.push({ t: t.exitT, kind: "exit", label: "" }); }
+    if (replay?.pos) m.push({ t: replay.pos.t, kind: replay.pos.side === "long" ? "buy" : "sell", label: "" });
+    e.levels = []; e.custom = [];
+    if (showPatterns && c.length > 40 && !NON_TIME.includes(type)) {
+      const from = Math.max(0, c.length - 300);
+      const all = [...candlePatterns(c), ...chartPatterns(c)];
+      const list = all.filter((h) => h.i >= from);
+      const recent = Math.max(0, c.length - 150); // labels only on recent bars, strongest rules: keeps the chart readable
+      for (const h of list.filter((h) => h.i >= recent && h.conf >= 0.6).slice(-12)) m.push({ t: c[h.i].t, kind: "pattern", label: h.fa, color: h.bull == null ? "#787b86" : h.bull ? "#089981" : "#f23645", above: h.bull === false });
+      for (const d of divergences(c).filter((d) => d.i2 >= from && d.kind === "regular")) m.push({ t: c[d.i2].t, kind: "pattern", label: d.bull ? "واگرایی مثبت" : "واگرایی منفی", color: d.bull ? "#00897b" : "#c62828", above: !d.bull });
+      e.levels = zones(c).map((z) => ({ p: z.p, color: z.kind === "support" ? "rgba(8,153,129,.8)" : "rgba(242,54,69,.8)", label: `${z.kind === "support" ? "حمایت" : "مقاومت"} · ${z.touches} برخورد · اطمینان ${Math.round(z.conf * 100)}٪` }));
+      e.custom = trendlines(c).map((l) => ({ label: l.kind === "support" ? "روند حمایتی" : "روند مقاومتی", color: l.kind === "support" ? "#26a69a" : "#ef5350", pane: 0 as const, values: c.map((_, i) => (i < l.i1 ? NaN : l.p1 + ((l.p2 - l.p1) / (l.i2 - l.i1)) * (i - l.i1))) }));
+      setHits({ list: list.slice(-40).reverse(), rates: hitRate(c, all) });
+    } else setHits(null);
+    e.markers = m; e.request();
+  }, [shown, showPatterns, showEvents, events, replay, type]);
 
   // account layout: load once per symbol, then save changes (debounced)
   const loaded = useRef<string | null>(null);
   useEffect(() => {
-    if (!user) return;
+    if (!user || formula) return;
     loaded.current = null;
     fetch(`/api/layout?symbol=${inst.symbol}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (j?.settings) { setTf(j.settings.tf); setType(j.settings.type); setOverlays(j.settings.overlays); setStudies(j.settings.studies); setLog(j.settings.logScale); }
+      const s = j?.settings;
+      if (s) { setTf(s.tf); setType(s.type); setOverlays(s.overlays); setStudies(s.studies); setLog(s.logScale); if (s.scaleMode) setScaleMode(s.scaleMode); if (s.volumeProfile != null) setVp(s.volumeProfile); if (s.box != null) setBox(s.box); }
       if (j?.drawings) setDrawings(j.drawings);
-      else if (j && drawingsRef.current.length) put({ symbol: inst.symbol, drawings: drawingsRef.current }); // first sign-in: keep local work
+      else if (j && drawingsRef.current.length) send("/api/layout", { symbol: inst.symbol, drawings: drawingsRef.current });
       loaded.current = inst.symbol;
     }).catch(() => {});
+    fetch("/api/chart/templates").then((r) => (r.ok ? r.json() : [])).then(setTemplates).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, inst.symbol]);
-  const put = (body: unknown) => fetch("/api/layout", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   useEffect(() => {
     if (!user || loaded.current !== inst.symbol) return;
-    const id = setTimeout(() => put({ settings: { tf: tfPref, type, overlays, studies, logScale } }), 800);
+    const id = setTimeout(() => send("/api/layout", { settings: { tf: tfPref, type, overlays: ovs, studies: sts.filter((s) => s.kind !== "script"), logScale, scaleMode, volumeProfile: vp, box } }), 800);
     return () => clearTimeout(id);
-  }, [user, inst.symbol, tfPref, type, overlays, studies, logScale]);
+  }, [user, inst.symbol, tfPref, type, ovs, sts, logScale, scaleMode, vp, box]);
   useEffect(() => {
     if (!user || loaded.current !== inst.symbol) return;
-    const id = setTimeout(() => put({ symbol: inst.symbol, drawings }), 800);
+    const id = setTimeout(() => send("/api/layout", { symbol: inst.symbol, drawings }), 800);
     return () => clearTimeout(id);
   }, [user, inst.symbol, drawings]);
 
-  // watchlist: server copy wins when signed in
   useEffect(() => {
-    if (!user) return;
-    fetch("/api/watchlist").then((r) => (r.ok ? r.json() : null)).then((s) => { if (s?.length) setWatch(s); });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-  const saveWatch = (s: string[]) => {
-    setWatch(s);
-    if (user) fetch("/api/watchlist", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ symbols: s }) });
-  };
-  useEffect(() => {
-    let dead = false;
-    const load = () => fetch(`/api/quotes?symbols=${watch.join(",")}`).then((r) => r.json()).then((rows: Quote[]) => {
+    let dead = false; const syms = [...new Set([...watch, inst.symbol])].filter((s) => !s.startsWith("="));
+    const load = () => fetch(`/api/quotes?symbols=${syms.join(",")}`).then((r) => r.json()).then((rows: Quote[]) => {
       if (!dead) setQuotes(Object.fromEntries(rows.filter((q) => !("error" in q)).map((q) => [q.symbol, q])));
     }).catch(() => {});
     load(); const id = setInterval(load, 15_000);
     return () => { dead = true; clearInterval(id); };
-  }, [watch]);
+  }, [watch, inst.symbol]);
 
-  // keyboard: typing opens symbol search (TradingView habit)
+  // replay: step through history bar by bar, with practice trades
+  const replayTo = (r: Replay) => { setReplay(r); engine.current?.setData(fullRef.current.slice(0, r.idx + 1), TF_SECONDS[tf], true); };
+  const startReplay = () => {
+    const n = fullRef.current.length; if (n < 60) return flash("برای بازپخش دیتای کافی نیست");
+    const start = Math.floor(n * 0.6); replayTo({ start, idx: start, playing: false, speed: 1, pos: null, trades: [] });
+    setTool("cursor"); flash("بازپخش: ▶ یا کلید → برای جلو رفتن؛ نقطه‌ی شروع را با اسلایدر عوض کنید.");
+  };
+  const stopReplay = async () => {
+    const r = replayRef.current; setReplay(null);
+    engine.current?.setData(fullRef.current, TF_SECONDS[tf]);
+    if (r && r.trades.length && user) {
+      const j = await send("/api/chart/replay", { symbol: inst.symbol, tf, startT: fullRef.current[r.start].t, trades: r.trades }, "POST").then((x) => x.json()).catch(() => null);
+      if (j?.ok) flash(`نتیجه‌ی تمرین ذخیره شد: ${fmtPct(j.pnlPct, prefsRef.current)}`);
+    }
+  };
+  const stepReplay = (k = 1) => { const r = replayRef.current; if (!r) return; const idx = Math.min(fullRef.current.length - 1, r.idx + k); replayTo({ ...r, idx, playing: r.playing && idx < fullRef.current.length - 1 }); };
+  useEffect(() => {
+    if (!replay?.playing) return;
+    const id = setInterval(() => stepReplay(1), 1000 / replay.speed);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay?.playing, replay?.speed]);
+  const replayTrade = (side: "long" | "short" | "close") => {
+    const r = replayRef.current; if (!r) return; const bar = fullRef.current[r.idx];
+    if (r.pos && (side === "close" || r.pos.side !== side)) {
+      const next: Replay = { ...r, pos: null, trades: [...r.trades, { ...r.pos, exitT: bar.t, exitPrice: bar.c }] };
+      if (side !== "close") next.pos = { side, t: bar.t, price: bar.c };
+      replayTo(next); return;
+    }
+    if (!r.pos && side !== "close") replayTo({ ...r, pos: { side, t: bar.t, price: bar.c } });
+  };
+  const replayPnl = (r: Replay) => {
+    const closed = r.trades.reduce((acc, x) => acc * (1 + (x.side === "long" ? x.exitPrice / x.price - 1 : x.price / x.exitPrice - 1)), 1);
+    const c = fullRef.current[r.idx]?.c ?? 0; const open = r.pos ? (r.pos.side === "long" ? c / r.pos.price - 1 : r.pos.price / c - 1) : 0;
+    return { closed: (closed - 1) * 100, open: open * 100, wins: r.trades.filter((x) => (x.side === "long" ? x.exitPrice > x.price : x.exitPrice < x.price)).length };
+  };
+
+  // indicators
+  const addIndicator = (id: string) => {
+    if (id.startsWith("iran_")) { if (!sts.some((s) => s.kind === id)) setStudies([...sts, { id: uid(), kind: id }]); setModal(null); return; }
+    const ind = byId.get(id); if (!ind) return;
+    if (ind.pane === "main") setOverlays([...ovs, { id: uid(), kind: id, params: defaults(ind), color: OVERLAY_COLORS[ovs.length % OVERLAY_COLORS.length] }]);
+    else { if (sts.length >= 6) return flash("حداکثر ۶ پنل جدا"); setStudies([...sts, { id: uid(), kind: id, params: defaults(ind) }]); }
+    flash(`${ind.fa} اضافه شد`);
+  };
+  const paramsOf = (x: Overlay | Study): Record<string, number> => { const ind = byId.get(x.kind); const base: Record<string, number> = ind ? defaults(ind) : {}; return { ...base, ...(x.params ?? {}), ...("period" in x && x.period != null ? { length: x.period } : {}) }; };
+  const indName = (x: Overlay | Study) => { const ir = IRAN_INDICATORS.find((i) => i.id === x.kind); if (ir) return ir.fa; const ind = byId.get(x.kind); if (!ind) return x.kind; const p = paramsOf(x); return `${ind.en} ${ind.params.map((q) => p[q.key]).join(" ")}`; };
+  const saveTemplate = async (name: string) => { const r = await send("/api/chart/templates", { name, data: { overlays: ovs, studies: sts.filter((s) => s.kind !== "script") } }, "POST"); if (r.ok) { setTemplates(await r.json()); flash("قالب ذخیره شد"); } else flash((await r.json()).error ?? "خطا"); };
+  const applyTemplate = (t: Template) => { setOverlays(t.data.overlays as Overlay[]); setStudies(t.data.studies as Study[]); setModal(null); flash(`قالب «${t.name}» اعمال شد`); };
+  const deleteTemplate = async (id: number) => { const r = await fetch(`/api/chart/templates?id=${id}`, { method: "DELETE" }); if (r.ok) setTemplates(await r.json()); };
+
+  // share link and image
+  const share = async () => {
+    const r = await send("/api/chart/share", { symbol: inst.symbol, tf, type, overlays: ovs, studies: sts.filter((s) => byId.has(s.kind)), drawings }, "POST");
+    const j = await r.json(); if (!r.ok) return flash(j.error ?? "خطا");
+    const url = location.origin + j.url; try { await navigator.clipboard.writeText(url); flash("لینک چارت کپی شد"); } catch { prompt("لینک چارت:", url); }
+  };
+  const snapshot = () => { const u = engine.current?.snapshot(); if (!u) return; const a = document.createElement("a"); a.href = u; a.download = `${inst.symbol.replace(/[^A-Z0-9_]/gi, "_")}-${tf}.png`; a.click(); };
+  const undo = () => { const prev = undoRef.current.pop(); if (prev) setDrawings(prev); };
+
+  // keyboard: typing opens symbol search (TradingView habit); Alt+key picks a drawing tool
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (search || e.metaKey || e.ctrlKey || (e.target as HTMLElement).tagName === "INPUT") return;
-      if (/^[a-zA-Z]$/.test(e.key)) setSearch(true);
+      const tag = (e.target as HTMLElement).tagName; if (modal || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+      if (e.altKey) { const t = ALL_TOOLS.find((x) => x.key && e.code === `Key${x.key}`); if (t) { e.preventDefault(); setTool(t.id); } return; }
+      if (e.metaKey || e.ctrlKey) return;
+      if (replayRef.current && e.key === "ArrowRight") { e.preventDefault(); stepReplay(1); return; }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { engine.current?.scrollBars(e.key === "ArrowLeft" ? 5 : -5); return; }
+      if (e.key === "+" || e.key === "=") { engine.current?.zoom(1.2); return; }
+      if (e.key === "-") { engine.current?.zoom(1 / 1.2); return; }
+      if (e.key === "/") { e.preventDefault(); setModal("ind"); return; }
+      if (/^[a-zA-Z]$/.test(e.key)) setModal("search");
       if (e.key === "Escape") { setMenu(null); setTool("cursor"); }
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modal]);
 
-  const last = series?.candles[series.candles.length - 1];
+  const last = shown[shown.length - 1];
   const h = hover?.candle ?? last;
-  const prevClose = series && h ? series.candles[Math.max(0, (hover?.index ?? series.candles.length - 1) - 1)]?.c : undefined;
+  const prevClose = h ? shown[Math.max(0, (hover?.index ?? shown.length - 1) - 1)]?.c : undefined;
   const chg = h && prevClose ? ((h.c - prevClose) / prevClose) * 100 : 0;
   const q = quotes[inst.symbol];
-  const P = (n: number) => fmtNum(n, prefs, Math.abs(n) >= 1000 ? Math.min(dec, 2) : undefined);
-  const toggleOverlay = (o: Omit<Overlay, "id" | "color">) => {
-    const id = `${o.kind}${o.period}`;
-    setOverlays(overlays.some((x) => x.id === id) ? overlays.filter((x) => x.id !== id) : [...overlays, { ...o, id, color: OVERLAY_COLORS[overlays.length % OVERLAY_COLORS.length] }]);
-  };
-  const toggleStudy = (kind: Study["kind"]) => setStudies(studies.some((s) => s.kind === kind) ? studies.filter((s) => s.kind !== kind) : [...studies, { id: kind, kind }]);
+  const P = (n: number) => fmtNum(n, prefs, Math.abs(n) >= 1000 ? Math.min(dec, 2) : formula && Math.abs(n) < 10 ? 4 : undefined);
   const stale = series ? Date.now() / 1000 - series.asOf > 120 : false;
+  const editing = modal && typeof modal === "object" ? [...ovs, ...sts].find((x) => x.id === modal.edit) : undefined;
+  const rp = replay ? replayPnl(replay) : null;
+  const toolFa = ALL_TOOLS.find((t) => t.id === tool)?.fa;
 
   return (
     <div className={`ws ${mobile === "watch" ? "m-watch" : ""} ${mTools ? "m-tools" : ""}`} onClick={() => setMenu(null)}>
       <header className="topbar" onClick={(e) => e.stopPropagation()}>
         <span className="brand">نماگر</span>
-        <button className="tb-btn sym-btn" onClick={() => setSearch(true)}><Icon n="search" /><span className="ltr">{inst.symbol}</span></button>
-        <button className="tb-btn hide-sm" title="افزودن به واچ‌لیست" onClick={() => !watch.includes(inst.symbol) && saveWatch([...watch, inst.symbol])}><Icon n="plus" /></button>
+        <button className="tb-btn sym-btn" onClick={() => setModal("search")}><Icon n="search" /><span className="ltr">{inst.symbol}</span></button>
+        <button className="tb-btn hide-sm" title="مقایسه با نماد دیگر" onClick={() => setModal("compare")}><Icon n="compare" /></button>
         <span className="sep" />
         {TIMEFRAMES.map((t) => { const off = !!inst.timeframes && !inst.timeframes.includes(t); return (
           <button key={t} className={`tb-btn ${t === tf ? "on" : ""}`} disabled={off} style={off ? { opacity: 0.3, cursor: "default" } : undefined}
             onClick={() => setTf(t)} title={off ? "این نماد فقط دیتای پایان‌روز دارد" : t}>{TF_FA[t]}</button>); })}
         <span className="sep" />
         <div style={{ position: "relative" }}>
-          <button className="tb-btn" onClick={() => setMenu(menu === "type" ? null : "type")}><Icon n={TYPES.find((t) => t.id === type)!.icon} /></button>
-          {menu === "type" && <div className="menu">{TYPES.map((t) => <button key={t.id} onClick={() => { setType(t.id); setMenu(null); }}><span><Icon n={t.icon} /> {t.fa}</span>{t.id === type && "✓"}</button>)}</div>}
+          <button className="tb-btn" title="نوع نمودار" onClick={() => setMenu(menu === "type" ? null : "type")}><Icon n={TYPE_ICON[type] ?? "candles"} /></button>
+          {menu === "type" && <div className="menu" style={{ maxHeight: "70vh", overflow: "auto" }}>
+            {(Object.keys(TYPE_FA) as ChartType[]).map((t) => <button key={t} onClick={() => { setType(t); setMenu(null); }}><span><Icon n={TYPE_ICON[t] ?? "candles"} /> {TYPE_FA[t]}</span>{t === type && "✓"}</button>)}
+            {NON_TIME.includes(type) && <label className="param-row" style={{ padding: "6px 12px" }} onClick={(e) => e.stopPropagation()}><span>اندازه‌ی جعبه (۰ = خودکار)</span><input type="number" min={0} step="any" className="num" style={{ width: 90 }} value={box} onChange={(e) => setBox(Math.max(0, Number(e.target.value) || 0))} /></label>}
+          </div>}
         </div>
-        <div style={{ position: "relative" }}>
-          <button className="tb-btn" onClick={() => setMenu(menu === "ind" ? null : "ind")}><Icon n="fx" /><span className="hide-sm">اندیکاتورها</span></button>
-          {menu === "ind" && (
-            <div className="menu">
-              <h4>روی چارت</h4>
-              {[{ kind: "sma", period: 20 }, { kind: "sma", period: 50 }, { kind: "sma", period: 200 }, { kind: "ema", period: 20 }, { kind: "ema", period: 50 }, { kind: "bb", period: 20 }].map((o) => {
-                const on = overlays.some((x) => x.id === `${o.kind}${o.period}`);
-                const name = o.kind === "bb" ? "باند بولینگر" : o.kind === "sma" ? "میانگین متحرک ساده" : "میانگین متحرک نمایی";
-                return <button key={o.kind + o.period} onClick={() => toggleOverlay(o as Overlay)}><span>{name} <span className="ltr muted">{o.period}</span></span>{on && "✓"}</button>;
-              })}
-              <h4>پنل جدا</h4>
-              <button onClick={() => toggleStudy("rsi")}><span>شاخص قدرت نسبی <span className="ltr muted">RSI</span></span>{studies.some((s) => s.kind === "rsi") && "✓"}</button>
-              <button onClick={() => toggleStudy("macd")}><span>مکدی <span className="ltr muted">MACD</span></span>{studies.some((s) => s.kind === "macd") && "✓"}</button>
-            </div>
-          )}
-        </div>
-        <a className="tb-btn" href={`/alerts?symbol=${inst.symbol}`} title="هشدار قیمت برای این نماد">⏰<span className="hide-sm">هشدار</span></a>
-        <button className="tb-btn" title="انتشار تحلیل با همین چارت و رسم‌ها" onClick={() => { localStorage.setItem("ng.idea.draft", JSON.stringify({ symbol: inst.symbol, tf, type, overlays, studies: studies.filter((x) => x.kind !== "script"), drawings })); location.href = `/ideas/new?symbol=${inst.symbol}`; }}>💡<span className="hide-sm">انتشار تحلیل</span></button>
-        <a className="tb-btn hide-sm" href={`/ideas?symbol=${inst.symbol}`} title="تحلیل‌ها و گفت‌وگوی این نماد">تحلیل‌ها</a>
+        <button className="tb-btn" onClick={() => setModal("ind")} title="اندیکاتورها (/)"><Icon n="fx" /><span className="hide-sm">اندیکاتورها</span></button>
+        <button className={`tb-btn ${showPatterns ? "on" : ""}`} title="تشخیص الگو، حمایت/مقاومت، خط روند و واگرایی" onClick={() => setShowPatterns(!showPatterns)}><Icon n="pattern" /><span className="hide-sm">الگوها</span></button>
+        <button className={`tb-btn hide-sm ${replay ? "on" : ""}`} title="بازپخش تاریخچه برای تمرین" onClick={() => (replay ? stopReplay() : startReplay())}><Icon n="replay" /><span className="hide-sm">بازپخش</span></button>
+        <a className="tb-btn" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}`} title="هشدار برای این نماد">⏰<span className="hide-sm">هشدار</span></a>
+        <button className="tb-btn hide-sm" title="انتشار تحلیل با همین چارت و رسم‌ها" onClick={() => { localStorage.setItem("ng.idea.draft", JSON.stringify({ symbol: inst.symbol, tf, type, overlays: ovs, studies: sts.filter((x) => byId.has(x.kind)), drawings })); location.href = `/ideas/new?symbol=${inst.symbol}`; }}>💡<span className="hide-sm">انتشار تحلیل</span></button>
         <span style={{ flex: 1 }} />
-        <nav className="hide-sm" style={{ display: "flex", gap: 2 }}>
-          <a className="tb-btn" href="/tools/gold">طلا و سکه</a><a className="tb-btn" href="/tools/crypto">تتر</a><a className="tb-btn" href="/screener">فیلتر</a><a className="tb-btn" href="/portfolio">پرتفوی</a>
-        </nav>
-        <button className={`tb-btn hide-sm ${logScale ? "on" : ""}`} onClick={() => setLog(!logScale)} title="مقیاس لگاریتمی">log</button>
+        <a className="tb-btn hide-sm" href="/charts" title="چند چارت کنار هم"><Icon n="layout" /></a>
+        <button className="tb-btn hide-sm" title="لینک اشتراک این چارت" onClick={share}><Icon n="share" /></button>
+        <button className="tb-btn hide-sm" title="ذخیره‌ی تصویر چارت" onClick={snapshot}><Icon n="camera" /></button>
         <button className="tb-btn" title="تغییر پوسته" onClick={() => setPrefs({ ...prefs, theme: prefs.theme === "dark" ? "light" : "dark" })}><Icon n={prefs.theme === "dark" ? "sun" : "moon"} /></button>
         <div style={{ position: "relative" }}>
           <button className="tb-btn" onClick={() => setMenu(menu === "settings" ? null : "settings")}><Icon n="gear" /></button>
           {menu === "settings" && (
-            <div className="menu" style={{ left: 0 }}>
+            <div className="menu" style={{ left: 0 }} onClick={(e) => e.stopPropagation()}>
               <h4>تقویم</h4>
               <button onClick={() => setPrefs({ ...prefs, calendar: "jalali" })}>جلالی {prefs.calendar === "jalali" && "✓"}</button>
               <button onClick={() => setPrefs({ ...prefs, calendar: "gregorian" })}>میلادی {prefs.calendar === "gregorian" && "✓"}</button>
               <h4>ارقام</h4>
               <button onClick={() => setPrefs({ ...prefs, digits: "fa" })}>فارسی ۱۲۳ {prefs.digits === "fa" && "✓"}</button>
               <button onClick={() => setPrefs({ ...prefs, digits: "latn" })}>لاتین 123 {prefs.digits === "latn" && "✓"}</button>
+              <h4>نمایش</h4>
+              <button onClick={() => setVp(!vp)}>پروفایل حجم {vp && "✓"}</button>
+              <button onClick={() => setShowEvents(!showEvents)}>رویدادها (سود، افزایش سرمایه، کدال، معامله‌های من) {showEvents && "✓"}</button>
+              <button onClick={() => setMagnet(!magnet)}>آهنربا {magnet && "✓"}</button>
+              <h4>میانبرها</h4>
+              <div className="muted" style={{ padding: "4px 12px", fontSize: 11, lineHeight: 1.9 }}>Alt+T خط روند · Alt+H افقی · Alt+V عمودی · Alt+F فیبوناچی · Alt+R مستطیل<br />/ اندیکاتورها · + و − بزرگ‌نمایی · ← → جابه‌جایی · Delete حذف رسم · Ctrl+Z برگشت</div>
             </div>
           )}
         </div>
         <div style={{ position: "relative" }}>
           {user ? <button className="tb-btn" onClick={() => setMenu(menu === "account" ? null : "account")}><Icon n="user" /><span className="hide-sm">{user.displayName}</span></button>
-            : <a className="tb-btn" href={`/login?next=/chart/${inst.symbol}`} style={{ background: "var(--accent)", color: "#fff" }}>ورود</a>}
-          {menu === "account" && <div className="menu" style={{ left: 0 }}><button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.refresh(); }}>خروج</button></div>}
+            : <a className="tb-btn" href={`/login?next=/chart/${encodeURIComponent(inst.symbol)}`} style={{ background: "var(--accent)", color: "#fff" }}>ورود</a>}
+          {menu === "account" && <div className="menu" style={{ left: 0 }}><a href="/account">حساب کاربری</a><button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.refresh(); }}>خروج</button></div>}
         </div>
       </header>
 
       <div className="body" dir="ltr">
-        <nav className="lefttools">
-          {TOOLS.map((t) => <button key={t.id} className={`tool ${tool === t.id ? "on" : ""}`} title={t.fa} onClick={() => { setTool(t.id); setMTools(false); }}><Icon n={t.icon} /></button>)}
+        <nav className="lefttools" onClick={(e) => e.stopPropagation()}>
+          <button className={`tool ${tool === "cursor" ? "on" : ""}`} title="نشانگر" onClick={() => setTool("cursor")}><Icon n="cursor" /></button>
+          {TOOL_GROUPS.map((g, gi) => {
+            const cur = g.tools.find((t) => t.id === tool) ?? g.tools.find((t) => t.id === lastTool[gi]) ?? g.tools[0];
+            return (
+              <div key={gi} className="toolgrp">
+                <button className={`tool ${g.tools.some((t) => t.id === tool) ? "on" : ""}`} title={cur.fa + (cur.key ? ` (Alt+${cur.key})` : "")} onClick={() => { setTool(cur.id); setMTools(false); }}><Icon n={cur.id} /></button>
+                <button className="tool-more" title={g.fa} onClick={() => setMenu(menu === `tools${gi}` ? null : `tools${gi}`)}>›</button>
+                {menu === `tools${gi}` && <div className="menu toolmenu" dir="rtl"><h4>{g.fa}</h4>{g.tools.map((t) => <button key={t.id} onClick={() => { setTool(t.id); setLastTool({ ...lastTool, [gi]: t.id }); setMenu(null); setMTools(false); }}><span><Icon n={t.id} /> {t.fa}</span><span className="muted ltr">{t.key ? `Alt+${t.key}` : ""}</span></button>)}</div>}
+              </div>
+            );
+          })}
           <span style={{ height: 8 }} />
-          <button className="tool" title="پاک‌کردن همه‌ی رسم‌ها" onClick={() => engine.current?.clearDrawings()}><Icon n="trash" /></button>
+          <button className={`tool ${magnet ? "on" : ""}`} title="آهنربا" onClick={() => setMagnet(!magnet)}><Icon n="magnet" /></button>
+          <button className="tool" title="پاک‌کردن همه‌ی رسم‌ها" onClick={() => { if (drawings.length && confirm("همه‌ی رسم‌های این نماد پاک شود؟")) engine.current?.clearDrawings(); }}><Icon n="trash" /></button>
         </nav>
 
         <main className="chartwrap">
           <canvas ref={canvasRef} />
           <div className="legend">
-            <div className="title"><span>{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {series?.source ?? "…"}</span>
+            <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]} · {series?.source ?? "…"}</span>
               {h && <span className={chg >= 0 ? "up" : "down"} style={{ fontSize: 12 }}>{fmtPct(chg, prefs)}</span>}</div>
             {h && <div className="ohlc" style={{ color: h.c >= h.o ? "var(--up)" : "var(--down)" }}>
-              <span><b className="muted">O</b> {P(h.o)}</span><span><b className="muted">H</b> {P(h.h)}</span><span><b className="muted">L</b> {P(h.l)}</span><span><b className="muted">C</b> {P(h.c)}</span><span><b className="muted">Vol</b> {fmtCompact(h.v, prefs)}</span>
+              <span><b className="muted">O</b> {P(h.o)}</span><span><b className="muted">H</b> {P(h.h)}</span><span><b className="muted">L</b> {P(h.l)}</span><span><b className="muted">C</b> {P(h.c)}</span>{h.v > 0 && <span><b className="muted">Vol</b> {fmtCompact(h.v, prefs)}</span>}
             </div>}
-            {hover?.values.map((v) => <div key={v.label} style={{ color: v.color }}>{v.label} {Number.isNaN(v.value) ? "—" : P(v.value)}</div>)}
-            {err && <div className="down" dir="rtl">دیتای این نماد الان در دسترس نیست. {series ? "آخرین دیتای دریافتی نمایش داده می‌شود." : ""}</div>}
+            {ovs.map((o) => (
+              <div key={o.id} className="leg-row" style={{ color: o.color, opacity: o.hidden ? 0.45 : 1 }}>
+                <span>{indName(o)}</span>
+                {!o.hidden && hover?.values.filter((v) => v.owner === o.id).slice(0, 3).map((v) => <span key={v.label} style={{ color: v.color }}>{Number.isNaN(v.value) ? "—" : P(v.value)}</span>)}
+                <span className="leg-act">
+                  <button title="نمایش/پنهان" onClick={() => setOverlays(ovs.map((x) => (x.id === o.id ? { ...x, hidden: !x.hidden } : x)))}><Icon n="eye" size={13} /></button>
+                  <button title="تنظیمات" onClick={() => setModal({ edit: o.id })}><Icon n="gear" size={13} /></button>
+                  <button title="حذف" onClick={() => setOverlays(ovs.filter((x) => x.id !== o.id))}>×</button>
+                </span>
+              </div>
+            ))}
+            {sts.filter((s) => s.kind !== "script").map((s) => (
+              <div key={s.id} className="leg-row" style={{ opacity: s.hidden ? 0.45 : 1 }}>
+                <span className="muted">▭ {indName(s)}</span>
+                <span className="leg-act">
+                  <button title="نمایش/پنهان" onClick={() => setStudies(sts.map((x) => (x.id === s.id ? { ...x, hidden: !x.hidden } : x)))}><Icon n="eye" size={13} /></button>
+                  {byId.has(s.kind) && <button title="تنظیمات" onClick={() => setModal({ edit: s.id })}><Icon n="gear" size={13} /></button>}
+                  <button title="حذف" onClick={() => setStudies(sts.filter((x) => x.id !== s.id))}>×</button>
+                </span>
+              </div>
+            ))}
+            {compares.map((c) => <div key={c.symbol} className="leg-row" style={{ color: c.color }}><span className="ltr">{c.symbol}</span><span className="leg-act"><button title="حذف مقایسه" onClick={() => setCompares(compares.filter((x) => x.symbol !== c.symbol))}>×</button></span></div>)}
+            {err && <div className="down" dir="rtl">دیتای این نماد الان در دسترس نیست. {series ? "آخرین دیتای دریافتی نمایش داده می‌شود." : ""} <span className="muted">({err})</span></div>}
           </div>
+
+          {sel && (
+            <div className="drawbar" dir="rtl" onClick={(e) => e.stopPropagation()}>
+              {DRAW_COLORS.map((c) => <button key={c} className="sw" style={{ background: c }} title={c} onClick={() => { engine.current?.updateSelected({ color: c }); setSel({ ...sel, color: c }); }} />)}
+              <button className={`tb-btn ${sel.dash ? "on" : ""}`} title="خط‌چین" onClick={() => { engine.current?.updateSelected({ dash: !sel.dash }); setSel({ ...sel, dash: !sel.dash }); }}>┄</button>
+              <button className={`tb-btn ${sel.locked ? "on" : ""}`} title="قفل" onClick={() => { engine.current?.updateSelected({ locked: !sel.locked }); setSel({ ...sel, locked: !sel.locked }); }}><Icon n="lock" size={14} /></button>
+              {(sel.tool === "text" || sel.tool === "label") && <button className="tb-btn" title="ویرایش متن" onClick={() => { const t = prompt("متن:", sel.text ?? ""); if (t != null) { engine.current?.updateSelected({ text: t.slice(0, 200) }); setSel({ ...sel, text: t }); } }}>Aa</button>}
+              {(sel.tool === "hline" || sel.tool === "hray") && <a className="tb-btn" title="هشدار روی این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>⏰</a>}
+              <button className="tb-btn" title="حذف (Delete)" onClick={() => engine.current?.deleteSelected()}><Icon n="trash" size={14} /></button>
+            </div>
+          )}
+
+          <div className="scalebar" onClick={(e) => e.stopPropagation()}>
+            <button className={scaleMode === "percent" ? "on" : ""} title="مقیاس درصدی" onClick={() => setScaleMode(scaleMode === "percent" ? "price" : "percent")}>%</button>
+            <button className={scaleMode === "indexed" ? "on" : ""} title="شاخص‌شده به ۱۰۰" onClick={() => setScaleMode(scaleMode === "indexed" ? "price" : "indexed")}>100</button>
+            <button className={logScale ? "on" : ""} title="مقیاس لگاریتمی" onClick={() => setLog(!logScale)}>log</button>
+            <button title="بازنشانی نما" onClick={() => engine.current?.fit()}>auto</button>
+          </div>
+
+          {replay && rp && (
+            <div className="replaybar" dir="rtl" onClick={(e) => e.stopPropagation()}>
+              <b>بازپخش</b>
+              <input type="range" min={30} max={fullRef.current.length - 1} value={replay.idx} title="جابه‌جایی در تاریخچه" onChange={(e) => { const i = Number(e.target.value); const fresh = !replay.trades.length && !replay.pos; if (!fresh && i < replay.idx) return; replayTo({ ...replay, start: fresh ? i : replay.start, idx: i, playing: false }); }} />
+              <button className="tb-btn" title="پخش/توقف" onClick={() => setReplay({ ...replay, playing: !replay.playing })}><Icon n={replay.playing ? "pause" : "play"} size={14} /></button>
+              <button className="tb-btn" title="یک کندل جلو (→)" onClick={() => stepReplay(1)}><Icon n="step" size={14} /></button>
+              <select value={replay.speed} onChange={(e) => setReplay({ ...replay, speed: Number(e.target.value) })}>{[0.5, 1, 2, 5, 10].map((s) => <option key={s} value={s}>{s}×</option>)}</select>
+              <span className="sep" />
+              <button className="btn sm buy" disabled={replay.pos?.side === "long"} onClick={() => replayTrade("long")}>خرید</button>
+              <button className="btn sm sell" disabled={replay.pos?.side === "short"} onClick={() => replayTrade("short")}>فروش</button>
+              <button className="btn sm" disabled={!replay.pos} onClick={() => replayTrade("close")}>بستن</button>
+              <span className="muted">{replay.pos ? `${replay.pos.side === "long" ? "خرید" : "فروش"} از ${P(replay.pos.price)} · باز ${fmtPct(rp.open, prefs)}` : "بدون موقعیت"}</span>
+              <span>بسته‌شده: <b className={rp.closed >= 0 ? "up" : "down"}>{fmtPct(rp.closed, prefs)}</b> · {replay.trades.length} معامله ({rp.wins} برد)</span>
+              <span className="sep" />
+              <button className="btn sm" onClick={stopReplay}>پایان</button>
+            </div>
+          )}
+
+          {hits && hits.list.length > 0 && (
+            <div className="patpanel" dir="rtl" onClick={(e) => e.stopPropagation()}>
+              <div className="ind-head"><b>الگوهای اخیر</b><button className="x" onClick={() => setShowPatterns(false)}>×</button></div>
+              <div className="muted" style={{ fontSize: 11, padding: "0 10px 6px" }}>قواعد مکانیکی. «سابقه» یعنی چند بار در همین نماد، ۵ کندل بعد در جهت الگو بوده. توصیه نیست.</div>
+              <div style={{ maxHeight: 170, overflow: "auto" }}>
+                {hits.list.map((x, k) => { const r = hits.rates.get(x.kind); const c = shown[x.i]; return (
+                  <div key={k} className="pat-row" onClick={() => c && engine.current?.goTo(c.t + TF_SECONDS[tf] * 20)}>
+                    <span className={x.bull == null ? "muted" : x.bull ? "up" : "down"}>{x.fa}</span>
+                    <span className="muted">{c ? fmtTime(c.t, prefs, TF_SECONDS[tf] < 86400) : ""}</span>
+                    <span title="اطمینان قاعده">{Math.round(x.conf * 100)}٪</span>
+                    <span className="muted" title="سابقه در همین نماد">{r && r.n >= 3 ? `${Math.round((r.ok / r.n) * 100)}٪ از ${r.n}` : "—"}</span>
+                  </div>); })}
+              </div>
+            </div>
+          )}
+          {toast && <div className="toast">{toast}</div>}
         </main>
 
         <div className="gutter" />
 
-        <aside className="rightpanel" dir="rtl">
-          <div className="wl-head"><span>واچ‌لیست</span><button className="tb-btn" title="افزودن نماد" onClick={() => setSearch(true)}><Icon n="plus" /></button></div>
-          <div className="wl-cols"><span>نماد</span><span style={{ textAlign: "left" }}>آخرین</span><span style={{ textAlign: "left" }}>تغییر</span></div>
-          <div className="wl-list">
-            {watch.map((s) => { const qq = quotes[s]; const ins = instruments.find((i) => i.symbol === s); return (
-              <div key={s} className={`wl-row ${s === inst.symbol ? "sel" : ""}`} onClick={() => router.push(`/chart/${s}`)}>
-                <span><span className="ltr" style={{ fontWeight: 600 }}>{s}</span><br /><span className="muted" style={{ fontSize: 10 }}>{ins ? MARKET_FA[ins.market] : ""}</span></span>
-                <span className="ltr" style={{ textAlign: "left" }}>{qq ? fmtNum(qq.last, prefs, ins && qq.last >= 1000 ? Math.min(ins.decimals, 2) : undefined) : "…"}</span>
-                <span style={{ textAlign: "left", display: "flex", justifyContent: "space-between" }}>
-                  <button className="x" title="حذف" onClick={(e) => { e.stopPropagation(); saveWatch(watch.filter((x) => x !== s)); }}>×</button>
-                  <span className={qq && qq.changePct >= 0 ? "up" : "down"}>{qq ? fmtPct(qq.changePct, prefs) : ""}</span></span>
-              </div>); })}
-          </div>
+        <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
+          onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
           <div className="details">
             <div className="muted">{inst.nameFa} · {MARKET_FA[inst.market]} · {inst.quote === "IRT" ? "تومان" : inst.quote}</div>
             <div className="big ltr" style={{ textAlign: "right" }}>{last ? P(last.c) : "…"}</div>
             {q && <div className={q.changePct >= 0 ? "up" : "down"}>{fmtPct(q.changePct, prefs)} <span className="muted">امروز</span></div>}
+            {events.filter((e) => e.kind === "codal").slice(-3).reverse().map((e, k) => <a key={k} className="ev-link" href={e.url} target="_blank" rel="noopener noreferrer nofollow">کدال · {e.label}</a>)}
             <p className="disclaimer">نماگر ابزار تحلیل است. هیچ عدد یا نمودار این صفحه توصیه‌ی خرید یا فروش نیست.</p>
           </div>
-        </aside>
+        </WatchPanel>
       </div>
 
       <footer className="status">
-        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{err ? "قطع از منبع" : series?.freshness === "eod" ? "پایان‌روز" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
+        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{replay ? "بازپخش" : err ? "قطع از منبع" : series?.freshness === "eod" ? "پایان‌روز" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
         <span>منبع: <span className="ltr">{series?.source ?? "—"}</span></span>
         <span>آخرین به‌روزرسانی: {series ? fmtDateTime(series.asOf, prefs) : "—"}</span>
         <span className="hide-sm">وقت تهران</span>
         <span style={{ flex: 1 }} />
-        <span className="hide-sm">{tool !== "cursor" ? "برای لغو رسم، Esc را بزنید" : "برای بزرگ‌نمایی، چرخ ماوس · برای بازنشانی، دوبار کلیک"}</span>
+        <span className="hide-sm">{tool !== "cursor" ? `${toolFa}: ${TOOL_POINTS[tool as TT] > 50 ? "کلیک کنید و با دوبار کلیک تمام کنید" : `${TOOL_POINTS[tool as TT]} نقطه را کلیک کنید`} · Esc لغو` : "چرخ ماوس بزرگ‌نمایی · کشیدن محور قیمت برای کشش · دوبار کلیک بازنشانی"}</span>
       </footer>
 
       <nav className="mnav">
         <button className={mobile === "chart" ? "on" : ""} onClick={() => setMobile("chart")}><Icon n="candles" />چارت</button>
         <button className={mTools ? "on" : ""} onClick={() => { setMobile("chart"); setMTools(!mTools); }}><Icon n="trend" />رسم</button>
         <button className={mobile === "watch" ? "on" : ""} onClick={() => { setMobile("watch"); setMTools(false); }}><Icon n="list" />واچ‌لیست</button>
-        <button onClick={() => setSearch(true)}><Icon n="search" />جست‌وجو</button>
+        <button onClick={() => setModal("search")}><Icon n="search" />جست‌وجو</button>
       </nav>
 
-      {search && <SymbolSearch instruments={instruments} quotes={quotes} prefs={prefs} onClose={() => setSearch(false)}
-        onPick={(s, add) => { setSearch(false); if (add && !watch.includes(s)) saveWatch([...watch, s]); else router.push(`/chart/${s}`); }} />}
+      {modal === "search" && <SymbolSearch instruments={instruments} onClose={() => setModal(null)}
+        onPick={(s, add) => { setModal(null); if (add) { if (!watch.includes(s)) setWatch([...watch, s]); flash(`${s} به واچ‌لیست اضافه شد`); } else router.push(`/chart/${encodeURIComponent(s)}`); }} />}
+      {modal === "compare" && <SymbolSearch instruments={instruments} compare onClose={() => setModal(null)}
+        onPick={(s) => { setModal(null); if (s === inst.symbol || compares.some((c) => c.symbol === s)) return; if (compares.length >= 5) return flash("حداکثر ۵ نماد مقایسه"); setCompares([...compares, { symbol: s, color: OVERLAY_COLORS[(compares.length + 2) % OVERLAY_COLORS.length] }]); if (scaleMode === "price") setScaleMode("percent"); }} />}
+      {modal === "ind" && <IndicatorPicker tse={tse} loggedIn={!!user} templates={templates} onAdd={addIndicator} onClose={() => setModal(null)} onSaveTemplate={saveTemplate} onApplyTemplate={applyTemplate} onDeleteTemplate={deleteTemplate} />}
+      {editing && <ParamsEditor kind={editing.kind} params={paramsOf(editing)} color={"color" in editing ? (editing as Overlay).color : undefined} onClose={() => setModal(null)}
+        onSave={(p, c) => { if ("color" in editing) setOverlays(ovs.map((x) => (x.id === editing.id ? { ...x, params: p, period: undefined, color: c ?? x.color } : x))); else setStudies(sts.map((x) => (x.id === editing.id ? { ...x, params: p } : x))); setModal(null); }} />}
     </div>
   );
 }
 
-function SymbolSearch({ instruments, onPick, onClose }: { instruments: Instrument[]; quotes: Record<string, Quote>; prefs: Prefs; onPick: (s: string, add: boolean) => void; onClose: () => void }) {
+function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instruments: Instrument[]; onPick: (s: string, add: boolean) => void; onClose: () => void; compare?: boolean }) {
   const [q, setQ] = useState(""); const [act, setAct] = useState(0); const [mk, setMk] = useState<string>("all");
+  const isFormula = q.trim().startsWith("=");
   const list = useMemo(() => {
+    if (isFormula) return [];
     const n = normalizeFa(q);
     return instruments.filter((i) => (mk === "all" || i.market === mk) && (!n || i.symbol.toLowerCase().includes(n) || normalizeFa(i.nameFa).includes(n)));
-  }, [q, mk, instruments]);
+  }, [q, mk, instruments, isFormula]);
+  const pickFormula = () => { const f = q.trim().toUpperCase().replace(/\s+/g, ""); if (f.length > 1) onPick(f, false); };
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <input autoFocus placeholder="جست‌وجوی نماد یا نام…" value={q} onChange={(e) => { setQ(e.target.value); setAct(0); }}
+        <input autoFocus placeholder={compare ? "نماد برای مقایسه…" : "جست‌وجوی نماد یا نام… (یا فرمول، مثل ‎=BTCUSDT/ETHUSDT)"} value={q} onChange={(e) => { setQ(e.target.value); setAct(0); }}
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
             if (e.key === "ArrowDown") setAct((a) => Math.min(list.length - 1, a + 1));
             if (e.key === "ArrowUp") setAct((a) => Math.max(0, a - 1));
-            if (e.key === "Enter" && list[act]) onPick(list[act].symbol, false);
+            if (e.key === "Enter") { if (isFormula) pickFormula(); else if (list[act]) onPick(list[act].symbol, false); }
           }} />
         <div style={{ display: "flex", gap: 4, padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
           {["all", "crypto", "gold", "fx", "stock"].map((m) => <button key={m} className={`tb-btn ${mk === m ? "on" : ""}`} style={{ height: 26 }} onClick={() => setMk(m)}>{m === "all" ? "همه" : MARKET_FA[m as Instrument["market"]]}</button>)}
         </div>
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
+          {isFormula && <div className="row act" onClick={pickFormula}><span className="ltr" style={{ fontWeight: 700 }}>{q.trim().toUpperCase()}</span><span>نماد ترکیبی (اسپرد / نسبت)</span><span className="muted">Enter</span></div>}
           {list.map((i, k) => (
             <div key={i.symbol} className={`row ${k === act ? "act" : ""}`} onMouseEnter={() => setAct(k)} onClick={() => onPick(i.symbol, false)}>
               <span className="ltr" style={{ fontWeight: 700 }}>{i.symbol}</span>
               <span>{i.nameFa}</span>
               <span style={{ display: "flex", gap: 6, justifyContent: "end" }}><span className="chip">{MARKET_FA[i.market]}</span>
-                <button title="افزودن به واچ‌لیست" onClick={(e) => { e.stopPropagation(); onPick(i.symbol, true); }}><Icon n="plus" /></button></span>
+                {!compare && <button title="افزودن به واچ‌لیست" onClick={(e) => { e.stopPropagation(); onPick(i.symbol, true); }}><Icon n="plus" /></button>}</span>
             </div>
           ))}
-          {!list.length && <div className="row muted">نمادی پیدا نشد</div>}
+          {!isFormula && !list.length && <div className="row muted">نمادی پیدا نشد. برای نماد ترکیبی با = شروع کنید، مثل <span className="ltr">=XAUUSD*USDTIRT/31.1035</span></div>}
         </div>
       </div>
     </div>

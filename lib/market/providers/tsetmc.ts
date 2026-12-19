@@ -17,7 +17,7 @@ export function parseTsetmc(rows: Row[]): Candle[] {
 }
 
 const adjCache = new Map<string, { at: number; v: Adjust[] }>();
-async function adjustments(base: string, insCode: string): Promise<Adjust[]> {
+export async function adjustments(base: string, insCode: string): Promise<Adjust[]> {
   const h = adjCache.get(insCode); if (h && Date.now() - h.at < 6 * 3600_000) return h.v;
   const r = await fetch(`${base}/api/ClosingPrice/GetPriceAdjustList/${encodeURIComponent(insCode)}`, { signal: AbortSignal.timeout(10000), cache: "no-store", headers: { "User-Agent": "Mozilla/5.0 (Namagar)" } });
   if (!r.ok) throw new Error(`tsetmc adjust ${r.status}`);
