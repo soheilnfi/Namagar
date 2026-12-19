@@ -7,7 +7,7 @@ import type { IdeaRow } from "@/lib/server/ideas";
 import RichText from "./RichText";
 import { IdeaCard, FollowBtn, ReportBtn, Verified } from "./IdeaParts";
 
-type Profile = { id: number; handle: string; name: string; bio: string; verified: boolean; staff: boolean; since: string; following: boolean; blocked: boolean; me: boolean;
+type Profile = { portfolios?: { token: string; name: string }[]; id: number; handle: string; name: string; bio: string; verified: boolean; staff: boolean; since: string; following: boolean; blocked: boolean; me: boolean;
   stats: { ideas: number; hits: number; stops: number; expired: number; open: number; hitRate: number | null; avgReturn: number | null; followers: number; following: number };
   listings: { id: number; name: string; mode: string; installs: number }[] };
 
@@ -43,6 +43,7 @@ export default function ProfilePage({ handle, loggedIn }: { handle: string; logg
         <div className="panel stat"><div className="k">باز / پایان مهلت</div><div className="v">{fmtNum(s.open, p, 0)} / {fmtNum(s.expired, p, 0)}</div></div>
       </div>
       <p className="note" style={{ marginTop: -10 }}>آمار همه‌ی تحلیل‌های منتشرشده را می‌شمارد، حتی آن‌هایی که نویسنده بعداً حذف کرده است.</p>
+      {!!u.portfolios?.length && <div className="panel" style={{ marginBottom: 16 }}><h3>پرتفوی‌های عمومی (درصدی، بدون مبلغ)</h3>{u.portfolios.map((x) => <Link key={x.token} className="pill" href={`/portfolio/s/${x.token}`}>{x.name}</Link>)}</div>}
       {u.listings.length > 0 && <div className="panel" style={{ marginBottom: 16 }}><h3>اسکریپت‌ها در بازارچه</h3>{u.listings.map((l) => <Link key={l.id} href={`/market-scripts/${l.id}`} className="leader-row"><b>{l.name}</b><span className="muted">{l.mode === "open" ? "کد باز" : "فقط اجرا"}</span><span className="grow" /><span className="muted">{fmtNum(l.installs, p, 0)} نصب</span></Link>)}</div>}
       <h3>تحلیل‌ها</h3>
       {ideas.length ? <div className="ideas-grid">{ideas.map((i) => <IdeaCard key={i.id} i={i} />)}</div> : <p className="muted">هنوز تحلیلی منتشر نشده است.</p>}

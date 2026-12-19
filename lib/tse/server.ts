@@ -199,3 +199,11 @@ export const monthly = (symbol: string, n = 6) => maC(symbol, async () => {
   const rows = await Promise.all(ls.map(async (l, i) => { const d = await codalPage(l.url, `codal-monthly-${i}.json`).catch(() => null); const m = d && monthlySales(d); return m ? { ...m, url: l.url } : null; }));
   return rows.filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => a.period.localeCompare(b.period));
 });
+const idxHistC = cached<{ t: number; c: number }[]>(() => 6 * 3600_000, 2);
+/** Daily history of the overall index (for portfolio benchmarks). No recorded sample: empty in TSE_SAMPLE mode. */
+export const overallHistory = () => idxHistC(OVERALL, async () => {
+  if (SAMPLE) return [];
+  const j = await get<{ indexB2?: { dEven: number; xNivInuClMresIbs: number }[] }>(`${BASE}/api/Index/GetIndexB2History/${OVERALL}`, "");
+  return (j.indexB2 ?? []).map((x) => { const d = String(x.dEven); return { t: Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)) / 1000, c: Number(x.xNivInuClMresIbs) }; })
+    .filter((x) => Number.isFinite(x.t) && x.c > 0).sort((a, b) => a.t - b.t);
+});

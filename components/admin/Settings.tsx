@@ -56,6 +56,12 @@ export default function Settings() {
         <label style={{ gridColumn: "1/-1" }}>تعطیلات رسمی (هر خط یک تاریخ میلادی YYYY-MM-DD)<textarea rows={4} dir="ltr" value={m.holidays.join("\n")} onChange={(e) => set("market", "holidays", e.target.value.split(/\s+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)))} /></label>
       </div>
     </Section>
+    <Section title="معیارهای مقایسه‌ی پرتفوی (درصد سالانه)" actions={<Save k="benchmarks" />}>
+      <div className="adm-form">
+        <label>تورم<Num value={Number(s.benchmarks.inflationPct)} max={500} onChange={(v) => set("benchmarks", "inflationPct", v)} width={80} /></label>
+        <label>صندوق درآمد ثابت<Num value={Number(s.benchmarks.fixedIncomePct)} max={500} onChange={(v) => set("benchmarks", "fixedIncomePct", v)} width={80} /></label>
+      </div>
+    </Section>
     <Section title="هشدارها: سقف ارسال روزانه برای هر کاربر" actions={<Save k="alerts" />}>
       <div className="adm-form">
         <label>پیامک<Num value={Number(s.alerts.smsDailyCap)} max={500} onChange={(v) => set("alerts", "smsDailyCap", v)} width={80} /></label>

@@ -148,3 +148,14 @@ Roles: admin (everything), support (users read, tickets, FAQ, health), finance (
 - [x] Alert when a symbol enters or leaves a saved filter's result (live screeners capped per plan)
 - [x] Export: CSV for Excel, new watchlist from the result
 - [ ] tsetmc history arrays (`[ih]`, `[cs]`) in code filters: needs per-symbol daily history for the whole market
+
+## Completing the spec — portfolio and journal (§11)
+- [x] Transaction kinds: buy, sell, cash dividend (paid or pending), bonus shares / capital increase, manual assets (deposit, property, physical coin) with manual valuation; fee and tax
+- [x] Average-cost or FIFO cost basis; realized, unrealized and dividend income; totals in toman, dollar or grams of 18k gold
+- [x] Time-weighted and money-weighted (XIRR) returns, value curve, monthly/annual table; benchmarks: dollar, 18k gold, bitcoin, TSE overall index (when its history is reachable), inflation and fixed-income funds (rates set in the admin panel)
+- [x] Risk: max drawdown, volatility, 1-day 95% VaR, beta, correlation matrix, concentration (HHI); market and sector allocation
+- [x] Planning: target weights with rebalance trades, what-if simulation
+- [x] Journal per trade (strategy, tags, reason, note, chart link); behaviour stats from closed round trips (win rate, profit factor, by strategy, tag, weekday, hour and holding time)
+- [x] Broker/exchange CSV import with preview, Jalali dates, Persian/English headers, rial→toman pairs, duplicate and oversell checks; manual symbol mapping
+- [x] Full export asks for the password again; public percentage-only view by link or on the profile (off by default, revocable)
+- [ ] Automatic sync with brokers/exchanges and receipt scanning: need broker APIs (§13) and OCR
