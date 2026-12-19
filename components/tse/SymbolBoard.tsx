@@ -1,16 +1,22 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
+import Intraday from "./Intraday";
+import Fundamental from "./Fundamental";
 import MiniChart from "@/components/MiniChart";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime } from "@/lib/fmt";
 import type { Row } from "@/lib/tse/server";
 import type { ClientDay, CodalLetter } from "@/lib/tse/parse";
+import type { Holder, InstrumentInfo } from "@/lib/tse/extra";
 
-type D = { at: number; row: Row; history: ClientDay[]; codal: CodalLetter[]; chart: string | null };
+type D = { at: number; row: Row; history: ClientDay[]; codal: CodalLetter[]; chart: string | null; holders: Holder[]; info: InstrumentInfo | null };
+const on = { background: "var(--accent)", color: "#fff" };
 
 export default function SymbolBoard({ code }: { code: string }) {
   const p = usePrefs();
   const { data, error } = useJson<D>(`/api/tse/symbol/${code}`, 30_000);
+  const [tab, setTab] = useState<"board" | "fund">("board");
   const N = (n: number, d?: number) => d == null ? fmtInt(n, p) : fmtNum(n, p, d); const C = (n: number) => fmtCompact(n, p);
   if (error) return <div className="panel down">{error}</div>;
   if (!data) return <div className="panel muted">در حال دریافت…</div>;
@@ -25,9 +31,15 @@ export default function SymbolBoard({ code }: { code: string }) {
         <span className="muted">{r.name} · {r.sectorName} · {r.market === "bourse" ? "بورس" : r.market === "farabourse" ? "فرابورس" : "سایر"}</span>
         <span style={{ flex: 1 }} />
         {data.chart && <Link className="btn" href={`/chart/${data.chart}`}>چارت</Link>}
+        {data.chart && <Link className="btn" href={`/alerts?symbol=${data.chart}`}>هشدار</Link>}
         <Link className="btn" href={`/codal?symbol=${encodeURIComponent(r.symbol)}`}>اطلاعیه‌های کدال</Link>
       </div>
-      <p className="page-sub">به‌روزرسانی: {fmtDateTime(data.at / 1000, p)} · قیمت‌ها به تومان</p>
+      <p className="page-sub">به‌روزرسانی: {fmtDateTime(data.at / 1000, p)} · قیمت‌ها به تومان{data.info?.board ? ` · ${data.info.board}` : ""}</p>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+        <button className="btn" style={tab === "board" ? on : undefined} onClick={() => setTab("board")}>تابلو</button>
+        {r.kind === "stock" && <button className="btn" style={tab === "fund" ? on : undefined} onClick={() => setTab("fund")}>بنیادی</button>}
+      </div>
+      {tab === "fund" ? <Fundamental code={code} /> : <>
 
       <div className="panel" style={{ marginBottom: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 14 }}>
         {stat("آخرین", <>{N(r.last)} <small>({fmtPct(r.lastPct, p)})</small></>, r.lastPct >= 0 ? "up" : "down")}
@@ -36,6 +48,8 @@ export default function SymbolBoard({ code }: { code: string }) {
         {stat("بازه‌ی روز", `${N(r.low)} – ${N(r.high)}`)}{stat("دامنه‌ی مجاز", `${N(r.minAllowed)} – ${N(r.maxAllowed)}`)}
         {stat("حجم", C(r.volume))}{stat("ارزش", C(r.value))}{stat("تعداد معامله", N(r.trades))}
         {stat("ارزش بازار", C(r.marketCap))}{stat("EPS", r.eps == null ? "—" : N(r.eps))}{stat("P/E", r.pe == null ? "—" : N(r.pe, 2))}
+        {data.info && <>{stat("بازه‌ی هفته", `${N(data.info.minWeek)} – ${N(data.info.maxWeek)}`)}{stat("بازه‌ی سال", `${N(data.info.minYear)} – ${N(data.info.maxYear)}`)}
+          {stat("میانگین حجم ۳ ماه", C(data.info.avgVol3m))}{stat("حجم مبنا", C(data.info.baseVol))}{stat("P/E گروه", data.info.sectorPE ? N(data.info.sectorPE, 2) : "—")}{stat("تعداد سهام", C(data.info.totalShares))}</>}
       </div>
 
       <div className="grid g2" style={{ marginBottom: 16 }}>
@@ -81,12 +95,23 @@ export default function SymbolBoard({ code }: { code: string }) {
         <p className="note">منبع: آمار تجمعی حقیقی/حقوقی بورس که پس از هر روز معاملاتی منتشر می‌شود؛ کد معاملاتی افراد در آن نیست.</p>
       </div>
 
+      <Intraday code={code} />
+
+      <div className="grid g2">
+      <div className="panel scroll-x">
+        <h2>سهامداران عمده</h2>
+        {data.holders.length === 0 ? <div className="muted">فهرستی منتشر نشده است.</div> : <table className="t"><thead><tr><th>سهامدار</th><th className="num">درصد</th><th className="num">سهم</th><th className="num">تغییر</th></tr></thead>
+          <tbody>{data.holders.map((h, i) => <tr key={i}><td>{h.name}</td><td className="num">{N(h.pct, 2)}</td><td className="num">{C(h.shares)}</td><td className={`num ${h.change > 0 ? "up" : h.change < 0 ? "down" : ""}`}>{h.change ? C(h.change) : "—"}</td></tr>)}</tbody></table>}
+        <p className="note">سهامداران بالای ۱٪ طبق آخرین فهرست بورس.</p>
+      </div>
       <div className="panel">
         <h2>آخرین اطلاعیه‌های کدال</h2>
         {data.codal.length === 0 ? <div className="muted">اطلاعیه‌ای پیدا نشد.</div> : <ul className="letters">{data.codal.map((l) => (
           <li key={l.tracingNo}><a href={l.url} target="_blank" rel="noopener noreferrer nofollow">{l.title}</a><div className="muted num" style={{ textAlign: "start", fontSize: 11 }}>{l.published} · {l.code}</div></li>
         ))}</ul>}
       </div>
+      </div>
+      </>}
     </>
   );
 }

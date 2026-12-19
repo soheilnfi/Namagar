@@ -87,3 +87,29 @@ export function coveredCall(S: number, K: number, premium: number, days: number)
   const ifCalledReturn = ((K - cost) / cost) * 100;              // price at or above K at expiry
   return { cost, staticReturn, ifCalledReturn, annualized: days > 0 ? (staticReturn * 365) / days : NaN, downsideProtection: (premium / S) * 100 };
 }
+
+// ---- binomial (Cox-Ross-Rubinstein) ----
+/** CRR binomial price. `american` allows early exercise (TSE options are European; shown for comparison). */
+export function binomial({ S, K, T, r, sigma, kind }: BSIn, steps = 200, american = false): number {
+  if (T <= 0 || sigma <= 0) return kind === "call" ? Math.max(0, S - K) : Math.max(0, K - S);
+  const dt = T / steps; const u = Math.exp(sigma * Math.sqrt(dt)); const d = 1 / u;
+  const disc = Math.exp(-r * dt); const q = (Math.exp(r * dt) - d) / (u - d);
+  const pay = (s: number) => (kind === "call" ? Math.max(0, s - K) : Math.max(0, K - s));
+  const v = new Float64Array(steps + 1);
+  for (let i = 0; i <= steps; i++) v[i] = pay(S * Math.pow(u, steps - i) * Math.pow(d, i));
+  for (let n = steps - 1; n >= 0; n--) for (let i = 0; i <= n; i++) {
+    const cont = disc * (q * v[i] + (1 - q) * v[i + 1]);
+    v[i] = american ? Math.max(cont, pay(S * Math.pow(u, n - i) * Math.pow(d, i))) : cont;
+  }
+  return v[0];
+}
+
+// ---- margin ----
+/** Initial margin for a short option, per share, in the shape of the TSE rule:
+ *  max(A·S − OTM, B·K), rounded up to a multiple of C. A, B, C are set per underlying by the exchange,
+ *  so they are inputs here (defaults: A 20%, B 10%, C 10,000 toman per contract → 10 per share). */
+export function shortMargin(kind: Kind, S: number, K: number, a = 0.2, b = 0.1, roundTo = 10) {
+  const otm = kind === "call" ? Math.max(0, K - S) : Math.max(0, S - K);
+  const m = Math.max(a * S - otm, b * K);
+  return roundTo > 0 ? Math.ceil(m / roundTo) * roundTo : m;
+}

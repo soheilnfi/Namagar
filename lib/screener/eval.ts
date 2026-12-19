@@ -16,6 +16,12 @@ export const METRICS = {
   fromHigh52: { fa: "فاصله از سقف ۵۲ هفته", unit: "٪" },
   fromLow52: { fa: "فاصله از کف ۵۲ هفته", unit: "٪" },
   bubble: { fa: "حباب (سکه و طلا)", unit: "٪" },
+  pe: { fa: "P/E (بورس)", unit: "" },
+  valueB: { fa: "ارزش معاملات امروز (میلیارد تومان، بورس)", unit: "" },
+  netInflowB: { fa: "ورود پول حقیقی (میلیارد تومان، بورس)", unit: "" },
+  buyerPower: { fa: "قدرت خریدار حقیقی (بورس)", unit: "×" },
+  indBuyShare: { fa: "سهم حقیقی از خرید (بورس)", unit: "٪" },
+  queue: { fa: "صف (۱ خرید، ۱- فروش، ۰ بدون صف)", unit: "" },
 } as const;
 export type Metric = keyof typeof METRICS;
 export type Metrics = Partial<Record<Metric, number>>;
@@ -61,4 +67,15 @@ export const PRESETS: { id: string; fa: string; group: Group }[] = [
   { id: "near-high", fa: "نزدیک سقف سالانه (کمتر از ۵٪)", group: { op: "and", items: [{ metric: "fromHigh52", op: ">", value: -5 }] } },
   { id: "volume", fa: "حجم مشکوک (بیش از ۲ برابر میانگین)", group: { op: "and", items: [{ metric: "volRatio", op: ">", value: 2 }] } },
   { id: "low-bubble", fa: "سکه و طلای کم‌حباب (زیر ۳٪)", group: { op: "and", items: [{ metric: "bubble", op: "<", value: 3 }] } },
+  { id: "tse-inflow", fa: "بورس: ورود پول حقیقی بیش از ۵ میلیارد و قدرت خریدار بالای ۱٫۵", group: { op: "and", items: [{ metric: "netInflowB", op: ">", value: 5 }, { metric: "buyerPower", op: ">", value: 1.5 }] } },
+  { id: "tse-cheap", fa: "بورس: P/E زیر ۶ با ارزش معاملات بیش از ۱۰ میلیارد", group: { op: "and", items: [{ metric: "pe", op: "<", value: 6 }, { metric: "pe", op: ">", value: 0 }, { metric: "valueB", op: ">", value: 10 }] } },
+  { id: "tse-buyq", fa: "بورس: صف خرید", group: { op: "and", items: [{ metric: "queue", op: ">", value: 0 }] } },
 ];
+
+/** Metrics for a TSE stock from the market-watch snapshot (today's session; no candle history needed). */
+export function tseMetrics(r: { close: number; closePct: number; pe: number | null; value: number; netIndividual: number; buyerPower: number | null; individualBuyShare: number; queue: "buy" | "sell" | null }): Metrics {
+  return {
+    price: r.close || undefined, chg1d: fin(r.closePct), pe: r.pe ?? undefined, valueB: r.value / 1e9, netInflowB: r.netIndividual / 1e9,
+    buyerPower: r.buyerPower ?? undefined, indBuyShare: r.individualBuyShare || undefined, queue: r.queue === "buy" ? 1 : r.queue === "sell" ? -1 : 0,
+  };
+}

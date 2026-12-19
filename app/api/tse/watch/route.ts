@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { watch, breadth, sectors } from "@/lib/tse/server";
+import { watch, breadth, sectors, queueOf, indices, overallIntraday } from "@/lib/tse/server";
 import { guardBulk } from "@/lib/tse/guard";
 import { bad } from "@/lib/server/http";
 export const dynamic = "force-dynamic";
@@ -14,8 +14,9 @@ export async function GET(req: NextRequest) {
       c: r.insCode, s: r.symbol, n: r.name, sec: r.sector, secN: r.sectorName, mk: r.market,
       last: r.last, close: r.close, lp: r.lastPct, cp: r.closePct, vol: r.volume, val: r.value, tr: r.trades, cap: r.marketCap, pe: r.pe,
       bp: r.buyerPower, net: r.netIndividual, ib: r.individualBuyShare,
-      q: r.levels[0]?.ask === 0 && r.maxAllowed && r.levels[0]?.bid >= r.maxAllowed ? 1 : r.levels[0]?.bid === 0 && r.minAllowed && r.levels[0]?.ask <= r.minAllowed ? -1 : 0,
+      q: queueOf(r) === "buy" ? 1 : queueOf(r) === "sell" ? -1 : 0,
     }));
-    return NextResponse.json({ at: s.at, breadth: breadth(s.rows), sectors: sectors(s.rows), rows }, { headers: { "Cache-Control": "private, max-age=15" } });
+    const [idx, day] = await Promise.all([indices().catch(() => []), overallIntraday().catch(() => [])]);
+    return NextResponse.json({ at: s.at, breadth: breadth(s.rows), sectors: sectors(s.rows), rows, indices: idx, overall: day }, { headers: { "Cache-Control": "private, max-age=15" } });
   } catch (e) { return bad(`دیده‌بان در دسترس نیست (${(e as Error).message})`, 502); }
 }

@@ -1,14 +1,16 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Payoff from "./Payoff";
+import Smile from "./Smile";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
-import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime } from "@/lib/fmt";
-import { bs, impliedVol, analyze, probProfit, coveredCall, type Leg } from "@/lib/options/bs";
+import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime, digits } from "@/lib/fmt";
+import { bs, binomial, impliedVol, analyze, probProfit, coveredCall, shortMargin, type Leg } from "@/lib/options/bs";
 
 type Opt = { c: string; s: string; type: "call" | "put"; k: number; exp: string; days: number; last: number; close: number; yest: number; vol: number; val: number; bid: number; ask: number; bidQ: number; askQ: number };
 type D = { at: number; unders: { u: string; price: number | null; code: string | null; value: number; n: number }[]; spot: { price: number; last: number; code: string } | null; rows: Opt[] };
 type SLeg = Leg & { id: string; label: string };
+type Saved = { id: string; name: string; underlying: string; expiry: string; rate: number; legs: SLeg[] };
 
 const PRESETS: { id: string; fa: string; build: (S: number, calls: Opt[], puts: Opt[]) => SLeg[] }[] = [
   { id: "cc", fa: "کاورد کال", build: (S, c) => { const k = nearest(c, S * 1.05); return k ? [stock(S, 1), leg(k, -1)] : []; } },
@@ -29,12 +31,22 @@ export default function OptionsPage() {
   const p = usePrefs();
   const [u, setU] = useState(""); const [exp, setExp] = useState(""); const [rate, setRate] = useState(30); const [legs, setLegs] = useState<SLeg[]>([]);
   const list = useJson<D>("/api/tse/options", 60_000);
+  const saved = useJson<Saved[]>("/api/options/strategies");
+  const pending = useRef<SLeg[] | null>(null);
+  const [pick, setPick] = useState<string | null>(null); const [mg, setMg] = useState({ a: 20, b: 10, c: 10 });
+  const [saveName, setSaveName] = useState(""); const [saveMsg, setSaveMsg] = useState<string | null>(null);
   useEffect(() => { if (!u && list.data?.unders[0]) setU(list.data.unders[0].u); }, [list.data, u]);
   const { data, error } = useJson<D>(u ? `/api/tse/options?u=${encodeURIComponent(u)}` : null, 30_000);
   const S = data?.spot?.price ?? 0; const r = rate / 100;
   const exps = useMemo(() => [...new Set((data?.rows ?? []).map((o) => o.exp))].sort(), [data]);
-  useEffect(() => { if (exps.length && !exps.includes(exp)) setExp(exps[0]); }, [exps, exp]);
-  useEffect(() => { setLegs([]); }, [u, exp]);
+  const expKey = exps.join(",");
+  useEffect(() => { if (exps.length && !exps.includes(exp) && !pending.current) setExp(exps[0]); }, [expKey, exp]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a loaded strategy sets underlying and expiry first; its legs are applied once they settle
+  useEffect(() => {
+    setPick(null);
+    if (!pending.current) { setLegs([]); return; }
+    if (exps.includes(exp)) { setLegs(pending.current); pending.current = null; }
+  }, [u, exp, expKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = (data?.rows ?? []).filter((o) => o.exp === exp);
   const days = rows[0]?.days ?? 0; const T = Math.max(days, 0.5) / 365;
   const enrich = (o: Opt) => {
@@ -52,13 +64,23 @@ export default function OptionsPage() {
   const an = legs.length && S ? analyze(legs, S) : null;
   const pop = legs.length && S ? probProfit(legs, S, T, r, sigma) : null;
   const net = legs.reduce((s, l) => s - l.side * l.qty * l.premium, 0);
+  const shortLegs = legs.filter((l) => l.side === -1 && l.type !== "stock");
+  const margin = S ? shortLegs.reduce((m, l) => m + shortMargin(l.type as "call" | "put", S, l.strike, mg.a / 100, mg.b / 100, mg.c) * l.qty, 0) : 0;
+  const sel = [...calls, ...puts].find((o) => o.c === pick) ?? calls.reduce<ReturnType<typeof enrich> | null>((b, o) => (!b || Math.abs(o.k - S) < Math.abs(b.k - S) ? o : b), null);
+  const selIn = sel && S ? { S, K: sel.k, T, r, sigma: sel.iv && !sel.thin ? sel.iv : sigma, kind: sel.type } : null;
+  async function save() {
+    setSaveMsg(null);
+    const res = await fetch("/api/options/strategies", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: saveName || `${u} ${exp}`, underlying: u, expiry: exp, rate, legs }) });
+    const j = await res.json(); setSaveMsg(res.ok ? "ذخیره شد" : j.error); if (res.ok) { setSaveName(""); saved.reload(); }
+  }
+  function load(x: Saved) { pending.current = x.legs; setRate(x.rate); if (x.underlying === u && x.expiry === exp) { setLegs(x.legs); pending.current = null; } else { setU(x.underlying); setExp(x.expiry); } }
   const cc = calls.filter((o) => o.bid > 0 && S).map((o) => ({ o, ...coveredCall(S, o.k, o.bid, o.days) })).sort((a, b) => b.annualized - a.annualized);
   // call cells mirror put cells around the strike column
   const cell = (o: ReturnType<typeof enrich> | undefined, side: "call" | "put") => {
     if (!o) return <td colSpan={5} />;
     const tds = [<td key="b" className="num up click" title="خرید (با قیمت فروشنده)" onClick={() => add(o, 1)}>{o.ask ? N(o.ask) : "—"}</td>,
         <td key="s" className="num down click" title="فروش (با قیمت خریدار)" onClick={() => add(o, -1)}>{o.bid ? N(o.bid) : "—"}</td>,
-        <td key="p" className={`num ${o.thin ? "muted" : ""}`}>{o.price ? N(o.price) : "—"}</td>,
+        <td key="p" className={`num click ${o.thin ? "muted" : ""}`} title="محاسبه‌ی قیمت نظری" style={pick === o.c ? { outline: "1px solid var(--accent)" } : undefined} onClick={() => setPick(o.c)}>{o.price ? N(o.price) : "—"}</td>,
         <td key="v" className="num">{o.vol ? fmtCompact(o.vol, p) : "—"}</td>,
         <td key="i" className={`num ${o.thin ? "muted" : ""}`} title={o.g ? `دلتا ${o.g.delta.toFixed(2)} · گاما ${o.g.gamma.toExponential(1)} · تتا ${o.g.theta.toFixed(1)} · وگا ${o.g.vega.toFixed(1)}` : ""}>{P(o.iv)}{o.g && <div className="muted" style={{ fontSize: 10 }}>Δ {o.g.delta.toFixed(2)}</div>}</td>,
     ];
@@ -91,7 +113,7 @@ export default function OptionsPage() {
               {cell(puts.find((o) => o.k === k), "put")}
             </tr>))}</tbody>
         </table>
-        <p className="note">روی «خرید» یا «فروش» بزنید تا آن قرارداد به استراتژی اضافه شود. قراردادهای بی‌معامله و بدون عرضه و تقاضا کم‌رنگ‌اند و نوسان ضمنی‌شان قابل اتکا نیست. یونانی‌ها با نگه‌داشتن موس روی ستون IV دیده می‌شوند.</p>
+        <p className="note">روی «خرید» یا «فروش» بزنید تا آن قرارداد به استراتژی اضافه شود؛ روی «قیمت» بزنید تا قیمت نظری‌اش پایین صفحه حساب شود. قراردادهای بی‌معامله و بدون عرضه و تقاضا کم‌رنگ‌اند و نوسان ضمنی‌شان قابل اتکا نیست. یونانی‌ها با نگه‌داشتن موس روی ستون IV دیده می‌شوند.</p>
       </div>
       <div className="grid" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", marginBottom: 16 }}>
         <div className="panel">
@@ -118,8 +140,44 @@ export default function OptionsPage() {
             <div>بیشینه‌ی زیان: <b className="down num">{an.maxLoss === -Infinity ? "نامحدود" : N(an.maxLoss)}</b></div>
             <div>سربه‌سر: <b className="num">{an.breakevens.length ? an.breakevens.map((b) => N(b)).join("، ") : "—"}</b></div>
             <div>احتمال سود در سررسید: <b className="num">{pop == null ? "—" : fmtNum(pop * 100, p, 0) + "٪"}</b></div>
-            <div className="muted" style={{ fontSize: 11 }}>همه‌ی اعداد به ازای هر سهم‌اند؛ برای هر قرارداد ×۱۰۰۰. کارمزد و وجه تضمین حساب نشده‌اند. احتمال با فرض توزیع لگ‌نرمال و نوسان {P(sigma)} است، نه پیش‌بینی.</div>
+            {shortLegs.length > 0 && <div>وجه تضمین تقریبی فروش: <b className="num">{fmtCompact(margin * 1000, p)}</b> تومان <span className="muted" style={{ fontSize: 11 }}>(برای کل قراردادها)</span></div>}
+            <div className="muted" style={{ fontSize: 11 }}>همه‌ی اعداد به ازای هر سهم‌اند؛ برای هر قرارداد ×۱۰۰۰. کارمزد حساب نشده است. احتمال با فرض توزیع لگ‌نرمال و نوسان {P(sigma)} است، نه پیش‌بینی.</div>
           </div>}
+          {legs.length > 0 && <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+            <input className="inp" placeholder="نام استراتژی" maxLength={60} value={saveName} onChange={(e) => setSaveName(e.target.value)} style={{ flex: 1 }} />
+            <button className="btn" onClick={save}>ذخیره</button></div>}
+          {saveMsg && <div className="note">{saveMsg}</div>}
+          {!!saved.data?.length && <><h2 style={{ marginTop: 14 }}>ذخیره‌شده‌ها</h2>{saved.data.map((x) => (
+            <div key={x.id} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <button className="btn" style={{ flex: 1, textAlign: "start", fontWeight: 400 }} onClick={() => load(x)}>{x.name} <span className="muted" style={{ fontSize: 11 }}>{x.underlying} · {digits(x.expiry, p)}</span></button>
+              <button className="muted" aria-label="حذف" onClick={async () => { await fetch(`/api/options/strategies?id=${x.id}`, { method: "DELETE" }); saved.reload(); }}>×</button>
+            </div>))}</>}
+        </div>
+      </div>
+      <div className="grid g2" style={{ marginBottom: 16 }}>
+        <div className="panel">
+          <h2>لبخند نوسان ({digits(exp, p)})</h2>
+          <Smile calls={calls.filter((o) => o.iv && !o.thin).map((o) => ({ k: o.k, iv: o.iv! }))} puts={puts.filter((o) => o.iv && !o.thin).map((o) => ({ k: o.k, iv: o.iv! }))} spot={S} fmt={(n) => fmtCompact(n, p)} />
+          <p className="note">نوسان ضمنی هر قیمت اعمال: سبز کال، قرمز پوت. خط‌چین قیمت فعلی پایه است.</p>
+        </div>
+        <div className="panel">
+          <h2>قیمت نظری {sel && <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>{sel.s} · {N(sel.k)}</span>}</h2>
+          {!selIn ? <div className="muted">قراردادی انتخاب نشده.</div> : (() => {
+            const b = bs(selIn);
+            return <table className="t"><tbody>
+              <tr><td>قیمت بازار</td><td className="num">{sel!.price ? N(sel!.price) : "—"}</td></tr>
+              <tr><td>بلک‌شولز (اروپایی)</td><td className="num">{N(b.price, 1)}</td></tr>
+              <tr><td>دوجمله‌ای ۲۰۰ گام (اروپایی)</td><td className="num">{N(binomial(selIn, 200), 1)}</td></tr>
+              <tr><td>دوجمله‌ای ۲۰۰ گام (آمریکایی، برای مقایسه)</td><td className="num">{N(binomial(selIn, 200, true), 1)}</td></tr>
+              <tr><td>دلتا · گاما</td><td className="num">{b.delta.toFixed(3)} · {b.gamma.toExponential(2)}</td></tr>
+              <tr><td>تتا (روزانه) · وگا (هر ۱٪)</td><td className="num">{N(b.theta, 2)} · {N(b.vega, 2)}</td></tr>
+              <tr><td>وجه تضمین فروش هر سهم</td><td className="num">{N(shortMargin(selIn.kind, S, selIn.K, mg.a / 100, mg.b / 100, mg.c))}</td></tr>
+            </tbody></table>;
+          })()}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10, fontSize: 12 }}>
+            {(["a", "b", "c"] as const).map((k) => <label key={k}>{k === "a" ? "ضریب A ٪" : k === "b" ? "ضریب B ٪" : "گرد کردن C (تومان/سهم)"} <input className="inp num" type="number" min={0} max={k === "c" ? 10000 : 100} value={mg[k]} onChange={(e) => setMg({ ...mg, [k]: Math.max(0, +e.target.value || 0) })} style={{ width: 64, padding: 4 }} /></label>)}
+          </div>
+          <p className="note">نوسان: ضمنی همان قرارداد، یا میانه‌ی زنجیره اگر قرارداد کم‌معامله است. وجه تضمین به شکل فرمول بورس: بیشینه‌ی (A × قیمت پایه − مقدار خارج از پول) و (B × قیمت اعمال)، گرد شده به بالا. ضرایب را بورس برای هر نماد اعلام می‌کند؛ پیش از معامله با کارگزار چک کنید.</p>
         </div>
       </div>
       <div className="panel scroll-x">

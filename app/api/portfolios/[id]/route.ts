@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
-const TxS = z.object({ symbol: z.string().max(15), side: z.enum(["buy", "sell"]), qty: z.number().positive().finite(), price: z.number().positive().finite(),
+const TxS = z.object({ symbol: z.string().max(30), side: z.enum(["buy", "sell"]), qty: z.number().positive().finite(), price: z.number().positive().finite(),
   fee: z.number().min(0).finite().default(0), at: z.number().int().min(946684800).max(4102444800), note: z.string().max(500).optional() });
 export async function POST(req: NextRequest, ctx: Ctx) {
   if (!sameOrigin(req)) return bad("forbidden", 403);

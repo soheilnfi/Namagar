@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseMarketWatch, parseClientTypeAll, parseClientHistory, parseCodal, parseOptionName, flow, type Stock, type ClientType, type ClientDay, type CodalLetter } from "./parse";
 import { jalaliToGregorian } from "./jalali";
+import { parseShareholders, parseInstrumentInfo, parseIndices, parseIndexIntraday, parseTrades, parseFunds, parseBonds, type Holder, type InstrumentInfo, type IndexRow, type Trade, type Fund, type Bond } from "./extra";
+import { extractDatasource, sheetGrid, monthlySales, type Datasource, type Statements } from "./fundamental";
+import { tseNames } from "../market/instruments";
 
 // tsetmc and Codal answer only from Iranian IPs. In development on a non-Iranian
 // network set TSE_SAMPLE=1 to serve the recorded responses in data/tse-sample.
@@ -10,8 +13,9 @@ const BASE = process.env.TSETMC_API || "https://cdn.tsetmc.com";
 const CODAL = process.env.CODAL_API || "https://search.codal.ir";
 const UA = { "User-Agent": "Mozilla/5.0 (Namagar)" };
 
+const sampleFile = (f: string) => readFile(path.join(process.cwd(), "data/tse-sample", f), "utf8");
 async function get<T>(url: string, sample: string, timeout = 15000): Promise<T> {
-  if (SAMPLE) return JSON.parse(await readFile(path.join(process.cwd(), "data/tse-sample", sample), "utf8"));
+  if (SAMPLE) return JSON.parse(await sampleFile(sample));
   const r = await fetch(url, { signal: AbortSignal.timeout(timeout), cache: "no-store", headers: UA });
   if (!r.ok) throw new Error(`upstream ${r.status}`);
   return r.json() as Promise<T>;
@@ -45,6 +49,7 @@ export async function watch(): Promise<Snap> {
       const c = cts.get(s.insCode) ?? { ...empty, insCode: s.insCode };
       return { ...s, ...c, ...flow(c, s.close || s.last) };
     });
+    for (const r of rows) tseNames.set(r.insCode, `${r.symbol} — ${r.name}`);
     const s: Snap = { at: Date.now(), rows, bySymbol: new Map(rows.map((r) => [r.symbol, r])), byCode: new Map(rows.map((r) => [r.insCode, r])) };
     snap = s; return s;
   })().finally(() => { inflight = null; });
@@ -86,13 +91,20 @@ export async function options(): Promise<{ rows: OptionRow[]; at: number }> {
   return { rows, at: s.at };
 }
 
+/** Buy queue: best ask empty and best bid at the upper limit; sell queue: the mirror. */
+export function queueOf(r: Pick<Row, "levels" | "maxAllowed" | "minAllowed">): "buy" | "sell" | null {
+  const l = r.levels[0]; if (!l) return null;
+  if (l.ask === 0 && r.maxAllowed > 0 && l.bid >= r.maxAllowed) return "buy";
+  if (l.bid === 0 && r.minAllowed > 0 && l.ask > 0 && l.ask <= r.minAllowed) return "sell";
+  return null;
+}
 export function breadth(rows: Row[]) {
   const st = rows.filter((r) => r.kind === "stock" && r.trades > 0);
   const tot = (f: (r: Row) => number) => st.reduce((a, r) => a + f(r), 0);
   return {
     count: st.length, up: st.filter((r) => r.closePct > 0).length, down: st.filter((r) => r.closePct < 0).length,
-    buyQueue: st.filter((r) => r.levels[0]?.ask === 0 && r.levels[0]?.bid >= r.maxAllowed && r.maxAllowed > 0).length,
-    sellQueue: st.filter((r) => r.levels[0]?.bid === 0 && r.levels[0]?.ask <= r.minAllowed && r.minAllowed > 0).length,
+    buyQueue: st.filter((r) => queueOf(r) === "buy").length,
+    sellQueue: st.filter((r) => queueOf(r) === "sell").length,
     value: tot((r) => r.value), netIndividual: tot((r) => r.netIndividual),
   };
 }
@@ -106,3 +118,75 @@ export function sectors(rows: Row[]) {
   }
   return [...m.values()].map((s) => ({ ...s, changePct: s.cap ? s.wChange / s.cap : 0 })).sort((a, b) => b.value - a.value);
 }
+
+/** Small per-key TTL cache with in-flight dedupe, bounded in size. */
+function cached<T>(ttl: (v: T) => number, max = 500) {
+  const m = new Map<string, { at: number; v: T }>(); const fl = new Map<string, Promise<T>>();
+  return (key: string, load: () => Promise<T>): Promise<T> => {
+    const h = m.get(key); if (h && Date.now() - h.at < ttl(h.v)) return Promise.resolve(h.v);
+    const f = fl.get(key); if (f) return f;
+    const p = load().then((v) => { if (m.size >= max) m.clear(); m.set(key, { at: Date.now(), v }); return v; }).finally(() => fl.delete(key));
+    fl.set(key, p); return p;
+  };
+}
+const live = () => (marketOpen() ? 20_000 : 300_000);
+const sampleCode = (c: string) => (SAMPLE ? "46348559193224090" : c);
+
+const holdersC = cached<Holder[]>(() => 6 * 3600_000);
+export const shareholders = (code: string) => holdersC(code, async () => parseShareholders(await get(`${BASE}/api/Shareholder/GetInstrumentShareHolderLast/${code}`, `shareholders-${sampleCode(code)}.json`)));
+const infoC = cached<InstrumentInfo>(() => 3600_000);
+export const instrumentInfo = (code: string) => infoC(code, async () => parseInstrumentInfo(await get(`${BASE}/api/Instrument/GetInstrumentInfo/${code}`, `instrument-${sampleCode(code)}.json`)));
+const tradesC = cached<Trade[]>(() => live());
+/** Today's trades, newest first (tsetmc publishes these per symbol). */
+export const trades = (code: string) => tradesC(code, async () => parseTrades(await get<{ trade?: Record<string, unknown>[] }>(`${BASE}/api/Trade/GetTrade/${code}`, `trades-${sampleCode(code)}.json`).catch((e) => { if (SAMPLE) return { trade: [] }; throw e; })));
+const idxC = cached<IndexRow[]>(() => live(), 4);
+export const indices = () => idxC("all", async () => parseIndices(await get(`${BASE}/api/Index/GetIndexB1LastAll/All/1`, "indices.json")));
+const OVERALL = "32097828799138957";
+const idxDayC = cached<{ t: number; v: number }[]>(() => live(), 4);
+export const overallIntraday = () => idxDayC(OVERALL, async () => parseIndexIntraday(await get(`${BASE}/api/Index/GetIndexB1LastDay/${OVERALL}`, "index-overall.json")));
+
+const fbC = cached<{ funds: Fund[]; bonds: Bond[]; at: number }>(() => live(), 2);
+/** Funds (with NAV and bubble) and bonds (with yield to maturity), from the same market-watch endpoint. */
+export const fundsBonds = () => fbC("fb", async () => {
+  const q = "market=0&industrialGroup=&paperTypes%5B0%5D=3&paperTypes%5B1%5D=4&paperTypes%5B2%5D=5&paperTypes%5B3%5D=7&paperTypes%5B4%5D=8&showTraded=false&withBestLimits=false&hEven=0&RefID=0";
+  const j = await get<{ marketwatch: Record<string, unknown>[] }>(`${BASE}/api/ClosingPrice/GetMarketWatch?${q}`, "marketwatch-funds-bonds.json", 25000);
+  return { funds: parseFunds(j), bonds: parseBonds(j), at: Date.now() };
+});
+
+// ---------- Codal statements ----------
+async function codalPage(url: string, sample: string): Promise<Datasource | null> {
+  if (SAMPLE) return JSON.parse(await sampleFile(sample).catch(() => "null"));
+  const r = await fetch(url, { signal: AbortSignal.timeout(40000), cache: "no-store", headers: { "User-Agent": "Mozilla/5.0 (Namagar)" }, redirect: "follow" });
+  if (!r.ok) throw new Error(`codal ${r.status}`);
+  const len = Number(r.headers.get("content-length") || 0); if (len > 5_000_000) return null;
+  return extractDatasource(await r.text());
+}
+async function lettersOf(symbol: string, code: string, max: number) {
+  const out: CodalLetter[] = [];
+  for (let p = 1; p <= 3 && out.length < max; p++) {
+    const ls = await codal(symbol, p); if (!ls.length) break;
+    out.push(...ls.filter((l) => l.code === code && l.hasHtml && !/اصلاحیه/.test(l.title)));
+  }
+  return out.slice(0, max);
+}
+/** Prefer the company's own (not consolidated, not a subsidiary's) statements; fall back to the first. */
+const pickOwn = (ls: CodalLetter[]) => ls.find((l) => !/تلفیقی|\(شرکت/.test(l.title)) ?? ls[0];
+const fsC = cached<(Statements & { url: string }) | null>(() => 6 * 3600_000, 200);
+/** Latest published financial statements (ن-۱۰) of a symbol: income, balance sheet, cash flow. */
+export const statements = (symbol: string) => fsC(symbol, async () => {
+  const l = SAMPLE ? (symbol === "فولاد" ? pickOwn((await codal("فولاد")).filter((x) => x.code === "ن-۱۰")) : undefined) : pickOwn(await lettersOf(symbol, "ن-۱۰", 6));
+  if (!l) return null;
+  const [bal, inc, cf] = await Promise.all([[0, "balance"], [1, "income"], [9, "cashflow"]].map(([id, n]) => codalPage(`${l.url}&sheetId=${id}`, `codal-fs-${n}.json`).catch(() => null)));
+  const d = inc ?? bal ?? cf; if (!d) return null;
+  return {
+    title: `صورت‌های مالی ${d.period ?? 12} ماهه منتهی به ${d.periodEndToDate ?? ""}${d.isConsolidated ? " (تلفیقی)" : ""}`, period: d.periodEndToDate ?? "", months: d.period ?? 12, audited: !!d.isAudited, url: l.url,
+    income: inc && sheetGrid(inc, /^IncomeStatement$/), balance: bal && sheetGrid(bal, /^BalanceSheet$/), cashflow: cf && sheetGrid(cf, /^CashFlow$/),
+  };
+});
+const maC = cached<{ period: string; sales: number; ytd: number | null; ytdLastYear: number | null; url: string }[]>(() => 6 * 3600_000, 200);
+/** Monthly sales from the last monthly-activity reports (ن-۳۰), oldest first. */
+export const monthly = (symbol: string, n = 6) => maC(symbol, async () => {
+  const ls = SAMPLE ? (symbol === "فولاد" ? (await codal("فولاد")).filter((x) => x.code === "ن-۳۰" && !/اصلاحیه/.test(x.title)).slice(0, 5) : []) : await lettersOf(symbol, "ن-۳۰", n);
+  const rows = await Promise.all(ls.map(async (l, i) => { const d = await codalPage(l.url, `codal-monthly-${i}.json`).catch(() => null); const m = d && monthlySales(d); return m ? { ...m, url: l.url } : null; }));
+  return rows.filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => a.period.localeCompare(b.period));
+});

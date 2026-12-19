@@ -28,10 +28,11 @@ async function tick() {
       await c.query("UPDATE alerts SET last_price=$2, last_fired_at=CASE WHEN $3 THEN now() ELSE last_fired_at END, active=CASE WHEN $3 AND NOT repeat THEN false ELSE active END WHERE id=$1", [a.id, s.price, fire]);
       if (fire) {
         const name = findInstrument(a.symbol)?.nameFa ?? a.symbol;
-        const unit = a.kind.startsWith("pct") || a.kind.startsWith("bubble") ? "٪" : "";
-        const now2 = a.kind.startsWith("bubble") ? `حباب الان ${fmt(s.bubblePct!)}٪` : `قیمت ${fmt(s.price)}`;
+        const unit = a.kind.startsWith("pct") || a.kind.startsWith("bubble") ? "٪" : a.kind.endsWith("flow_above") ? " میلیارد تومان" : "";
+        const now2 = a.kind.startsWith("bubble") ? `حباب الان ${fmt(s.bubblePct!)}٪` : a.kind.endsWith("flow_above") ? `ورود پول حقیقی ${fmt((s.netIndividual ?? 0) / 1e9)} میلیارد تومان` : `قیمت ${fmt(s.price)}`;
+        const val = a.kind.startsWith("queue") ? "" : ` ${fmt(Number(a.value))}${unit}`;
         fired.push({ userId: Number(a.user_id), alertId: Number(a.id), price: s.price, channels: a.channels,
-          msg: `${name}: ${KIND_FA[a.kind as AlertKind]} ${fmt(Number(a.value))}${unit} — ${now2}${a.note ? ` · ${a.note}` : ""}` });
+          msg: `${name}: ${KIND_FA[a.kind as AlertKind]}${val} — ${now2}${a.note ? ` · ${a.note}` : ""}` });
       }
     }
     for (const f of fired) await c.query("INSERT INTO alert_events(user_id,alert_id,message,price) VALUES($1,$2,$3,$4)", [f.userId, f.alertId, f.msg, f.price]);

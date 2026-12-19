@@ -1,11 +1,12 @@
 import { INSTRUMENTS } from "../market/instruments";
 import { getSeries } from "../market/registry";
-import { computeMetrics, type Metrics } from "./eval";
+import { computeMetrics, tseMetrics, type Metrics } from "./eval";
+import { watch, queueOf } from "../tse/server";
 import { snapshots } from "../alerts/snapshot";
 import { GOLD_ITEMS } from "../market/gold";
 
 // Metrics are computed on the server for the whole universe (spec §6: no bulk data to the browser).
-export type Row = { symbol: string; nameFa: string; market: string; m: Metrics };
+export type Row = { symbol: string; nameFa: string; market: string; m: Metrics; board?: string };
 let cache: { at: number; rows: Row[] } | null = null;
 let building: Promise<Row[]> | null = null;
 export async function universe(): Promise<Row[]> {
@@ -18,6 +19,17 @@ export async function universe(): Promise<Row[]> {
       const b = gold.get(i.symbol)?.bubblePct; if (b != null) m.bubble = b;
       return { symbol: i.symbol, nameFa: i.nameFa, market: i.market, m };
     }));
+    // every traded TSE stock, from the snapshot; the curated few keep their candle metrics too
+    const snap = await watch().catch(() => null);
+    if (snap) {
+      const byCode = new Map(rows.map((r) => [INSTRUMENTS.find((i) => i.symbol === r.symbol)?.sources.find((x) => x.provider === "tsetmc")?.ticker, r]));
+      for (const s of snap.rows) {
+        if (s.kind !== "stock" || !s.trades) continue;
+        const m = tseMetrics({ ...s, queue: queueOf(s) }); const hit = byCode.get(s.insCode);
+        if (hit) Object.assign(hit.m, { ...m, price: hit.m.price ?? m.price, chg1d: hit.m.chg1d ?? m.chg1d });
+        else rows.push({ symbol: `TSE_${s.insCode}`, nameFa: `${s.symbol} — ${s.name}`, market: "stock", m, board: `/symbol/${s.insCode}` });
+      }
+    }
     cache = { at: Date.now(), rows }; building = null; return rows;
   })();
   return building;

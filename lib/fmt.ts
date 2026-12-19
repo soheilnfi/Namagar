@@ -38,3 +38,5 @@ export function fmtDateTime(t: number, p: Prefs) {
 export function normalizeFa(s: string) {
   return s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[‌‏]/g, "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).toLowerCase().trim();
 }
+/** Latin digits inside a label (dates, codes) shown in the user's digit style. */
+export const digits = (s: string, p: Prefs) => (p.digits === "fa" ? s.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : s);

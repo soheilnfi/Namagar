@@ -16,5 +16,7 @@ export async function POST(req: NextRequest) {
   const n = countConds(p.data.group);
   if (n > limits.screenerConditions) return bad(n === Infinity ? "حداکثر ۳ سطح گروه‌بندی مجاز است" : `اشتراک شما حداکثر ${limits.screenerConditions} شرط دارد`, 402);
   const rows = (await universe()).filter((r) => (!p.data.markets.length || p.data.markets.includes(r.market as never)) && Object.keys(r.m).length && matches(p.data.group, r.m));
-  return NextResponse.json({ rows, maxConditions: limits.screenerConditions, asOf: Math.floor(Date.now() / 1000) });
+  // at most 300 rows leave the server (most traded first); the full universe never does
+  const top = rows.length > 300 ? [...rows].sort((a, b) => (b.m.valueB ?? 0) - (a.m.valueB ?? 0)).slice(0, 300) : rows;
+  return NextResponse.json({ rows: top, total: rows.length, maxConditions: limits.screenerConditions, asOf: Math.floor(Date.now() / 1000) });
 }

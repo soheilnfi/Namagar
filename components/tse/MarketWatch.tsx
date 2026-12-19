@@ -3,12 +3,14 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Treemap from "./Treemap";
+import MiniChart from "@/components/MiniChart";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime, normalizeFa } from "@/lib/fmt";
 
 type R = { c: string; s: string; n: string; sec: string; secN: string; mk: string; last: number; close: number; lp: number; cp: number; vol: number; val: number; tr: number; cap: number; pe: number | null; bp: number | null; net: number; ib: number; q: number };
 type Sec = { sector: string; name: string; value: number; netIndividual: number; cap: number; changePct: number; n: number };
-type D = { at: number; breadth: { count: number; up: number; down: number; buyQueue: number; sellQueue: number; value: number; netIndividual: number }; sectors: Sec[]; rows: R[] };
+type Idx = { insCode: string; name: string; value: number; change: number; changePct: number };
+type D = { at: number; indices: Idx[]; overall: { t: number; v: number }[]; breadth: { count: number; up: number; down: number; buyQueue: number; sellQueue: number; value: number; netIndividual: number }; sectors: Sec[]; rows: R[] };
 const COLS: { k: keyof R; fa: string; f: "n" | "p" | "c" | "x" }[] = [
   { k: "last", fa: "آخرین", f: "n" }, { k: "lp", fa: "٪ آخرین", f: "p" }, { k: "close", fa: "پایانی", f: "n" }, { k: "cp", fa: "٪ پایانی", f: "p" },
   { k: "val", fa: "ارزش معاملات", f: "c" }, { k: "vol", fa: "حجم", f: "c" }, { k: "bp", fa: "قدرت خریدار حقیقی", f: "x" }, { k: "net", fa: "ورود پول حقیقی", f: "c" },
@@ -33,7 +35,10 @@ export default function MarketWatch() {
     : data.rows.filter((r) => r.val > 0 && (!sec || r.sec === sec)).sort((a, b) => b.val - a.val).slice(0, 120).map((r) => ({ id: r.c, label: r.s, v: r.val, pct: r.cp, title: `${r.s} · ${r.n}` }));
   return (
     <>
-      <h1 className="page-title">دیده‌بان بورس</h1>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+        <h1 className="page-title" style={{ flex: 1 }}>دیده‌بان بورس</h1>
+        <Link className="btn" href="/market/report">گزارش پایان روز</Link><Link className="btn" href="/funds">صندوق‌ها و اوراق</Link>
+      </div>
       <p className="page-sub">نمادهای بورس و فرابورس، جریان پول حقیقی و نقشه‌ی بازار. قیمت‌ها به تومان. {data && <>به‌روزرسانی: {fmtDateTime(data.at / 1000, p)}</>}</p>
       {error && <div className="panel down">{error}</div>}
       {!data && !error && <div className="panel muted">در حال دریافت…</div>}
@@ -44,6 +49,7 @@ export default function MarketWatch() {
           <div className="panel stat"><div className="k">ارزش معاملات سهام (تومان)</div><div className="v num" style={{ textAlign: "start" }}>{fmtCompact(b.value, p)}</div></div>
           <div className="panel stat"><div className="k">ورود پول حقیقی (تومان)</div><div className={`v num ${b.netIndividual >= 0 ? "up" : "down"}`} style={{ textAlign: "start" }}>{fmtCompact(b.netIndividual, p)}</div></div>
         </div>
+        {!!data.indices?.length && <IndexPanel d={data} />}
         <div className="panel" style={{ marginBottom: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
             <h2 style={{ margin: 0, flex: 1 }}>نقشه‌ی بازار <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>اندازه: ارزش معاملات · رنگ: تغییر پایانی</span></h2>
@@ -85,5 +91,29 @@ export default function MarketWatch() {
         </div>
       </>}
     </>
+  );
+}
+
+const MAIN = ["شاخص کل", "شاخص کل (هم وزن)", "شاخص قیمت(وزنی-ارزشی)", "شاخص بازار اول", "شاخص بازار دوم", "شاخص 30 شرکت بزرگ", "شاخص50شرکت فعالتر"];
+function IndexPanel({ d }: { d: D }) {
+  const p = usePrefs(); const [all, setAll] = useState(false);
+  const main = MAIN.map((n) => d.indices.find((i) => i.name === n)).filter((x): x is Idx => !!x);
+  const sectorIdx = d.indices.filter((i) => !i.name.startsWith("شاخص")).sort((a, b) => b.changePct - a.changePct);
+  const total = main[0];
+  return (
+    <div className="grid g2" style={{ marginBottom: 16 }}>
+      <div className="panel">
+        <h2>شاخص کل {total && <span className={`num ${total.changePct >= 0 ? "up" : "down"}`} style={{ fontSize: 14 }}>{fmtInt(Math.round(total.value), p)} ({fmtPct(total.changePct, p)})</span>}</h2>
+        {d.overall.length > 1 ? <MiniChart points={d.overall} interval={60} /> : <div className="muted">روند امروز در دسترس نیست.</div>}
+        <table className="t" style={{ marginTop: 10 }}><tbody>{main.slice(1).map((i) => (
+          <tr key={i.insCode}><td>{i.name}</td><td className="num">{fmtInt(Math.round(i.value), p)}</td><td className={`num ${i.changePct >= 0 ? "up" : "down"}`}>{fmtPct(i.changePct, p)}</td></tr>))}</tbody></table>
+      </div>
+      <div className="panel">
+        <h2>شاخص صنایع</h2>
+        <table className="t"><tbody>{(all ? sectorIdx : [...sectorIdx.slice(0, 6), ...sectorIdx.slice(-6)]).map((i) => (
+          <tr key={i.insCode}><td>{i.name}</td><td className="num">{fmtInt(Math.round(i.value), p)}</td><td className={`num ${i.changePct >= 0 ? "up" : "down"}`}>{fmtPct(i.changePct, p)}</td></tr>))}</tbody></table>
+        {sectorIdx.length > 12 && <button className="btn" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>{all ? "فقط بیشترین و کمترین" : `همه‌ی ${fmtInt(sectorIdx.length, p)} صنعت`}</button>}
+      </div>
+    </div>
   );
 }

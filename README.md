@@ -14,6 +14,7 @@ npm run dev        # http://localhost:3300
 npm test
 npm run ingest   # background job: fills the candle archive every 15 min
 npm run alerts   # background job: evaluates alerts every 10 s
+npm run tse-collect  # background job (Iranian server): order-book snapshots in the TSE session
 ```
 
 ## Deploy (Docker)
@@ -23,7 +24,7 @@ cp ~/path/IRANYekanXVF.ttf public/fonts/   # licensed font, not in git
 DB_PASSWORD=... docker compose up -d db
 DB_PASSWORD=... docker compose run --rm migrate
 cp .env.example .env.production   # fill VAPID, PORTFOLIO_KEY, ZARINPAL_MERCHANT, PUBLIC_URL
-DB_PASSWORD=... docker compose up -d web ingest alerts
+DB_PASSWORD=... docker compose up -d web ingest alerts tse-collect
 ```
 
 Health and feed freshness: `GET /api/health`. Outside Iran, set `TSE_SAMPLE=1` in `.env.local` so the stock-market pages use the recorded data in `data/tse-sample`. Toman sources (Nobitex, Wallex, tgju, tsetmc) should be fetched from a server in Iran; tsetmc answers only Iranian IPs.

@@ -6,9 +6,10 @@ import { MARKET_FA } from "@/lib/market/instruments";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtDateTime } from "@/lib/fmt";
 
-type Row = { symbol: string; nameFa: string; market: keyof typeof MARKET_FA; m: Partial<Record<Metric, number>> };
+type Row = { symbol: string; nameFa: string; market: keyof typeof MARKET_FA; m: Partial<Record<Metric, number>>; board?: string };
 const MKTS = ["crypto", "gold", "fx", "metal", "stock"] as const;
-const COLS: Metric[] = ["price", "chg1d", "chg7d", "chg30d", "rsi14", "distSma50", "distSma200", "volRatio", "fromHigh52", "bubble"];
+const ALL_COLS: Metric[] = ["price", "chg1d", "chg7d", "chg30d", "rsi14", "distSma50", "distSma200", "volRatio", "fromHigh52", "bubble", "pe", "valueB", "netInflowB", "buyerPower", "indBuyShare"];
+const SHORT: Partial<Record<Metric, string>> = { pe: "P/E", valueB: "ارزش (میلیارد)", netInflowB: "ورود حقیقی (میلیارد)", buyerPower: "قدرت خریدار", indBuyShare: "سهم خرید حقیقی" };
 const newCond = (): Cond => ({ metric: "chg7d", op: ">", value: 0 });
 
 function GroupEditor({ g, onChange, onRemove, depth }: { g: Group; onChange: (g: Group) => void; onRemove?: () => void; depth: number }) {
@@ -42,7 +43,7 @@ export default function Screener() {
   const p = usePrefs();
   const [group, setGroup] = useState<Group>(PRESETS[2].group);
   const [markets, setMarkets] = useState<string[]>([]);
-  const [res, setRes] = useState<{ rows: Row[]; asOf: number; maxConditions: number } | null>(null);
+  const [res, setRes] = useState<{ rows: Row[]; total: number; asOf: number; maxConditions: number } | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [sort, setSort] = useState<{ k: Metric; desc: boolean }>({ k: "chg7d", desc: true });
   const saved = useJson<{ id: string; name: string; definition: { group: Group; markets: string[] } }[]>("/api/screener/saved");
@@ -54,6 +55,7 @@ export default function Screener() {
     if (!r.ok) { setErr(j.error); return; } setRes(j);
   };
   useEffect(() => { run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const COLS = useMemo(() => ALL_COLS.filter((k) => !res || res.rows.some((r) => r.m[k] != null)), [res]);
   const rows = useMemo(() => [...(res?.rows ?? [])].sort((a, b) => ((a.m[sort.k] ?? -Infinity) - (b.m[sort.k] ?? -Infinity)) * (sort.desc ? -1 : 1)), [res, sort]);
   const save = async () => {
     const name = prompt("نام این فیلتر:"); if (!name) return;
@@ -92,11 +94,11 @@ export default function Screener() {
         </div>
       </div>
       <div className="panel scroll-x" style={{ marginTop: 16 }}>
-        <h2>نتیجه: {fmtNum(res?.rows.length ?? 0, p, 0)} نماد {res && <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· {fmtDateTime(res.asOf, p)}</span>}</h2>
+        <h2>نتیجه: {fmtNum(res?.total ?? 0, p, 0)} نماد{res && res.total > res.rows.length && <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}> (نمایش {fmtNum(res.rows.length, p, 0)} نماد پرمعامله‌تر)</span>} {res && <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· {fmtDateTime(res.asOf, p)}</span>}</h2>
         <table className="t">
-          <thead><tr><th>نماد</th>{COLS.map((k) => <th key={k} className="num" style={{ cursor: "pointer" }} onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : true })}>{METRICS[k].fa}{sort.k === k ? (sort.desc ? " ▼" : " ▲") : ""}</th>)}</tr></thead>
+          <thead><tr><th>نماد</th>{COLS.map((k) => <th key={k} className="num" style={{ cursor: "pointer" }} onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : true })}>{SHORT[k] ?? METRICS[k].fa}{sort.k === k ? (sort.desc ? " ▼" : " ▲") : ""}</th>)}</tr></thead>
           <tbody>{rows.map((r) => (
-            <tr key={r.symbol}><td><Link href={`/chart/${r.symbol}`}><b className="ltr">{r.symbol}</b></Link><div className="muted" style={{ fontSize: 11 }}>{r.nameFa}</div></td>
+            <tr key={r.symbol}><td>{r.board ? <><Link href={r.board}><b>{r.nameFa.split(" — ")[0]}</b></Link><div className="muted" style={{ fontSize: 11 }}>{r.nameFa.split(" — ")[1]}</div></> : <><Link href={`/chart/${r.symbol}`}><b className="ltr">{r.symbol}</b></Link><div className="muted" style={{ fontSize: 11 }}>{r.nameFa}</div></>}</td>
               {COLS.map((k) => <td key={k} className={`num ${k.startsWith("chg") ? ((r.m[k] ?? 0) >= 0 ? "up" : "down") : ""}`}>{fmtM(k, r.m[k])}</td>)}</tr>))}
             {res && !rows.length && <tr><td colSpan={COLS.length + 1} className="muted">نمادی با این شرط‌ها پیدا نشد.</td></tr>}
           </tbody>

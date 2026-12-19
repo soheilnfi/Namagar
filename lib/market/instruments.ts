@@ -38,5 +38,16 @@ export const INSTRUMENTS: Instrument[] = [
   tse("KHODRO", "خودرو — ایران خودرو", "65883838195688438"),
   tse("VABEMELLAT", "وبملت — بانک ملت", "778253364357513"),
 ];
-export const findInstrument = (s: string) => INSTRUMENTS.find((i) => i.symbol === s.toUpperCase());
+/** Names of TSE instruments seen in the latest market snapshot (filled by lib/tse/server). */
+export const tseNames = new Map<string, string>();
+const TSE_SYM = /^TSE_(\d{5,20})$/;
+export const tseSymbol = (insCode: string) => INSTRUMENTS.find((i) => i.sources.some((x) => x.provider === "tsetmc" && x.ticker === insCode))?.symbol ?? `TSE_${insCode}`;
+export const tseCode = (symbol: string) => findInstrument(symbol)?.sources.find((x) => x.provider === "tsetmc")?.ticker ?? null;
+/** Any TSE instrument is addressable as TSE_<insCode>, besides the curated list. */
+export function findInstrument(s: string): Instrument | undefined {
+  const u = s.toUpperCase(); const hit = INSTRUMENTS.find((i) => i.symbol === u); if (hit) return hit;
+  const m = TSE_SYM.exec(u); if (!m) return undefined;
+  const curated = INSTRUMENTS.find((i) => i.sources.some((x) => x.provider === "tsetmc" && x.ticker === m[1])); if (curated) return curated;
+  return tse(u, tseNames.get(m[1]) ?? u, m[1]);
+}
 export const MARKET_FA: Record<Instrument["market"], string> = { crypto: "رمزارز", gold: "طلا", fx: "ارز", metal: "فلزات", stock: "بورس" };

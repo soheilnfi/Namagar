@@ -16,7 +16,7 @@ export type CodalLetter = { tracingNo: number; symbol: string; company: string; 
 const KIND: Record<number, Stock["kind"]> = { 300: "stock", 303: "stock", 309: "stock", 311: "call", 320: "call", 312: "put", 321: "put" };
 const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : 0);
 /** Normalise Arabic ي/ك used by tsetmc to Persian. */
-export const fa = (s: string) => (s || "").replace(/ي/g, "ی").replace(/ك/g, "ک").trim();
+export const fa = (s: string) => (s || "").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\u00ad/g, "\u200c").trim();
 
 type MwRow = Record<string, unknown> & { blDs?: { n: number; qmd: number; zmd: number; pmd: number; pmo: number; zmo: number; qmo: number }[] };
 export function parseMarketWatch(json: { marketwatch: MwRow[] }): Stock[] {
