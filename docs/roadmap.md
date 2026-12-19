@@ -58,5 +58,18 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [ ] Connect a real model (hosted key, or a GPU server for an open model) — needs a decision and budget
 - [ ] TSE data over the API — needs a redistribution licence (`API_TSE_ENABLED`)
 
-## Phases 4–6
-Social → broker/exchange connections → algo trading.
+## Phase 4 — network (built)
+- [x] Published ideas: chart with the author's drawings, direction, target/stop, timeframe, horizon; entry is the server price at publish; target/stop immutable; text edits keep every revision; dated follow-ups
+- [x] Automatic outcome tracking (target / stop / expired, conservative on same-bar touches) by the `ideas` job; analyst record counts deleted ideas too
+- [x] Likes, comments (one level of replies), saves, follow users and symbols, block; feeds: popular, latest, following, saved, per symbol and market; symbol discussion room
+- [x] Profiles with handle, bio, verified badge, accuracy stats; analyst ranking by Wilson lower bound of hit rate (min 5 resolved), not followers
+- [x] Moderation: automatic filter (channel invitations, phone numbers, promised profit → blocked; buy/sell instructions, outside links → review), new-account limits, coordinated-promotion flag, look-alike handle guard, user reports with priority, moderation queue, append-only mod log, mute/ban
+- [x] Script marketplace: open (copyable) or run-only (code never leaves the server) listings; server-side preview, backtest and paper bots for run-only scripts; installs, likes, comments
+- [x] Learning: glossary, starter articles, staff article editor, article comments
+- [ ] Paid listings, teacher courses, paid analyst subscriptions — need seller payouts, contracts and tax handling (`MARKET_PAID_ENABLED`)
+- [ ] Private messages and groups, live streaming, news aggregation and economic calendar — not built (cost, moderation load, data licences)
+- [ ] Image uploads in ideas — needs the separate content domain and image re-encoding service
+- [ ] Legal review of the advice boundary and a human moderator rota (spec §21 phase 4 gate)
+
+## Phases 5–6
+Broker/exchange connections → algo trading.

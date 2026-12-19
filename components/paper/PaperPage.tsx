@@ -130,6 +130,7 @@ function Ticket({ id, instruments, positions, onDone }: { id: number; instrument
 function Bots({ id, bots, instruments, onDone }: { id: number; bots: Bot[]; instruments: Inst[]; onDone: () => void }) {
   const p = usePrefs();
   const scripts = useJson<{ scripts: { id: string; name: string }[] }>("/api/scripts");
+  const installed = useJson<{ id: number; name: string; is_strategy: boolean; mode: string }[]>("/api/listings?installed=1");
   const [f, setF] = useState({ scriptId: "", symbol: instruments[0]?.symbol ?? "", tf: "1D", size: 50 }); const [err, setErr] = useState<string | null>(null);
   const inst = instruments.find((i) => i.symbol === f.symbol);
   const tfs = (inst?.timeframes ?? ["15m", "1h", "4h", "1D"]) as string[];
@@ -150,11 +151,11 @@ function Bots({ id, bots, instruments, onDone }: { id: number; bots: Bot[]; inst
       ))}
       {!scripts.data?.scripts.length ? <p className="note">اول در صفحه‌ی <a href="/script">اسکریپت</a> یک استراتژی ذخیره کنید.</p> : (
         <div className="fgrid" style={{ marginTop: 8 }}>
-          <label className="field"><span>اسکریپت</span><select className="inp" value={f.scriptId} onChange={(e) => setF({ ...f, scriptId: e.target.value })}><option value="">انتخاب…</option>{scripts.data.scripts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="field"><span>اسکریپت</span><select className="inp" value={f.scriptId} onChange={(e) => setF({ ...f, scriptId: e.target.value })}><option value="">انتخاب…</option>{scripts.data.scripts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}{installed.data?.filter((l) => l.is_strategy && l.mode === "protected").map((l) => <option key={`l${l.id}`} value={`listing:${l.id}`}>{l.name} (بازارچه)</option>)}</select></label>
           <label className="field"><span>نماد</span><select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</select></label>
           <label className="field"><span>تایم‌فریم</span><select className="inp ltr" value={tfs.includes(f.tf) ? f.tf : tfs[0]} onChange={(e) => setF({ ...f, tf: e.target.value })}>{tfs.map((t) => <option key={t}>{t}</option>)}</select></label>
           <label className="field"><span>سهم از نقد هر ورود (٪)</span><input className="ltr" type="number" min={1} max={100} value={f.size} onChange={(e) => setF({ ...f, size: Number(e.target.value) })} /></label>
-          <button className="btn" style={on} disabled={!f.scriptId} onClick={() => post(`/api/paper/${id}/bots`, { ...f, tf: tfs.includes(f.tf) ? f.tf : tfs[0], size: f.size / 100 }).then(() => { setErr(null); onDone(); }).catch((e) => setErr(e.message))}>افزودن ربات</button>
+          <button className="btn" style={on} disabled={!f.scriptId} onClick={() => post(`/api/paper/${id}/bots`, { ...f, ...(f.scriptId.startsWith("listing:") ? { scriptId: undefined, listingId: Number(f.scriptId.slice(8)) } : {}), tf: tfs.includes(f.tf) ? f.tf : tfs[0], size: f.size / 100 }).then(() => { setErr(null); onDone(); }).catch((e) => setErr(e.message))}>افزودن ربات</button>
         </div>
       )}
       {err && <div className="down" style={{ fontSize: 12, marginTop: 6 }}>{err}</div>}

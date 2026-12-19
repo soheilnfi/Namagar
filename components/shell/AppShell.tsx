@@ -20,6 +20,12 @@ export const NAV: NavGroup[] = [
     { href: "/tools/gold", fa: "طلا و سکه", sub: "حباب سکه و دلار ضمنی" },
     { href: "/tools/crypto", fa: "رمزارز و تتر", sub: "مقایسه‌ی صرافی‌ها و پرمیوم تتر" },
   ] },
+  { fa: "جامعه", items: [
+    { href: "/ideas", fa: "تحلیل‌ها", sub: "تحلیل‌های کاربران با کارنامه‌ی واقعی" },
+    { href: "/market-scripts", fa: "بازارچه‌ی اسکریپت", sub: "اندیکاتور و استراتژی آماده" },
+    { href: "/learn", fa: "آموزش", sub: "مقاله‌ها و واژه‌نامه" },
+    { href: "/rules", fa: "قواعد انتشار", sub: "چه چیزی مجاز نیست" },
+  ] },
   { fa: "بیشتر", items: [
     { href: "/pricing", fa: "اشتراک", sub: "پلن‌ها و امکانات" },
     { href: "/developers", fa: "API برای توسعه‌دهندگان", sub: "کلید API و وب‌هوک" },

@@ -13,8 +13,8 @@ const on = { background: "var(--accent)", color: "#fff" };
 const MODE_FA: Record<Mode, string> = { single: "یک بار", optimize: "بهینه‌سازی", walkforward: "پیش‌رونده", portfolio: "پرتفوی چند نماد" };
 const METRIC_FA: Record<Metric, string> = { sharpe: "شارپ", sortino: "سورتینو", totalReturn: "بازده کل", profitFactor: "ضریب سود", maxDrawdown: "کمترین افت" };
 
-export default function BacktestPanel({ code, symbol, market, tf, inputs, overrides, isStrategy, loggedIn, instruments }: {
-  code: string; symbol: string; market: Rules["market"]; tf: Timeframe; inputs: InputDef[]; overrides: Record<string, number | boolean>;
+export default function BacktestPanel({ code, listingId, symbol, market, tf, inputs, overrides, isStrategy, loggedIn, instruments }: {
+  code: string; listingId?: number; symbol: string; market: Rules["market"]; tf: Timeframe; inputs: InputDef[]; overrides: Record<string, number | boolean>;
   isStrategy: boolean; loggedIn: boolean; instruments: { symbol: string; nameFa: string; market: string; quote: string }[];
 }) {
   const [rules, setRules] = useState<Rules>(RULES[market]);
@@ -40,7 +40,7 @@ export default function BacktestPanel({ code, symbol, market, tf, inputs, overri
   const start = async () => {
     setErr(null); setJob(null); clearTimeout(poll.current);
     const body = {
-      code, symbol, tf, bars, inputs: overrides, capital, size: size / 100, market, rules, mode, metric, monteCarlo: mc,
+      ...(listingId ? { listingId } : { code }), symbol, tf, bars, inputs: overrides, capital, size: size / 100, market, rules, mode, metric, monteCarlo: mc,
       grid: numInputs.map(g).filter((x) => x.on).map(({ on: _o, ...x }) => x), folds, oosFraction: 0.3,
       symbols: mode === "portfolio" ? [symbol, ...basket.filter((s) => s !== symbol)] : undefined, rebalance,
     };

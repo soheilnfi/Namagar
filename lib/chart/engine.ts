@@ -29,7 +29,7 @@ export type Study = { id: string; kind: "rsi" | "macd" | "script" };
 export type CustomLine = { label: string; color: string; values: number[]; pane: 0 | 1 };
 export type Marker = { t: number; kind: "buy" | "sell" | "exit"; label: string };
 export type Tool = "cursor" | "trend" | "ray" | "hline" | "vline" | "rect" | "fib";
-export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: { t: number; p: number }; b: { t: number; p: number } };
+export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: { t: number; p: number }; b: { t: number; p: number }; color?: string; dash?: boolean };
 export type HoverInfo = { candle: Candle; index: number; values: { label: string; color: string; value: number }[] } | null;
 
 const TIME_H = 26, STUDY_H = 110, PAD_TOP = 8;
@@ -360,7 +360,7 @@ export class ChartEngine {
     for (const d of all) {
       const x1 = this.idxToX(this.tToIdx(d.a.t)), y1 = this.pToY(d.a.p);
       const x2 = this.idxToX(this.tToIdx(d.b.t)), y2 = this.pToY(d.b.p);
-      ctx.strokeStyle = this.theme.draw; ctx.fillStyle = this.theme.draw; ctx.lineWidth = 1.5; ctx.beginPath();
+      const col = d.color ?? this.theme.draw; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash(d.dash ? [6, 4] : []); ctx.beginPath();
       if (d.tool === "hline") { ctx.moveTo(0, y1); ctx.lineTo(this.plotW, y1); }
       else if (d.tool === "vline") { ctx.moveTo(x1, 0); ctx.lineTo(x1, this.mainH); }
       else if (d.tool === "trend") { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
@@ -374,7 +374,7 @@ export class ChartEngine {
           ctx.textAlign = "left"; ctx.fillText(`${lv}  (${this.opts.formatPrice(p)})`, Math.min(x1, x2) + 4, y - 7);
         }
       }
-      ctx.stroke(); ctx.lineWidth = 1;
+      ctx.stroke(); ctx.lineWidth = 1; ctx.setLineDash([]);
       if (d.tool !== "hline" && d.tool !== "vline") for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); }
     }
   }

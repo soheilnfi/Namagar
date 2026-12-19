@@ -107,6 +107,7 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
         </select>
         <button className="btn" onClick={() => { setPine(""); setPineWarn([]); }}>تبدیل از Pine</button>
         <button className="btn" onClick={() => { setCode(""); setName("اسکریپت تازه"); setSid(null); setVersions([]); }}>تازه</button>
+        {loggedIn && sid && <a className="btn" href={`/market-scripts/new?script=${sid}`}>انتشار در بازارچه</a>}
         {loggedIn ? <button className="btn" style={on} onClick={save} disabled={!name.trim()}>ذخیره{sid ? ` (نسخه ${(version + 1).toLocaleString("fa-IR")})` : ""}</button> : <a className="btn" href="/login?next=/script">برای ذخیره وارد شوید</a>}
         {msg && <span className="muted" style={{ fontSize: 12 }}>{msg}</span>}
       </div>
@@ -210,7 +211,7 @@ function Editor({ code, setCode, errors }: { code: string; setCode: (s: string) 
   );
 }
 
-function Preview({ candles, result, tf }: { candles: Candle[] | null; result: RunResult | null; tf: Timeframe }) {
+export function Preview({ candles, result, tf }: { candles: Candle[] | null; result: RunResult | null; tf: Timeframe }) {
   const ref = useRef<HTMLCanvasElement>(null); const eng = useRef<ChartEngine | null>(null); const p = usePrefs();
   useEffect(() => {
     const e = new ChartEngine(ref.current!, { theme: p.theme === "light" ? LIGHT : CARD_DARK, formatPrice: (x) => fmtNum(x, p, Math.abs(x) < 100 ? 2 : 0), formatTime: (t, w) => fmtTime(t, p, w) });

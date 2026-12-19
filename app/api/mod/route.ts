@@ -1,0 +1,59 @@
+// Moderation queue (spec §12, §17). Every action is written to the append-only mod_log.
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@/lib/server/db";
+import { bad, sameOrigin } from "@/lib/server/http";
+import { member, isMod, modLog, notify } from "@/lib/server/social";
+
+async function preview(kind: string, ref: string) {
+  const q = kind === "idea" ? "SELECT i.title AS t, i.body AS b, i.hidden, u.id AS uid, u.handle, u.display_name FROM ideas i JOIN users u ON u.id=i.user_id WHERE i.id=$1"
+    : kind === "comment" ? "SELECT '' AS t, c.body AS b, c.hidden, u.id AS uid, u.handle, u.display_name, c.kind AS ck, c.ref AS cr FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=$1"
+    : kind === "listing" ? "SELECT l.name AS t, l.description AS b, l.hidden, u.id AS uid, u.handle, u.display_name FROM listings l JOIN users u ON u.id=l.user_id WHERE l.id=$1"
+    : kind === "article" ? "SELECT a.title AS t, a.summary AS b, a.status='hidden' AS hidden, u.id AS uid, u.handle, u.display_name FROM articles a LEFT JOIN users u ON u.id=a.author_id WHERE a.slug=$1"
+    : "SELECT display_name AS t, bio AS b, banned_at IS NOT NULL AS hidden, id AS uid, handle, display_name FROM users WHERE id=$1";
+  if (kind !== "article" && !/^\d+$/.test(ref)) return null;
+  return (await db.query(q, [ref])).rows[0] ?? null;
+}
+
+export async function GET() {
+  const m = await member(); if (!isMod(m)) return bad("forbidden", 403);
+  const r = await db.query(`SELECT kind,ref,max(priority) AS priority,count(*) AS n,array_agg(DISTINCT reason) AS reasons,string_agg(nullif(note,''),' | ') AS notes,min(created_at) AS first
+    FROM reports WHERE status='open' GROUP BY kind,ref ORDER BY max(priority) DESC, min(created_at) LIMIT 100`);
+  const items = await Promise.all(r.rows.map(async (x) => ({ ...x, n: Number(x.n), item: await preview(x.kind, x.ref) })));
+  const log = (await db.query("SELECT l.*, u.display_name AS actor FROM mod_log l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT 50")).rows;
+  return NextResponse.json({ items, log, admin: m!.role === "admin" });
+}
+
+const Body = z.object({
+  action: z.enum(["dismiss", "hide", "unhide", "mute", "ban", "unban", "verify", "unverify", "role"]),
+  kind: z.enum(["idea", "comment", "user", "listing", "article"]), ref: z.string().max(80),
+  days: z.number().int().min(1).max(365).optional(), role: z.enum(["user", "mod", "admin"]).optional(), note: z.string().max(500).default(""),
+});
+const TABLE: Record<string, string> = { idea: "ideas", comment: "comments", listing: "listings" };
+
+export async function POST(req: NextRequest) {
+  if (!sameOrigin(req)) return bad("forbidden", 403);
+  const m = await member(); if (!isMod(m)) return bad("forbidden", 403);
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
+  const { action, kind, ref, note } = p.data;
+  const item = await preview(kind, ref); if (!item && action !== "dismiss") return bad("پیدا نشد", 404);
+  const owner = item ? Number(item.uid) : null;
+  if (["verify", "unverify", "role"].includes(action) && m!.role !== "admin") return bad("فقط مدیر کل", 403);
+  if (owner === m!.id && ["mute", "ban", "role"].includes(action)) return bad("روی حساب خودتان ممکن نیست");
+  switch (action) {
+    case "hide": case "unhide":
+      if (kind === "user") return bad("برای کاربر از مسدودسازی استفاده کنید");
+      if (kind === "article") await db.query("UPDATE articles SET status=$2 WHERE slug=$1", [ref, action === "hide" ? "hidden" : "published"]);
+      else await db.query(`UPDATE ${TABLE[kind]} SET hidden=$2 WHERE id=$1`, [ref, action === "hide"]);
+      if (action === "hide" && owner) await notify(owner, `یکی از محتواهای شما به دلیل نقض قواعد پنهان شد${note ? `: ${note}` : ""}`, "/rules");
+      break;
+    case "mute": if (owner) { await db.query("UPDATE users SET muted_until=now() + make_interval(days => $2) WHERE id=$1", [owner, p.data.days ?? 3]); await notify(owner, `امکان انتشار شما برای ${p.data.days ?? 3} روز بسته شد${note ? `: ${note}` : ""}`, "/rules"); } break;
+    case "ban": if (owner) await db.query("UPDATE users SET banned_at=now() WHERE id=$1", [owner]); break;
+    case "unban": if (owner) await db.query("UPDATE users SET banned_at=NULL, muted_until=NULL WHERE id=$1", [owner]); break;
+    case "verify": case "unverify": if (owner) await db.query("UPDATE users SET verified=$2 WHERE id=$1", [owner, action === "verify"]); break;
+    case "role": if (owner) await db.query("UPDATE users SET role=$2 WHERE id=$1", [owner, p.data.role ?? "user"]); break;
+  }
+  await db.query("UPDATE reports SET status=$3, handled_by=$4, handled_at=now() WHERE kind=$1 AND ref=$2 AND status='open'", [kind, ref, action === "dismiss" ? "dismissed" : "actioned", m!.id]);
+  await modLog(m!.id, action, kind, ref, [note, p.data.days && `${p.data.days}d`, p.data.role].filter(Boolean).join(" "));
+  return NextResponse.json({ ok: true });
+}

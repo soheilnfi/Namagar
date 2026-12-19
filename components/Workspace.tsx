@@ -201,6 +201,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           )}
         </div>
         <a className="tb-btn" href={`/alerts?symbol=${inst.symbol}`} title="هشدار قیمت برای این نماد">⏰<span className="hide-sm">هشدار</span></a>
+        <button className="tb-btn" title="انتشار تحلیل با همین چارت و رسم‌ها" onClick={() => { localStorage.setItem("ng.idea.draft", JSON.stringify({ symbol: inst.symbol, tf, type, overlays, studies: studies.filter((x) => x.kind !== "script"), drawings })); location.href = `/ideas/new?symbol=${inst.symbol}`; }}>💡<span className="hide-sm">انتشار تحلیل</span></button>
+        <a className="tb-btn hide-sm" href={`/ideas?symbol=${inst.symbol}`} title="تحلیل‌ها و گفت‌وگوی این نماد">تحلیل‌ها</a>
         <span style={{ flex: 1 }} />
         <nav className="hide-sm" style={{ display: "flex", gap: 2 }}>
           <a className="tb-btn" href="/tools/gold">طلا و سکه</a><a className="tb-btn" href="/tools/crypto">تتر</a><a className="tb-btn" href="/screener">فیلتر</a><a className="tb-btn" href="/portfolio">پرتفوی</a>

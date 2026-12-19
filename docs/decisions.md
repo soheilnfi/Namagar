@@ -33,3 +33,8 @@
 31. **API keys are stored as SHA-256 hashes** and shown once; scopes separate market data from account data. TSE data stays off the API until there is a licence.
 32. **Webhooks only to public HTTPS**: DNS is resolved and private ranges refused at save and again at send time; redirects are not followed; bodies are HMAC-signed with a timestamp.
 33. **The AI assistant has no write tools at all**; numbers come from tool calls, tool text is data, advice/prediction questions get a fixed notice. The provider is any OpenAI-compatible endpoint so a self-hosted model can replace a hosted one by configuration.
+34. **An idea's record cannot be rewritten**: entry comes from the server at publish; direction, target and stop are fixed; edits keep revisions; author deletes hide but still count; a bar touching both levels counts as a stop.
+35. **Ranking by measured accuracy**: Wilson lower bound of the hit rate over a year with at least 5 resolved ideas, so a lucky 2-for-2 does not top the table.
+36. **The content filter is explainable, not clever**: a short list of patterns blocks what is never allowed and routes borderline text to humans; it never silently shadow-bans.
+37. **Run-only marketplace scripts are decrypted only on the server** (preview endpoint, backtest worker, paper bots); not even moderators get the code over HTTP.
+38. **User text is rendered as React elements only** (no HTML injection path); links get nofollow/ugc.

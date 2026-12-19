@@ -1,3 +1,4 @@
+import { canRun, runCode } from "@/lib/server/listings";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -14,7 +15,7 @@ import { compile, ScriptError, LIMITS } from "@/lib/script/lang";
 // and time caps), so a heavy backtest never slows charts or alerts.
 const Grid = z.object({ title: z.string().max(80), from: z.number().finite(), to: z.number().finite(), step: z.number().positive().finite() });
 const Body = z.object({
-  code: z.string().min(1).max(LIMITS.source), symbol: z.string().max(30), tf: z.enum(TIMEFRAMES as [string, ...string[]]), bars: z.number().int().min(100).max(LIMITS.bars),
+  code: z.string().min(1).max(LIMITS.source).optional(), listingId: z.number().int().optional(), symbol: z.string().max(30), tf: z.enum(TIMEFRAMES as [string, ...string[]]), bars: z.number().int().min(100).max(LIMITS.bars),
   inputs: z.record(z.string().max(80), z.union([z.number().finite(), z.boolean()])).default({}),
   capital: z.number().positive().max(1e15), size: z.number().min(0.01).max(1),
   market: z.enum(["tse", "crypto", "irt"]).optional(),
@@ -39,8 +40,11 @@ export async function POST(req: NextRequest) {
   if (limited(`bt:${u.id}`, 10, 60_000)) return bad("درخواست زیاد است؛ کمی صبر کنید", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
   const b = p.data; const inst = findInstrument(b.symbol); if (!inst) return bad("نماد ناشناخته");
+  // a run-only marketplace script: the code is loaded here and only travels inside the sealed job
+  if (b.listingId) { if (!(await canRun(b.listingId, u.id))) return bad("دسترسی به این اسکریپت ندارید", 403); b.code = (await runCode(b.listingId)) ?? undefined; }
+  if (!b.code) return bad("کد اسکریپت خالی است");
   if (inst.timeframes && !inst.timeframes.includes(b.tf as never)) return bad("این تایم‌فریم برای این نماد نیست");
-  try { compile(b.code); } catch (e) { if (e instanceof ScriptError) return bad(`${e.where}: ${e.message}`); throw e; }
+  try { compile(b.code!); } catch (e) { if (e instanceof ScriptError) return bad(`${e.where}: ${e.message}`); throw e; }
   const { limits } = await userPlan(u.id);
   if (b.bars > limits.backtestBars) return bad(`اشتراک شما بک‌تست تا ${limits.backtestBars.toLocaleString("fa-IR")} کندل دارد`, 402);
   if ((b.mode === "optimize" || b.mode === "walkforward") && !limits.optimizeCombos) return bad("بهینه‌سازی در اشتراک پایه و بالاتر است", 402);
