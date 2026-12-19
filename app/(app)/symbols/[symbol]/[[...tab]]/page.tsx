@@ -13,7 +13,8 @@ import { anomalies } from "@/lib/ai/insights";
 import { similarSymbols } from "@/lib/server/insights";
 import { oscillators, movingAverages, summarize, keyStats, seasonals, type Reading } from "@/lib/symbols/analysis";
 import SymbolIcon from "@/components/SymbolIcon";
-import { SymbolChart, WatchBtn, Gauge } from "@/components/symbols/SymbolParts";
+import { WatchBtn, Gauge } from "@/components/symbols/SymbolParts";
+import { HeroChart, PeerCards, VolumeCard, SnapshotCard } from "@/components/symbols/Dash";
 import { IdeaCard, FollowBtn } from "@/components/social/IdeaParts";
 import Room from "@/components/social/Room";
 
@@ -56,9 +57,18 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
   let body: React.ReactNode = null;
   if (tab === "") {
     const st = keyStats(c); const ideas = await listIdeas({ feed: "latest", symbol: sym, limit: 3, viewer: u?.id }); const nw = await news(5); const flags = anomalies(c); const sim = c.length > 60 ? await similarSymbols(sym, c).catch(() => []) : [];
-    body = <div className="sp-grid">
+    const peers = sim.slice(0, 3).map((x) => ({ symbol: x.symbol, r: x.r, name: findInstrument(x.symbol)?.nameFa.split(" — ")[0] ?? x.symbol }));
+    const hasVol = c.slice(-40).some((k) => k.v > 0);
+    body = <>
+    <HeroChart symbol={sym} eod={eod} decimals={inst.decimals} />
+    <div className="dk-row">
+      {peers.length > 0 && <PeerCards peers={peers} />}
+      {hasVol && <VolumeCard candles={c.slice(-400)} />}
+      <SnapshotCard st={st} price={lastC?.c ?? null} decimals={inst.decimals} />
+      <div className="dk dk-gauge"><h3><span className="dk-ic">◔</span>تکنیکال روزانه</h3><Gauge score={all.score} label={all.label} size={230} /><Link href={`${base}/technicals`} className="muted" style={{ fontSize: 12 }}>جزئیات تکنیکال ›</Link></div>
+    </div>
+    <div className="sp-grid">
       <div>
-        <SymbolChart symbol={sym} eod={eod} decimals={inst.decimals} />
         <h2 className="sp-h">عملکرد</h2>
         <div className="sp-perf">{Object.entries(st.perf).map(([k, v]) => <div key={k} className={v == null ? "" : v >= 0 ? "pos" : "neg"}><Pct v={v} /><span>{k}</span></div>)}</div>
         <h2 className="sp-h">آمار کلیدی</h2>
@@ -72,14 +82,13 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
         {ideas.length ? <div className="idea-grid">{ideas.map((i) => <IdeaCard key={i.id} i={i} />)}</div> : <p className="muted">هنوز تحلیلی برای این نماد منتشر نشده. <Link href={`/ideas/new?symbol=${sym}`}>اولین تحلیل را بنویسید</Link></p>}
       </div>
       <aside className="sp-side">
-        <div className="sp-card"><Gauge score={all.score} label={all.label} title="خلاصه‌ی اندیکاتورها (روزانه)" size={240} /><Link href={`${base}/technicals`} className="muted" style={{ fontSize: 12 }}>جزئیات تکنیکال ›</Link></div>
         <div className="sp-card"><h3>آخرین خبرها</h3>{nw.length ? nw.map((n) => <a key={n.id} href={n.link} target="_blank" rel="noopener nofollow" className="sp-news"><b>{n.title}</b><span className="muted">{n.source} · {new Date(n.published_at).toLocaleDateString("fa-IR")}</span></a>) : <p className="muted" style={{ fontSize: 13 }}>خبری با برچسب این نماد نیست.</p>}</div>
         {flags.length > 0 && <div className="sp-card"><h3>رفتار غیرعادی امروز</h3>{flags.map((f) => <p key={f.kind} className="sp-flag">{f.text}</p>)}<p className="muted" style={{ fontSize: 11, margin: 0 }}>مقایسه با ۶۰ روز گذشته؛ فقط یک مشاهده‌ی آماری است.</p></div>}
         {sim.length > 0 && <div className="sp-card"><h3>نمادهای هم‌جهت</h3>{sim.map((x) => { const i = findInstrument(x.symbol); return <Link key={x.symbol} href={`/symbols/${x.symbol}`} className="sp-sim"><SymbolIcon symbol={x.symbol} size={22} /><span>{i?.nameFa.split(" — ")[0] ?? x.symbol}</span><b className={x.r >= 0 ? "up" : "down"} dir="ltr">{x.r >= 0 ? "+" : ""}{x.r.toFixed(2)}</b></Link>; })}
           <p className="muted" style={{ fontSize: 11, margin: "6px 0 0" }}>هم‌بستگی بازده روزانه در یک سال اخیر؛ عدد منفی یعنی معمولاً خلاف هم حرکت کرده‌اند.</p></div>}
         {code && <div className="sp-card"><h3>بورس تهران</h3><Link className="btn" href={`/symbol/${code}`}>تابلو، حقیقی‌حقوقی و صورت‌های مالی</Link></div>}
       </aside>
-    </div>;
+    </div></>;
   } else if (tab === "ideas") {
     const ideas = await listIdeas({ feed: "latest", symbol: sym, limit: 30, viewer: u?.id });
     body = <>{u && <Link className="btn primary-b" href={`/ideas/new?symbol=${sym}`} style={{ marginBottom: 12 }}>+ انتشار تحلیل</Link>}

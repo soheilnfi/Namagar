@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Tooltips from "@/components/ui/Tooltips";
 import "./globals.css";
 import RegisterSW from "@/components/pwa/RegisterSW";
 import { brand } from "@/lib/brand";
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* apply the saved theme before first paint (no flash) */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=JSON.parse(localStorage.getItem("ng.prefs")||"{}").theme;if(t)document.documentElement.dataset.theme=t}catch(e){}` }} />
         <link rel="preload" href="/fonts/IRANYekanXVF.ttf" as="font" type="font/ttf" crossOrigin="" /></head>
-      <body>{children}<RegisterSW /></body>
+      <body>{children}<RegisterSW /><Tooltips /></body>
     </html>
   );
 }

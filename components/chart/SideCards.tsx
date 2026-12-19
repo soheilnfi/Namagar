@@ -29,24 +29,24 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
   }, [daily, price]);
   const up = (changePct ?? 0) >= 0;
   return <>
-    <section className="sc sc-sym">
-      <div className="sc-sym-h">{!formula && <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={26} />}<b className="ltr">{inst.symbol.replace(/^TSE_/, "")}</b>
-        {!formula && <a className="sc-link" href={`/symbols/${encodeURIComponent(inst.symbol)}`} title="صفحه‌ی نماد">↗</a>}</div>
-      <div className="sc-name">{inst.nameFa}</div>
-      <div className="sc-meta">{MARKET_FA[inst.market] ?? inst.market} · {inst.quote === "IRT" ? "تومان" : inst.quote}</div>
-      <div className="sc-price"><b className="ltr">{price != null ? fmt(price) : "…"}</b><span>{inst.quote === "IRT" ? "تومان" : inst.quote}</span></div>
-      {changePct != null && <div className={`sc-chg ${up ? "up" : "down"}`}><span className="ltr">{change != null ? `${up ? "+" : ""}${fmt(change)}` : ""}</span> ({fmtPct(changePct, prefs)})</div>}
-      {asOf && <div className="sc-meta">آخرین به‌روزرسانی {fmtDateTime(asOf, prefs)}</div>}
-      {news && <a className="sc-news" href={news.link} target="_blank" rel="noopener nofollow"><span className="sc-bolt">⚡</span><span><em>{ago(news.published_at)}</em> · {news.title}</span><span className="sc-arr">‹</span></a>}
+    <section className="scd sc-sym">
+      <div className="scd-sym-h">{!formula && <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={26} />}<b className="ltr">{inst.symbol.replace(/^TSE_/, "")}</b>
+        {!formula && <a className="scd-link" href={`/symbols/${encodeURIComponent(inst.symbol)}`} title="صفحه‌ی نماد">↗</a>}</div>
+      <div className="scd-name">{inst.nameFa}</div>
+      <div className="scd-meta">{MARKET_FA[inst.market] ?? inst.market} · {inst.quote === "IRT" ? "تومان" : inst.quote}</div>
+      <div className="scd-price"><b className="ltr">{price != null ? fmt(price) : "…"}</b><span>{inst.quote === "IRT" ? "تومان" : inst.quote}</span></div>
+      {changePct != null && <div className={`scd-chg ${up ? "up" : "down"}`}><span className="ltr">{change != null ? `${up ? "+" : ""}${fmt(change)}` : ""}</span> ({fmtPct(changePct, prefs)})</div>}
+      {asOf && <div className="scd-meta">آخرین به‌روزرسانی {fmtDateTime(asOf, prefs)}</div>}
+      {news && <a className="scd-news" href={news.link} target="_blank" rel="noopener nofollow"><span className="scd-bolt">⚡</span><span><em>{ago(news.published_at)}</em> · {news.title}</span><span className="scd-arr">‹</span></a>}
     </section>
-    {tiles && <section className="sc">
+    {tiles && <section className="scd">
       <h3>عملکرد</h3>
-      <div className="sc-perf">{tiles.map(([k, v]) => <div key={k} className={v == null ? "" : v >= 0 ? "pos" : "neg"}><b>{v == null ? "—" : fmtPct(v, prefs)}</b><span>{k}</span></div>)}</div>
+      <div className="scd-perf">{tiles.map(([k, v]) => <div key={k} className={v == null ? "" : v >= 0 ? "pos" : "neg"}><b>{v == null ? "—" : fmtPct(v, prefs)}</b><span>{k}</span></div>)}</div>
     </section>}
-    {tech && <section className="sc sc-tech">
+    {tech && <section className="scd sc-tech">
       <h3>تکنیکال <span className="muted">روزانه</span></h3>
       <Gauge score={tech.score} label={tech.label} size={220} />
-      <div className="sc-votes"><span className="down">فروش {tech.sell.toLocaleString("fa-IR")}</span><span className="muted">خنثی {tech.neutral.toLocaleString("fa-IR")}</span><span className="up">خرید {tech.buy.toLocaleString("fa-IR")}</span></div>
+      <div className="scd-votes"><span className="down">فروش {tech.sell.toLocaleString("fa-IR")}</span><span className="muted">خنثی {tech.neutral.toLocaleString("fa-IR")}</span><span className="up">خرید {tech.buy.toLocaleString("fa-IR")}</span></div>
     </section>}
   </>;
 }

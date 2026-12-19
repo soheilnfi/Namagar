@@ -346,9 +346,9 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <button className="tb-btn sym-btn" onClick={() => setModal("search")} title={inst.nameFa}>{inst.symbol.startsWith("=") ? <Icon n="search" /> : <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={22} />}<span className="ltr">{inst.symbol.replace(/^TSE_/, "")}</span></button>
         <button className="tb-btn hide-sm" title="مقایسه با نماد دیگر" onClick={() => setModal("compare")}><Icon n="compare" /></button>
         <span className="sep" />
-        {TIMEFRAMES.map((t) => { const off = !!inst.timeframes && !inst.timeframes.includes(t); return (
+        <span className="tf-seg">{TIMEFRAMES.map((t) => { const off = !!inst.timeframes && !inst.timeframes.includes(t); return (
           <button key={t} className={`tb-btn ${t === tf ? "on" : ""}`} disabled={off} style={off ? { opacity: 0.3, cursor: "default" } : undefined}
-            onClick={() => setTf(t)} title={off ? "این نماد فقط دیتای پایان‌روز دارد" : t}>{TF_FA[t]}</button>); })}
+            onClick={() => { setTf(t); setRange(null); }} title={off ? "این نماد فقط دیتای پایان‌روز دارد" : undefined}>{TF_FA[t]}</button>); })}</span>
         <span className="sep" />
         <div style={{ position: "relative" }}>
           <button className="tb-btn" title="نوع نمودار" onClick={() => setMenu(menu === "type" ? null : "type")}><Icon n={TYPE_ICON[type] ?? "candles"} /></button>
@@ -551,7 +551,7 @@ function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instr
   const pickFormula = () => { const f = q.trim().toUpperCase().replace(/\s+/g, ""); if (f.length > 1) onPick(f, false); };
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal ss" onClick={(e) => e.stopPropagation()}>
         <input autoFocus placeholder={compare ? "نماد برای مقایسه…" : "جست‌وجوی نماد یا نام… (یا فرمول، مثل ‎=BTCUSDT/ETHUSDT)"} value={q} onChange={(e) => { setQ(e.target.value); setAct(0); }}
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
@@ -559,15 +559,15 @@ function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instr
             if (e.key === "ArrowUp") setAct((a) => Math.max(0, a - 1));
             if (e.key === "Enter") { if (isFormula) pickFormula(); else if (list[act]) onPick(list[act].symbol, false); }
           }} />
-        <div style={{ display: "flex", gap: 4, padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
-          {["all", "crypto", "gold", "fx", "stock"].map((m) => <button key={m} className={`tb-btn ${mk === m ? "on" : ""}`} style={{ height: 26 }} onClick={() => setMk(m)}>{m === "all" ? "همه" : MARKET_FA[m as Instrument["market"]]}</button>)}
+        <div className="ss-tabs">
+          {["all", "crypto", "gold", "fx", "stock"].map((m) => <button key={m} className={mk === m ? "on" : ""} onClick={() => { setMk(m); setAct(0); }}>{m === "all" ? "همه" : MARKET_FA[m as Instrument["market"]]}</button>)}
         </div>
-        <div style={{ maxHeight: "50vh", overflow: "auto" }}>
+        <div className="ss-list" key={mk + "|" + (q.trim() ? "q" : "")}>
           {isFormula && <div className="row act" onClick={pickFormula}><span className="ltr" style={{ fontWeight: 700 }}>{q.trim().toUpperCase()}</span><span>نماد ترکیبی (اسپرد / نسبت)</span><span className="muted">Enter</span></div>}
-          {list.map((i, k) => (
-            <div key={i.symbol} className={`row ${k === act ? "act" : ""}`} onMouseEnter={() => setAct(k)} onClick={() => onPick(i.symbol, false)}>
-              <span className="ltr" style={{ fontWeight: 700 }}>{i.symbol}</span>
-              <span>{i.nameFa}</span>
+          {list.slice(0, 80).map((i, k) => (
+            <div key={i.symbol} className={`row ss-row ${k === act ? "act" : ""}`} style={{ animationDelay: `${Math.min(k, 14) * 22}ms` }} onMouseEnter={() => setAct(k)} onClick={() => onPick(i.symbol, false)}>
+              <span className="ss-id"><SymbolIcon symbol={i.symbol} name={i.nameFa} market={i.market} size={30} /><span><b className="ltr">{i.symbol.replace(/^TSE_/, "")}</b><em>{i.nameFa}</em></span></span>
+              <span />
               <span style={{ display: "flex", gap: 6, justifyContent: "end" }}><span className="chip">{MARKET_FA[i.market]}</span>
                 {!compare && <button title="افزودن به واچ‌لیست" onClick={(e) => { e.stopPropagation(); onPick(i.symbol, true); }}><Icon n="plus" /></button>}</span>
             </div>
