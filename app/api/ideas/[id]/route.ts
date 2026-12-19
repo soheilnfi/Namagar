@@ -20,7 +20,7 @@ export async function GET(_req: NextRequest, p: P) {
 
 const Edit = z.object({ title: z.string().trim().min(5).max(120), body: z.string().trim().min(30).max(8000) });
 const Update = z.object({ update: z.string().trim().min(5).max(2000) });
-const Act = z.object({ action: z.enum(["like", "save"]) });
+const Act = z.object({ action: z.enum(["like", "save", "reshare"]) });
 
 export async function POST(req: NextRequest, p: P) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
@@ -40,6 +40,14 @@ export async function POST(req: NextRequest, p: P) {
       await db.query("DELETE FROM likes WHERE user_id=$1 AND kind='idea' AND ref_id=$2", [m.id, id]);
       await db.query("UPDATE ideas SET likes=greatest(0,likes-1) WHERE id=$1", [id]);
       return NextResponse.json({ liked: false });
+    }
+    if (a.data.action === "reshare") { // shows the idea in the resharer's followers' feed; the author's own idea is not reshared
+      if (Number(idea.user_id) === m.id) return bad("تحلیل خودتان را نمی‌توانید بازنشر کنید");
+      if (m.banned || m.mutedUntil) return bad("امکان بازنشر برای حساب شما بسته است", 403);
+      const ins = await db.query("INSERT INTO reshares(user_id,idea_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1", [m.id, id]);
+      if (ins.rowCount) { await db.query("UPDATE ideas SET reshares=reshares+1 WHERE id=$1", [id]); await notify(Number(idea.user_id), `${m.displayName} تحلیل «${idea.title}» را بازنشر کرد`, `/ideas/${id}`); }
+      else { await db.query("DELETE FROM reshares WHERE user_id=$1 AND idea_id=$2", [m.id, id]); await db.query("UPDATE ideas SET reshares=greatest(0,reshares-1) WHERE id=$1", [id]); }
+      return NextResponse.json({ reshared: !!ins.rowCount });
     }
     const ins = await db.query("INSERT INTO saves(user_id,idea_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1", [m.id, id]);
     if (!ins.rowCount) await db.query("DELETE FROM saves WHERE user_id=$1 AND idea_id=$2", [m.id, id]);

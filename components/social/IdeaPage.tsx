@@ -13,7 +13,7 @@ type Full = IdeaRow & { body: string; chart: Record<string, unknown>; hidden: bo
 
 export default function IdeaPage({ id, loggedIn }: { id: number; loggedIn: boolean }) {
   const p = usePrefs(); const d = useJson<Full>(`/api/ideas/${id}`);
-  const [liked, setLiked] = useState<boolean | null>(null); const [saved, setSaved] = useState<boolean | null>(null); const [likes, setLikes] = useState<number | null>(null);
+  const [liked, setLiked] = useState<boolean | null>(null); const [saved, setSaved] = useState<boolean | null>(null); const [reshared, setReshared] = useState<boolean | null>(null); const [reshares, setReshares] = useState<number | null>(null); const [likes, setLikes] = useState<number | null>(null);
   const [edit, setEdit] = useState<{ title: string; body: string } | null>(null); const [upd, setUpd] = useState(""); const [err, setErr] = useState<string | null>(null);
   const i = d.data;
   const chart = useMemo(() => (i?.chart ?? {}) as Parameters<typeof IdeaChart>[0]["chart"], [i?.chart]);
@@ -21,9 +21,11 @@ export default function IdeaPage({ id, loggedIn }: { id: number; loggedIn: boole
   if (!i) return <p className="muted">در حال بارگذاری…</p>;
   const dec = autoDecimals(i.entry); const pub = Math.floor(Date.parse(i.created_at) / 1000);
   const ret = i.resolved_price != null ? ideaReturn(i.direction as Dir, i.entry, i.resolved_price) : null;
-  const act = async (action: "like" | "save") => {
+  const act = async (action: "like" | "save" | "reshare") => {
     if (!loggedIn) { location.href = `/login?next=/ideas/${id}`; return; }
     const r = await fetch(`/api/ideas/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }); const j = await r.json();
+    if (j.error) { alert(j.error); return; }
+    if (action === "reshare") { setReshared(j.reshared); setReshares((reshares ?? i.reshares ?? 0) + (j.reshared ? 1 : -1)); return; }
     if (action === "like") { setLiked(j.liked); setLikes((likes ?? i.likes) + (j.liked ? 1 : -1)); } else setSaved(j.saved);
   };
   const isLiked = liked ?? i.liked; const isSaved = saved ?? i.saved;
@@ -41,6 +43,7 @@ export default function IdeaPage({ id, loggedIn }: { id: number; loggedIn: boole
           <span className="muted">· {fmtDateTime(pub, p)}</span>{i.edits > 0 && <span className="muted">· ویرایش‌شده</span>}
           <span className="grow" />
           <button className={`btn ${isLiked ? "primary-b" : ""}`} onClick={() => act("like")}>♥ {fmtNum(likes ?? i.likes, p, 0)}</button>
+          {!i.mine && <button className={`btn ${(reshared ?? i.reshared) ? "primary-b" : ""}`} title="نمایش در خوراک دنبال‌کنندگان شما" onClick={() => act("reshare")}>⟳ بازنشر {fmtNum(reshares ?? i.reshares ?? 0, p, 0)}</button>}
           <button className="btn" onClick={() => act("save")}>{isSaved ? "ذخیره شد ✓" : "ذخیره"}</button>
           <button className="btn" onClick={() => navigator.share ? navigator.share({ title: i.title, url: location.href }).catch(() => 0) : navigator.clipboard?.writeText(location.href)}>اشتراک</button>
           {loggedIn && !i.mine && <span className="cmt-acts"><ReportBtn kind="idea" refId={String(i.id)} /></span>}

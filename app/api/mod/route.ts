@@ -10,6 +10,8 @@ async function preview(kind: string, ref: string) {
     : kind === "comment" ? "SELECT '' AS t, c.body AS b, c.hidden, u.id AS uid, u.handle, u.display_name, c.kind AS ck, c.ref AS cr FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=$1"
     : kind === "listing" ? "SELECT l.name AS t, l.description AS b, l.hidden, u.id AS uid, u.handle, u.display_name FROM listings l JOIN users u ON u.id=l.user_id WHERE l.id=$1"
     : kind === "article" ? "SELECT a.title AS t, a.summary AS b, a.status='hidden' AS hidden, u.id AS uid, u.handle, u.display_name FROM articles a LEFT JOIN users u ON u.id=a.author_id WHERE a.slug=$1"
+    : kind === "room" ? "SELECT r.room AS t, r.body AS b, r.hidden, u.id AS uid, u.handle, u.display_name FROM room_messages r JOIN users u ON u.id=r.user_id WHERE r.id=$1"
+    : kind === "news" ? "SELECT n.title AS t, n.summary AS b, n.hidden, NULL AS uid, n.source AS handle, n.source AS display_name FROM news_items n WHERE n.id=$1"
     : "SELECT display_name AS t, bio AS b, banned_at IS NOT NULL AS hidden, id AS uid, handle, display_name FROM users WHERE id=$1";
   if (kind !== "article" && !/^\d+$/.test(ref)) return null;
   return (await db.query(q, [ref])).rows[0] ?? null;
@@ -26,10 +28,10 @@ export async function GET() {
 
 const Body = z.object({
   action: z.enum(["dismiss", "hide", "unhide", "mute", "ban", "unban", "verify", "unverify", "role"]),
-  kind: z.enum(["idea", "comment", "user", "listing", "article"]), ref: z.string().max(80),
+  kind: z.enum(["idea", "comment", "user", "listing", "article", "room", "news"]), ref: z.string().max(80),
   days: z.number().int().min(1).max(365).optional(), role: z.enum(["user", "mod", "admin"]).optional(), note: z.string().max(500).default(""),
 });
-const TABLE: Record<string, string> = { idea: "ideas", comment: "comments", listing: "listings" };
+const TABLE: Record<string, string> = { idea: "ideas", comment: "comments", listing: "listings", room: "room_messages", news: "news_items" };
 
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);

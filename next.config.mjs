@@ -5,7 +5,8 @@ export default {
   output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
   async headers() {
     return [{
-      source: "/:path*",
+      // everything except /embed/* (widgets, framed by other sites; the middleware sets frame-ancestors)
+      source: "/:path((?!embed/).*)",
       headers: [
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },

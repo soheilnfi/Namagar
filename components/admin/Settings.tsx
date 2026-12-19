@@ -71,6 +71,28 @@ export default function Settings() {
         <label>حداقل فاصله‌ی دو ارسال (دقیقه)<Num value={Number(s.alerts.minCooldownMin)} min={1} max={1440} onChange={(v) => set("alerts", "minCooldownMin", v)} width={80} /></label>
       </div>
     </Section>
+    <Section title="ویجت‌های جاسازی‌شدنی" actions={<Save k="widgets" />}>
+      <div className="adm-form">
+        <Switch on={!!s.widgets.enabled} onChange={(v) => set("widgets", "enabled", v)} label="سایت‌های دیگر بتوانند ویجت بگذارند" />
+        <label style={{ gridColumn: "1/-1" }}>دامنه‌های مجاز (هر خط یکی؛ خالی یعنی همه‌ی سایت‌ها)<textarea rows={3} dir="ltr" value={(s.widgets.domains as string[]).join("\n")} onChange={(e) => set("widgets", "domains", e.target.value.split("\n").map((x) => x.trim().toLowerCase()).filter(Boolean))} placeholder="example.com" /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>زیردامنه‌ها هم مجازند. ویجت‌ها به حساب کاربر دسترسی ندارند.</p>
+    </Section>
+    <Section title="شبکه‌ی اجتماعی: پیام خصوصی و گفت‌وگوی نماد" actions={<Save k="social" />}>
+      <div className="adm-form">
+        <label>پیام به غریبه‌ها در روز<Num value={Number(s.social.dmStrangerPerDay)} max={100} onChange={(v) => set("social", "dmStrangerPerDay", v)} width={80} /></label>
+        <label>پیام خصوصی در ساعت<Num value={Number(s.social.dmPerHour)} min={1} max={1000} onChange={(v) => set("social", "dmPerHour", v)} width={80} /></label>
+        <label>پیام در اتاق نماد در دقیقه<Num value={Number(s.social.roomPerMinute)} min={1} max={60} onChange={(v) => set("social", "roomPerMinute", v)} width={80} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>«غریبه» کسی است که شما را دنبال نمی‌کند. پیوند به سایت‌های خارج از فهرست مجاز در پیام خصوصی پذیرفته نمی‌شود.</p>
+    </Section>
+    <Section title="منابع خبر (RSS)" actions={<Save k="news" />}>
+      <div className="adm-form">
+        <Switch on={!!s.news.enabled} onChange={(v) => set("news", "enabled", v)} label="دریافت خبر فعال" />
+        <label style={{ gridColumn: "1/-1" }}>هر خط: نام | نشانی https فید<textarea rows={4} dir="ltr" value={(s.news.feeds as { name: string; url: string }[]).map((f) => `${f.name} | ${f.url}`).join("\n")} onChange={(e) => set("news", "feeds", e.target.value.split("\n").map((l) => { const [n, ...u] = l.split("|"); return { name: (n ?? "").trim(), url: u.join("|").trim() }; }).filter((f) => f.name || f.url))} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>کارگر پس‌زمینه هر ۱۵ دقیقه فیدها را می‌خواند و خبرها را با نماد برچسب می‌زند.</p>
+    </Section>
     <Section title="اطلاعات پشتیبانی" actions={<Save k="support" />}>
       <div className="adm-form">
         <label>ایمیل<input value={String(s.support.email)} onChange={(e) => set("support", "email", e.target.value)} dir="ltr" /></label>

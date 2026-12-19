@@ -8,7 +8,7 @@ type Item = { kind: string; ref: string; priority: number; n: number; reasons: s
   item: { t: string; b: string; hidden: boolean; uid: string; handle: string | null; display_name: string; ck?: string; cr?: string } | null };
 type Log = { id: number; actor: string | null; action: string; kind: string; ref: string; note: string; created_at: string };
 const REASON_FA: Record<string, string> = { advice: "توصیه/سیگنال", spam: "هرزنامه", channel: "تبلیغ کانال", abuse: "توهین", impersonation: "جعل هویت", manipulation: "دست‌کاری بازار", other: "دیگر" };
-const KIND_FA: Record<string, string> = { idea: "تحلیل", comment: "نظر", user: "کاربر", listing: "اسکریپت", article: "مقاله" };
+const KIND_FA: Record<string, string> = { idea: "تحلیل", comment: "نظر", user: "کاربر", listing: "اسکریپت", article: "مقاله", room: "پیام اتاق نماد", news: "خبر" };
 const link = (x: Item) => x.kind === "idea" ? `/ideas/${x.ref}` : x.kind === "listing" ? `/market-scripts/${x.ref}` : x.kind === "article" ? `/learn/${x.ref}` : x.kind === "user" && x.item?.handle ? `/u/${x.item.handle}`
   : x.item?.ck === "idea" ? `/ideas/${x.item.cr}` : x.item?.ck === "symbol" ? `/ideas?symbol=${x.item.cr}` : x.item?.ck === "article" ? `/learn/${x.item.cr}` : x.item?.ck === "listing" ? `/market-scripts/${x.item.cr}` : "#";
 

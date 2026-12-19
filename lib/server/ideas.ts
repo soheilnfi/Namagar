@@ -3,21 +3,21 @@ import { db } from "./db";
 export type IdeaRow = {
   id: number; title: string; symbol: string; symbol_name: string; tf: string; direction: string; entry: number; target: number | null; stop: number | null;
   status: string; resolved_price: number | null; resolved_at: string | null; horizon_at: string; likes: number; comments: number; views: number; created_at: string; edits: number;
-  thumb: number[]; author: { id: number; handle: string; name: string; verified: boolean }; liked?: boolean; saved?: boolean;
+  thumb: number[]; reshares: number; author: { id: number; handle: string; name: string; verified: boolean }; liked?: boolean; saved?: boolean; reshared?: boolean;
 };
 const COLS = `i.id,i.title,i.symbol,i.symbol_name,i.tf,i.direction,i.entry::float8 AS entry,i.target::float8 AS target,i.stop::float8 AS stop,i.status,
-  i.resolved_price::float8 AS resolved_price,i.resolved_at,i.horizon_at,i.likes,i.comments,i.views,i.created_at,i.edits,coalesce(i.chart->'thumb','[]'::jsonb) AS thumb,
+  i.resolved_price::float8 AS resolved_price,i.resolved_at,i.horizon_at,i.likes,i.comments,i.views,i.reshares,i.created_at,i.edits,coalesce(i.chart->'thumb','[]'::jsonb) AS thumb,
   u.id AS uid,u.handle,u.display_name,u.verified`;
 export const shape = (r: Record<string, unknown>): IdeaRow => ({
   id: Number(r.id), title: r.title as string, symbol: r.symbol as string, symbol_name: r.symbol_name as string, tf: r.tf as string, direction: r.direction as string,
   entry: r.entry as number, target: r.target as number | null, stop: r.stop as number | null, status: r.status as string, resolved_price: r.resolved_price as number | null,
-  resolved_at: r.resolved_at as string | null, horizon_at: r.horizon_at as string, likes: r.likes as number, comments: r.comments as number, views: r.views as number,
+  resolved_at: r.resolved_at as string | null, horizon_at: r.horizon_at as string, likes: r.likes as number, reshares: Number(r.reshares ?? 0), comments: r.comments as number, views: r.views as number,
   created_at: r.created_at as string, edits: r.edits as number, thumb: r.thumb as number[],
   author: { id: Number(r.uid), handle: r.handle as string, name: r.display_name as string, verified: !!r.verified },
-  ...(r.liked !== undefined ? { liked: !!r.liked, saved: !!r.saved } : {}),
+  ...(r.liked !== undefined ? { liked: !!r.liked, saved: !!r.saved, reshared: !!r.reshared } : {}),
 });
 const viewerCols = (viewer?: number) => viewer
-  ? `,EXISTS(SELECT 1 FROM likes l WHERE l.user_id=${Number(viewer)} AND l.kind='idea' AND l.ref_id=i.id) AS liked,EXISTS(SELECT 1 FROM saves s WHERE s.user_id=${Number(viewer)} AND s.idea_id=i.id) AS saved`
+  ? `,EXISTS(SELECT 1 FROM likes l WHERE l.user_id=${Number(viewer)} AND l.kind='idea' AND l.ref_id=i.id) AS liked,EXISTS(SELECT 1 FROM saves s WHERE s.user_id=${Number(viewer)} AND s.idea_id=i.id) AS saved,EXISTS(SELECT 1 FROM reshares rs WHERE rs.user_id=${Number(viewer)} AND rs.idea_id=i.id) AS reshared`
   : "";
 
 export type Feed = "latest" | "popular" | "following" | "saved";
@@ -31,7 +31,7 @@ export async function listIdeas(o: { feed: Feed; viewer?: number; symbol?: strin
   if (o.market === "stock") w.push("i.symbol LIKE 'TSE%'");
   else if (o.market === "crypto") w.push("(i.symbol LIKE '%USDT' OR i.symbol LIKE '%IRT') AND i.symbol NOT LIKE 'TSE%'");
   else if (o.market === "gold") w.push("(i.symbol LIKE 'XAU%' OR i.symbol LIKE 'SEKKEH%' OR i.symbol LIKE 'GOLD%' OR i.symbol LIKE 'XAG%')");
-  if (o.feed === "following" && o.viewer) add("(i.user_id IN (SELECT target::bigint FROM follows WHERE follower_id=$? AND kind='user') OR i.symbol IN (SELECT target FROM follows WHERE follower_id=$? AND kind='symbol'))", o.viewer);
+  if (o.feed === "following" && o.viewer) add("(i.user_id IN (SELECT target::bigint FROM follows WHERE follower_id=$? AND kind='user') OR i.symbol IN (SELECT target FROM follows WHERE follower_id=$? AND kind='symbol') OR i.id IN (SELECT idea_id FROM reshares WHERE user_id IN (SELECT target::bigint FROM follows WHERE follower_id=$? AND kind='user')))", o.viewer);
   if (o.feed === "saved" && o.viewer) add("i.id IN (SELECT idea_id FROM saves WHERE user_id=$?)", o.viewer);
   if (o.before) add("i.id < $?", o.before);
   const order = o.feed === "popular" ? "(i.likes*3 + i.comments*2 + i.views/20.0) / power(extract(epoch FROM now()-i.created_at)/3600 + 2, 1.3) DESC" : "i.id DESC";

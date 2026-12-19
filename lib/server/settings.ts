@@ -17,6 +17,9 @@ export const SETTINGS = {
   support: { email: "", telegram: "", phone: "", hours: "شنبه تا چهارشنبه، ۹ تا ۱۷", slaHours: 24 },
   benchmarks: { inflationPct: 35, fixedIncomePct: 28 },
   alerts: { smsDailyCap: 10, callDailyCap: 3, emailDailyCap: 50, messengerDailyCap: 300, minCooldownMin: 1 },
+  widgets: { enabled: true, domains: [] as string[] },
+  social: { dmStrangerPerDay: 5, dmPerHour: 60, roomPerMinute: 6 },
+  news: { feeds: [] as { name: string; url: string }[], enabled: true },
   site: { name: "", tagline: "", disclaimer: "نماگر ابزار تحلیل است. هیچ عدد یا نمودار این سایت توصیه‌ی خرید یا فروش نیست." },
 } as const satisfies Record<string, Record<string, unknown>>;
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T extends readonly (infer U)[] ? Widen<U>[] : { -readonly [K in keyof T]: Widen<T[K]> };

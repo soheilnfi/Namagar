@@ -31,6 +31,7 @@ export default function ProfilePage({ handle, loggedIn }: { handle: string; logg
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {u.me ? <Link className="btn" href="/profile">ویرایش پروفایل</Link> : <>
             <FollowBtn kind="user" target={String(u.id)} initial={u.following} loggedIn={loggedIn} />
+            {loggedIn && <a className="btn" href={`/messages?to=${u.handle}`}>پیام</a>}
             {loggedIn && <button className="btn" onClick={async () => { const r = await fetch("/api/social", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "block", user: u.id }) }); const j = await r.json(); setBlocked(j.blocked); }}>{isBlocked ? "رفع مسدودی" : "مسدود کردن"}</button>}
             {loggedIn && <span className="cmt-acts"><ReportBtn kind="user" refId={String(u.id)} /></span>}
           </>}

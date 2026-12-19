@@ -18,7 +18,7 @@ export async function GET() {
 const Act = z.discriminatedUnion("act", [
   z.object({ act: z.literal("follow"), kind: z.enum(["user", "symbol"]), target: z.string().max(30) }),
   z.object({ act: z.literal("block"), user: z.number().int() }),
-  z.object({ act: z.literal("report"), kind: z.enum(["idea", "comment", "user", "listing", "article"]), ref: z.string().max(40), reason: z.enum(["advice", "spam", "channel", "abuse", "impersonation", "manipulation", "other"]), note: z.string().max(500).default("") }),
+  z.object({ act: z.literal("report"), kind: z.enum(["idea", "comment", "user", "listing", "article", "room", "news"]), ref: z.string().max(40), reason: z.enum(["advice", "spam", "channel", "abuse", "impersonation", "manipulation", "other"]), note: z.string().max(500).default("") }),
   z.object({ act: z.literal("profile"), handle: z.string().max(20), bio: z.string().max(400), displayName: z.string().trim().min(2).max(40) }),
 ]);
 const PRIORITY: Record<string, number> = { manipulation: 5, advice: 4, impersonation: 4, channel: 3, abuse: 3, spam: 2, other: 1 };

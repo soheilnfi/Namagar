@@ -102,6 +102,32 @@ print(r.json())`}</pre>
         </div>
         {out && <pre className="ltr code-block">{out}</pre>}
       </div>
+      <WidgetBuilder origin={origin} />
     </>
   );
+}
+
+const KINDS = [{ id: "chart", fa: "چارت" }, { id: "quote", fa: "کارت قیمت" }, { id: "ticker", fa: "نوار قیمت" }] as const;
+function WidgetBuilder({ origin }: { origin: string }) {
+  const [kind, setKind] = useState<(typeof KINDS)[number]["id"]>("chart"); const [symbol, setSymbol] = useState("BTCUSDT");
+  const [symbols, setSymbols] = useState("USDTIRT,USDIRT,GERAM18,SEKKEH,BTCUSDT"); const [tf, setTf] = useState("1D"); const [type, setType] = useState("candle"); const [theme, setTheme] = useState("dark");
+  const sym = encodeURIComponent(symbol.trim().toUpperCase());
+  const src = kind === "chart" ? `${origin}/embed/chart/${sym}?tf=${tf}&type=${type}&theme=${theme}` : kind === "quote" ? `${origin}/embed/quote/${sym}?theme=${theme}` : `${origin}/embed/ticker?symbols=${encodeURIComponent(symbols.replace(/\s/g, ""))}&theme=${theme}`;
+  const [w, h] = kind === "chart" ? ["100%", 360] : kind === "quote" ? [300, 170] : ["100%", 48];
+  const code = `<iframe src="${src}" width="${w}" height="${h}" style="border:0" loading="lazy" title="widget"></iframe>`;
+  return <div className="panel" style={{ marginTop: 16 }}>
+    <h3 style={{ marginTop: 0 }}>ویجت برای سایت شما</h3>
+    <p className="muted" style={{ fontSize: 13 }}>کد زیر را در صفحه‌ی سایت خود بگذارید. ویجت در قاب جدا اجرا می‌شود و به حساب بازدیدکننده دسترسی ندارد؛ قیمت‌ها خودکار تازه می‌شوند.</p>
+    <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+      {KINDS.map((k) => <button key={k.id} className={`pill ${kind === k.id ? "on" : ""}`} onClick={() => setKind(k.id)}>{k.fa}</button>)}
+      {kind === "ticker" ? <input className="inp ltr" style={{ minWidth: 260 }} value={symbols} onChange={(e) => setSymbols(e.target.value)} />
+        : <input className="inp ltr" style={{ width: 130 }} value={symbol} onChange={(e) => setSymbol(e.target.value)} />}
+      {kind === "chart" && <><select className="inp" value={tf} onChange={(e) => setTf(e.target.value)}>{["15m", "1h", "4h", "1D", "1W"].map((x) => <option key={x}>{x}</option>)}</select>
+        <select className="inp" value={type} onChange={(e) => setType(e.target.value)}><option value="candle">کندل</option><option value="line">خطی</option><option value="area">ناحیه‌ای</option></select></>}
+      <select className="inp" value={theme} onChange={(e) => setTheme(e.target.value)}><option value="dark">تیره</option><option value="light">روشن</option></select>
+    </div>
+    <pre className="ltr code-block" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{code}</pre>
+    <button className="btn sm" onClick={() => navigator.clipboard?.writeText(code)}>کپی کد</button>
+    <div style={{ marginTop: 12, border: "1px dashed var(--border)", borderRadius: 8, overflow: "hidden" }}><iframe src={src} width="100%" height={typeof h === "number" ? h : 360} style={{ border: 0, display: "block", maxWidth: w === 300 ? 300 : undefined }} title="پیش‌نمایش ویجت" /></div>
+  </div>;
 }

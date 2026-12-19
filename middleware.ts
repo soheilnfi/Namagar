@@ -3,7 +3,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { pathOff } from "./lib/featurePaths";
 const hidden = (process.env.BRAND_HIDE ?? "").split(",").map((s) => s.trim()).filter((s) => /^\/[\w-]+$/.test(s));
-type Flags = { off: string[]; maintenance: { enabled: boolean; message: string; readOnly: boolean } };
+type Flags = { off: string[]; maintenance: { enabled: boolean; message: string; readOnly: boolean }; widgets?: { enabled: boolean; domains: string[] } };
 let flags: { at: number; v: Flags } | null = null; let loading: Promise<void> | null = null;
 async function load(origin: string) {
   if (flags && Date.now() - flags.at < 15_000) return;
@@ -18,6 +18,16 @@ export async function middleware(req: NextRequest) {
   if (hidden.some((h) => p === h || p.startsWith(h + "/") || p.startsWith("/api" + h))) return p.startsWith("/api") ? NextResponse.json({ error: "not available" }, { status: 404 }) : NextResponse.redirect(new URL("/", req.url));
   if (ALWAYS.some((a) => p === a || p.startsWith(a + "/"))) return;
   await load(req.nextUrl.origin); const f = flags?.v; if (!f) return;
+  if (p.startsWith("/embed/")) {
+    // Widgets: framed by other sites (allow-list from the admin panel), never with the visitor's account.
+    const w = f.widgets ?? { enabled: true, domains: [] };
+    if (!w.enabled) return new NextResponse("widgets are off", { status: 404 });
+    const anc = w.domains.length ? w.domains.flatMap((d) => [`https://${d}`, `https://*.${d}`]).join(" ") : "*";
+    const h = new Headers(req.headers); h.delete("cookie");
+    const res = NextResponse.next({ request: { headers: h } });
+    res.headers.set("Content-Security-Policy", `frame-ancestors ${anc}`);
+    return res;
+  }
   if (pathOff(p, f.off)) return p.startsWith("/api") ? NextResponse.json({ error: "این بخش موقتاً غیرفعال است" }, { status: 503 }) : NextResponse.redirect(new URL("/?off=1", req.url));
   if (f.maintenance.enabled) {
     if (p.startsWith("/api")) { if (!f.maintenance.readOnly || req.method !== "GET") return NextResponse.json({ error: f.maintenance.message || "در حال به‌روزرسانی" }, { status: 503 }); }
