@@ -1,7 +1,7 @@
 "use client";
 // One tooltip for the whole site: any element with title (or aria-label on an icon-only control) gets a soft
 // bubble instead of the browser's raw tooltip. The title is parked in data-tip while hovered so the native one stays hidden.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 type Tip = { text: string; x: number; y: number; below: boolean };
 
@@ -22,12 +22,16 @@ export default function Tooltips() {
       cur.current = el; if (el.hasAttribute("title")) { el.dataset.tip = el.getAttribute("title")!; el.removeAttribute("title"); }
       timer.current = window.setTimeout(() => {
         if (cur.current !== el || !el.isConnected) return; const r = el.getBoundingClientRect();
-        const below = r.top < 60; setTip({ text, x: Math.max(70, Math.min(window.innerWidth - 70, r.left + r.width / 2)), y: below ? r.bottom + 8 : r.top - 8, below });
+        const below = r.top < 60; setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below });
       }, 280);
     };
     document.addEventListener("mouseover", over, true); document.addEventListener("mousedown", hide, true); window.addEventListener("scroll", hide, true); window.addEventListener("blur", hide);
     return () => { document.removeEventListener("mouseover", over, true); document.removeEventListener("mousedown", hide, true); window.removeEventListener("scroll", hide, true); window.removeEventListener("blur", hide); hide(); };
   }, []);
+  // keep the whole bubble on screen; the arrow stays over the control
+  const box = useRef<HTMLDivElement>(null); const [shift, setShift] = useState(0);
+  useLayoutEffect(() => { const el = box.current; if (!el || !tip) return setShift(0); const w = el.offsetWidth; const left = tip.x - w / 2, right = tip.x + w / 2;
+    setShift(left < 8 ? 8 - left : right > window.innerWidth - 8 ? window.innerWidth - 8 - right : 0); }, [tip]);
   if (!tip) return null;
-  return <div className={`tipx ${tip.below ? "below" : ""}`} style={{ left: tip.x, top: tip.y }} role="tooltip">{tip.text}</div>;
+  return <div ref={box} className={`tipx ${tip.below ? "below" : ""}`} style={{ left: tip.x + shift, top: tip.y, ["--arr" as string]: `${-shift}px` }} role="tooltip">{tip.text}</div>;
 }

@@ -1012,3 +1012,14 @@ body.dragging { cursor: grabbing; user-select: none; }
 .dk-gauge .gauge { width: 100% !important; max-width: 230px; }
 .dk-vol h3 { flex-wrap: wrap; row-gap: 6px; }
 .ss-id > span { align-items: flex-start; text-align: right; } .ss-id b { unicode-bidi: isolate; }
+/* the tool pill must not clip its flyout menus */
+.lefttools { overflow: visible !important; max-height: none; }
+.lefttools .tool-more { width: 16px; height: 16px; right: -3px; bottom: -3px; border-radius: 50%; }
+.lefttools .tool-more::after { right: 5px; bottom: 5px; }
+.lefttools .tool-more:hover { background: var(--panel2); }
+.lefttools .toolmenu { left: calc(100% + 10px); right: auto; top: -8px; border-radius: 16px; animation: popin .2s cubic-bezier(.2,.9,.3,1.2); }
+.tipx::after { margin-left: calc(-5px + var(--arr, 0px)); }
+.scd-price, .scd-chg { justify-content: flex-start; } .scd-price b { direction: ltr; unicode-bidi: isolate; }
+/* side column: stacked cards with large soft shadows merged into a grey band; keep them light */
+.sidecol .scd, .sidecol .rightpanel, .chartwrap, .lefttools { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.04); }
+[data-theme="dark"] .sidecol .scd, [data-theme="dark"] .sidecol .rightpanel, [data-theme="dark"] .chartwrap, [data-theme="dark"] .lefttools { box-shadow: none; }

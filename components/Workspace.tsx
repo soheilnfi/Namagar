@@ -399,8 +399,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           {TOOL_GROUPS.map((g, gi) => {
             const cur = g.tools.find((t) => t.id === tool) ?? g.tools.find((t) => t.id === lastTool[gi]) ?? g.tools[0];
             return (
-              <div key={gi} className="toolgrp">
-                <button className={`tool ${g.tools.some((t) => t.id === tool) ? "on" : ""}`} title={cur.fa + (cur.key ? ` (Alt+${cur.key})` : "")} onClick={() => { setTool(cur.id); setMTools(false); }}><Icon n={cur.id} /></button>
+              <div key={gi} className="toolgrp" onClick={(e) => e.stopPropagation()}>
+                <button className={`tool ${g.tools.some((t) => t.id === tool) ? "on" : ""}`} title={cur.fa + (cur.key ? ` (Alt+${cur.key})` : "")} onClick={() => { if (tool === cur.id) setMenu(menu === `tools${gi}` ? null : `tools${gi}`); else { setTool(cur.id); setMenu(null); } setMTools(false); }}><Icon n={cur.id} /></button>
                 <button className="tool-more" title={g.fa} onClick={() => setMenu(menu === `tools${gi}` ? null : `tools${gi}`)}>›</button>
                 {menu === `tools${gi}` && <div className="menu toolmenu" dir="rtl"><h4>{g.fa}</h4>{g.tools.map((t) => <button key={t.id} onClick={() => { setTool(t.id); setLastTool({ ...lastTool, [gi]: t.id }); setMenu(null); setMTools(false); }}><span><Icon n={t.id} /> {t.fa}</span><span className="muted ltr">{t.key ? `Alt+${t.key}` : ""}</span></button>)}</div>}
               </div>
@@ -503,7 +503,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
 
         <div className="gutter" />
 
-        <div className="sidecol">
+        <div className="sidecol" dir="rtl">
           <SideCards inst={inst} prefs={prefs} price={q?.last ?? last?.c ?? null} changePct={q?.changePct ?? null} change={q ? q.last - q.last / (1 + q.changePct / 100) : null} asOf={series?.asOf ?? null} fmt={P} />
           <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
             onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
