@@ -11,6 +11,8 @@ export const NAV = [
   { href: "/tools/gold", fa: "طلا و سکه" },
   { href: "/tools/crypto", fa: "رمزارز و تتر" },
   { href: "/screener", fa: "فیلتر" },
+  { href: "/script", fa: "اسکریپت و بک‌تست" },
+  { href: "/paper", fa: "معامله‌ی کاغذی" },
   { href: "/portfolio", fa: "پرتفوی" },
   { href: "/alerts", fa: "هشدارها" },
   { href: "/pricing", fa: "اشتراک" },

@@ -133,3 +133,40 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: va
 @media (max-width: 800px) { .grid[style*="minmax(0, 2fr)"] { grid-template-columns: 1fr !important; } }
 ul.letters { list-style: none; margin: 0; padding: 0; } ul.letters li { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; } ul.letters li:last-child { border: 0; }
 @media (max-width: 520px) { .g4 { grid-template-columns: 1fr 1fr; gap: 10px; } .stat .v { font-size: 18px; } }
+
+/* phase 3: script studio */
+.studio-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .studio { grid-template-columns: 1fr; } }
+.editor { display: flex; direction: ltr; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); height: 420px; overflow: hidden; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.editor-gutter { width: 40px; flex: none; padding: 8px 6px 8px 0; text-align: right; color: var(--muted); background: var(--panel); overflow: hidden; user-select: none; border-right: 1px solid var(--border); }
+.editor-body { position: relative; flex: 1; min-width: 0; }
+.editor-body pre, .editor-body textarea { position: absolute; inset: 0; margin: 0; padding: 8px 10px; font: inherit; white-space: pre; overflow: auto; tab-size: 4; direction: ltr; unicode-bidi: isolate; text-align: left; }
+.editor-body pre { color: var(--text); pointer-events: none; }
+.editor-body textarea { color: transparent; caret-color: var(--text); background: transparent; border: 0; resize: none; outline: none; }
+.editor-body textarea::selection { background: rgba(41, 98, 255, .35); }
+.hl-k { color: #f06292; } .hl-f { color: #42a5f5; } .hl-n { color: #ffb74d; } .hl-s { color: #81c784; } .hl-c { color: var(--muted); font-style: italic; }
+.editor-sugg { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 6px; font-size: 12px; }
+.editor-sugg .chip { cursor: pointer; font-size: 12px; padding: 2px 8px; }
+.studio-errs { margin-top: 8px; font-size: 12px; min-height: 20px; }
+.studio-chart { position: relative; height: 380px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.studio-chart canvas { display: block; }
+.row-line { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.linkish { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.linkish.down { color: var(--down); }
+.doc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; font-size: 12px; padding: 3px 0; }
+.doc-row code { font-size: 11px; color: var(--text); }
+.grid-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; font-size: 13px; }
+.grid-row .inp { width: 80px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.stats-grid .stat { background: var(--panel2); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.stats-grid .stat b { font-size: 15px; }
+.warn-box { background: rgba(255, 152, 0, .12); border: 1px solid rgba(255, 152, 0, .4); border-radius: 6px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; margin-bottom: 10px; }
+.fgrid { display: grid; gap: 10px 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
+.fgrid .field { margin: 0; gap: 4px; font-size: 12px; color: var(--muted); }
+.fgrid .field input:not([type=checkbox]) { padding: 7px 9px; font-size: 13px; }
+.fgrid .check { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.acc-strip { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 4px; }
+.acc-card { flex: 0 0 200px; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-align: start; cursor: pointer; font: inherit; }
+.acc-card.new { flex-basis: 220px; cursor: default; }
+.acc-card b { font-size: 16px; }

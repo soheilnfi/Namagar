@@ -51,3 +51,7 @@ export function findInstrument(s: string): Instrument | undefined {
   return tse(u, tseNames.get(m[1]) ?? u, m[1]);
 }
 export const MARKET_FA: Record<Instrument["market"], string> = { crypto: "رمزارز", gold: "طلا", fx: "ارز", metal: "فلزات", stock: "بورس" };
+/** Which trading-rule set applies (backtest and paper trading): Tehran exchange, toman-priced, or crypto/dollar. */
+export function ruleMarket(symbol: string): "tse" | "irt" | "crypto" | null {
+  const i = findInstrument(symbol); return !i ? null : i.market === "stock" ? "tse" : i.quote === "IRT" ? "irt" : "crypto";
+}

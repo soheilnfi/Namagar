@@ -21,7 +21,10 @@ export const LIGHT: Theme = {
 
 export type ChartType = "candles" | "bars" | "line" | "area" | "heikin" | "columns";
 export type Overlay = { id: string; kind: "sma" | "ema" | "bb"; period: number; color: string };
-export type Study = { id: string; kind: "rsi" | "macd" };
+export type Study = { id: string; kind: "rsi" | "macd" | "script" };
+/** Lines from a user script: pane 0 over price, pane 1 in the script study pane. */
+export type CustomLine = { label: string; color: string; values: number[]; pane: 0 | 1 };
+export type Marker = { t: number; kind: "buy" | "sell" | "exit"; label: string };
 export type Tool = "cursor" | "trend" | "ray" | "hline" | "vline" | "rect" | "fib";
 export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: { t: number; p: number }; b: { t: number; p: number } };
 export type HoverInfo = { candle: Candle; index: number; values: { label: string; color: string; value: number }[] } | null;
@@ -56,6 +59,8 @@ export class ChartEngine {
   overlays: Overlay[] = [];
   studies: Study[] = [];
   drawings: Drawing[] = [];
+  custom: CustomLine[] = [];
+  markers: Marker[] = [];
   tool: Tool = "cursor";
   logScale = false;
   theme: Theme;
@@ -165,6 +170,7 @@ export class ChartEngine {
         lines.push({ label: `BB ${o.period}`, color: o.color, values: b.mid }, { label: "BB+", color: o.color, values: b.up, dash: true }, { label: "BB-", color: o.color, values: b.lo, dash: true });
       }
     }
+    for (const c of this.custom) if (c.pane === 0 && c.values.length === this.view.length) lines.push({ label: c.label, color: c.color, values: c.values });
     return { closes, lines };
   }
 
@@ -207,6 +213,7 @@ export class ChartEngine {
     this.drawSeries(a, b);
     for (const ln of lines) this.drawLine(ln.values, a, b, ln.color, ln.dash);
     this.drawDrawings();
+    this.drawMarkers(a, b);
     ctx.restore();
 
     // studies
@@ -294,11 +301,31 @@ export class ChartEngine {
     ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
   }
 
+  private drawMarkers(a: number, b: number) {
+    if (!this.markers.length) return;
+    const { ctx, theme: T } = this; const s = Math.max(4, Math.min(7, this.spacing * 0.6));
+    for (const m of this.markers) {
+      const i = Math.round(this.tToIdx(m.t)); if (i < a || i > b || !this.view[i]) continue;
+      const x = this.idxToX(i), k = this.view[i];
+      ctx.fillStyle = m.kind === "buy" ? T.up : m.kind === "sell" ? T.down : "#787b86"; ctx.beginPath();
+      if (m.kind === "buy") { const y = this.pToY(k.l) + 6; ctx.moveTo(x, y); ctx.lineTo(x - s, y + s * 1.6); ctx.lineTo(x + s, y + s * 1.6); }
+      else { const y = this.pToY(k.h) - 6; ctx.moveTo(x, y); ctx.lineTo(x - s, y - s * 1.6); ctx.lineTo(x + s, y - s * 1.6); }
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
   private drawStudy(s: Study, closes: number[], a: number, b: number, top: number) {
     const { ctx, theme: T } = this; const h = STUDY_H, pw = this.plotW;
     ctx.save(); ctx.beginPath(); ctx.rect(0, top, pw, h); ctx.clip();
     let lo: number, hi: number; const series: { v: number[]; c: string }[] = []; let hist: number[] | null = null;
     if (s.kind === "rsi") { lo = 0; hi = 100; series.push({ v: rsi(closes, 14), c: "#7e57c2" }); }
+    else if (s.kind === "script") {
+      for (const c of this.custom) if (c.pane === 1 && c.values.length === this.view.length) series.push({ v: c.values, c: c.color });
+      lo = Infinity; hi = -Infinity;
+      for (let i = a; i <= b; i++) for (const x of series) { const v = x.v[i]; if (!Number.isNaN(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+      if (!Number.isFinite(lo)) { lo = -1; hi = 1; }
+      const p = (hi - lo) * 0.1 || 1; lo -= p; hi += p;
+    }
     else {
       const m = macd(closes); series.push({ v: m.line, c: "#2962ff" }, { v: m.signal, c: "#ff6d00" }); hist = m.hist;
       lo = Infinity; hi = -Infinity;
@@ -320,7 +347,8 @@ export class ChartEngine {
     for (const sr of series) this.drawLine(sr.v, a, b, sr.c, false, y);
     ctx.restore();
     ctx.fillStyle = T.axisText; ctx.textAlign = "left";
-    ctx.fillText(s.kind === "rsi" ? "RSI 14" : "MACD 12 26 9", 8, top + 12);
+    ctx.fillText(s.kind === "rsi" ? "RSI 14" : s.kind === "script" ? this.custom.filter((c) => c.pane === 1).map((c) => c.label).join(" · ") : "MACD 12 26 9", 8, top + 12);
+    if (!series.length) return;
     const lastV = series[0].v[b]; if (!Number.isNaN(lastV)) ctx.fillText(lastV.toFixed(2), pw + 8, y(lastV));
   }
 
