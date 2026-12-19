@@ -5,6 +5,7 @@ import { db } from "../lib/server/db.ts";
 import { snapshots } from "../lib/alerts/snapshot.ts";
 import { shouldFire, KIND_FA, type AlertKind } from "../lib/alerts/eval.ts";
 import { pushToUser } from "../lib/server/push.ts";
+import { deliver } from "../lib/server/webhook.ts";
 import { findInstrument } from "../lib/market/instruments.ts";
 
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 }).format(n);
@@ -38,7 +39,10 @@ async function tick() {
     for (const f of fired) await c.query("INSERT INTO alert_events(user_id,alert_id,message,price) VALUES($1,$2,$3,$4)", [f.userId, f.alertId, f.msg, f.price]);
     await c.query("COMMIT");
     // deliver after commit: a failed push never rolls back the event
-    for (const f of fired) if (f.channels.includes("push")) await pushToUser(f.userId, { title: "هشدار نماگر", body: f.msg, url: "/alerts" }).catch(() => 0);
+    for (const f of fired) {
+      if (f.channels.includes("push")) await pushToUser(f.userId, { title: "هشدار نماگر", body: f.msg, url: "/alerts" }).catch(() => 0);
+      if (f.channels.includes("webhook")) await deliver(f.userId, "alert", { alertId: f.alertId, message: f.msg, price: f.price }).catch(() => 0);
+    }
     if (fired.length) console.log(new Date().toISOString(), `fired ${fired.length}`);
   } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
 }

@@ -14,7 +14,7 @@ export default function AlertsPage({ instruments, initialSymbol }: { instruments
   const p = usePrefs();
   const list = useJson<{ alerts: Alert[]; limit: number; plan: string; push: boolean }>("/api/alerts");
   const events = useJson<Ev[]>("/api/alerts/events?limit=50", 20_000);
-  const [f, setF] = useState({ symbol: initialSymbol && instruments.some((i) => i.symbol === initialSymbol) ? initialSymbol : "BTCUSDT", kind: "cross_above" as AlertKind, value: "", note: "", repeat: false, cooldownMin: 60, expiresDays: "", push: false });
+  const [f, setF] = useState({ symbol: initialSymbol && instruments.some((i) => i.symbol === initialSymbol) ? initialSymbol : "BTCUSDT", kind: "cross_above" as AlertKind, value: "", note: "", repeat: false, cooldownMin: 60, expiresDays: "", push: false, webhook: false });
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const isGold = GOLD_ITEMS.some((g) => g.symbol === f.symbol);
   const isTse = !!instruments.find((i) => i.symbol === f.symbol)?.tse;
@@ -29,7 +29,7 @@ export default function AlertsPage({ instruments, initialSymbol }: { instruments
     if (f.push) { const err = await enablePush(); if (err) return setMsg({ ok: false, t: err }); }
     const r = await fetch("/api/alerts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
       symbol: f.symbol, kind: f.kind, value: noValue ? 0 : value, note: f.note, repeat: f.repeat, cooldownMin: f.cooldownMin,
-      expiresDays: f.expiresDays ? Number(f.expiresDays) : undefined, channels: f.push ? ["inapp", "push"] : ["inapp"] }) });
+      expiresDays: f.expiresDays ? Number(f.expiresDays) : undefined, channels: ["inapp", ...(f.push ? ["push"] : []), ...(f.webhook ? ["webhook"] : [])] }) });
     const j = await r.json();
     if (!r.ok) return setMsg({ ok: false, t: j.error });
     setMsg({ ok: true, t: "هشدار ساخته شد" }); setF({ ...f, value: "", note: "" }); list.reload();
@@ -59,6 +59,7 @@ export default function AlertsPage({ instruments, initialSymbol }: { instruments
           <label style={{ display: "flex", gap: 8, fontSize: 13, marginBottom: 14, opacity: list.data?.push ? 1 : 0.5 }}>
             <input type="checkbox" disabled={!list.data?.push} checked={f.push} onChange={(e) => setF({ ...f, push: e.target.checked })} /> اعلان مرورگر {!list.data?.push && <Link href="/pricing">(اشتراک پایه به بالا)</Link>}
           </label>
+          <label style={{ display: "flex", gap: 8, fontSize: 13, marginBottom: 14 }}><input type="checkbox" checked={f.webhook} onChange={(e) => setF({ ...f, webhook: e.target.checked })} /> ارسال به وب‌هوک خودم <Link href="/developers">(تنظیم)</Link></label>
           {msg && <div className={msg.ok ? "up" : "err"} style={{ marginBottom: 10, fontSize: 13 }}>{msg.t}</div>}
           <button className="btn primary-b">ساخت هشدار</button>
           {list.data && <p className="note">هشدار فعال: {fmtNum(active, p, 0)} از {fmtNum(list.data.limit, p, 0)} · <Link href="/pricing">افزایش سقف</Link></p>}
@@ -76,7 +77,7 @@ export default function AlertsPage({ instruments, initialSymbol }: { instruments
             {list.data?.alerts.map((a) => (
               <tr key={a.id}>
                 <td><Link href={`/chart/${a.symbol}`}>{a.name ?? a.symbol}</Link></td><td>{KIND_FA[a.kind]}</td><td className="num">{a.kind.startsWith("queue") ? "—" : fmtNum(a.value, p, Math.abs(a.value) < 100 ? 2 : 0)}</td>
-                <td>{a.repeat ? "تکرارشونده" : "یک‌بار"}</td><td>{a.channels.includes("push") ? "برنامه + مرورگر" : "برنامه"}</td>
+                <td>{a.repeat ? "تکرارشونده" : "یک‌بار"}</td><td>{["برنامه", a.channels.includes("push") && "مرورگر", a.channels.includes("webhook") && "وب‌هوک"].filter(Boolean).join(" + ")}</td>
                 <td>{a.last_fired_at ? fmtDateTime(new Date(a.last_fired_at).getTime() / 1000, p) : "—"}</td>
                 <td><button className="pill" onClick={() => act(a, { active: !a.active })} style={{ color: a.active ? "var(--up)" : "var(--muted)" }}>{a.active ? "فعال" : "متوقف"}</button></td>
                 <td><button className="muted" onClick={() => confirm("این هشدار حذف شود؟") && act(a, null)}>حذف</button></td>

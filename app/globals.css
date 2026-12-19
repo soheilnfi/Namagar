@@ -170,3 +170,8 @@ ul.letters { list-style: none; margin: 0; padding: 0; } ul.letters li { padding:
 .acc-card { flex: 0 0 200px; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-align: start; cursor: pointer; font: inherit; }
 .acc-card.new { flex-basis: 220px; cursor: default; }
 .acc-card b { font-size: 16px; }
+.code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: 12px/1.6 ui-monospace, Menlo, monospace; overflow: auto; max-height: 360px; text-align: left; }
+.chat { display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
+.bubble { background: var(--panel2); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.8; max-width: 92%; }
+.bubble.me { background: rgba(41, 98, 255, .18); margin-inline-start: auto; margin-bottom: 6px; width: fit-content; }
+.sources { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; margin-top: 8px; color: var(--muted); }

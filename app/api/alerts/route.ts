@@ -21,7 +21,7 @@ const Body = z.object({
   symbol: z.string().max(30), kind: z.enum(ALERT_KINDS),
   value: z.number().finite(), note: z.string().max(200).default(""), repeat: z.boolean().default(false),
   cooldownMin: z.number().int().min(1).max(7 * 1440).default(60), expiresDays: z.number().int().min(1).max(365).optional(),
-  channels: z.array(z.enum(["inapp", "push"])).min(1).default(["inapp"]),
+  channels: z.array(z.enum(["inapp", "push", "webhook"])).min(1).default(["inapp"]),
 });
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);

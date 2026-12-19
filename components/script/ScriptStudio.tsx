@@ -51,6 +51,10 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
   const [versions, setVersions] = useState<{ version: number; created: string }[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [debounced, setDebounced] = useState(code);
+  useEffect(() => { // code handed over from the assistant ("open in editor")
+    if (!location.search.includes("draft=1")) return; const d = localStorage.getItem("ng.script.draft");
+    if (d) { setCode(d); setName("اسکریپت دستیار"); localStorage.removeItem("ng.script.draft"); }
+  }, []);
   useEffect(() => { const t = setTimeout(() => setDebounced(code), 350); return () => clearTimeout(t); }, [code]);
 
   const errors = useMemo(() => check(debounced), [debounced]);

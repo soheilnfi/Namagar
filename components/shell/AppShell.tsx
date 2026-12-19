@@ -13,9 +13,11 @@ export const NAV = [
   { href: "/screener", fa: "فیلتر" },
   { href: "/script", fa: "اسکریپت و بک‌تست" },
   { href: "/paper", fa: "معامله‌ی کاغذی" },
+  { href: "/assistant", fa: "دستیار" },
   { href: "/portfolio", fa: "پرتفوی" },
   { href: "/alerts", fa: "هشدارها" },
   { href: "/pricing", fa: "اشتراک" },
+  { href: "/developers", fa: "API" },
 ];
 
 export default async function AppShell({ children }: { children: React.ReactNode }) {

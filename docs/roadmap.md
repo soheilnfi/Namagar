@@ -47,5 +47,16 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [ ] Fund type is guessed from the name; bond coupons/maturities not in the name need the prospectus (ifb.ir) — another source
 - [ ] Data contract for live/real-time TSE feed (spec §20)
 
-## Phases 3–6
-Scripting/backtest/paper trading/AI/API → social → broker/exchange connections → algo trading.
+## Phase 3 — tools for professionals (built)
+- [x] Namagar Script: own language (lexer, parser, tree-walking interpreter; user code is never evaluated by the host), Persian keywords, 50+ built-ins, `security()` without look-ahead, editor with highlighting, autocomplete, live errors, versions, examples and reference
+- [x] Pine-style converter for the common subset, with a warning per dropped line
+- [x] Backtester: next-bar fills, TSE rules (fees, ±5% range, queues, T+2, whole shares, no short), crypto leverage/funding/liquidation, stats, buy-and-hold, USD-adjusted equity
+- [x] Optimisation with out-of-sample split, walk-forward, Monte Carlo, multi-symbol portfolio, overfitting warnings; jobs run in a separate worker with a queue, worker threads, memory/time limits
+- [x] Paper trading: accounts in IRT/USDT, market/limit orders under each market's rules, bots that run scripts, contests with a leaderboard
+- [x] Public API with keys (hashed, scoped, IP allow-list, per-key rate limit, usage), signed webhooks as an alert channel, developers page
+- [x] AI assistant (switchable OpenAI-compatible provider): Q&A over read-only tools, text→script with parser check and one repair, code explanation, Codal summary, daily summary; quota, no advice, anonymous 10% samples kept 30 days
+- [ ] Connect a real model (hosted key, or a GPU server for an open model) — needs a decision and budget
+- [ ] TSE data over the API — needs a redistribution licence (`API_TSE_ENABLED`)
+
+## Phases 4–6
+Social → broker/exchange connections → algo trading.

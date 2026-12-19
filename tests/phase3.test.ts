@@ -176,3 +176,37 @@ describe("paper trading rules", async () => {
     expect(limitFill("sell", 100, { ...tse, price: 1010, open: false })).toBeNull();
   });
 });
+
+describe("api keys and webhooks", async () => {
+  const { ipAllowed } = await import("../lib/server/apikeys");
+  const { privateAddr, sign } = await import("../lib/server/webhook");
+  it("ip allow-list", () => {
+    expect(ipAllowed("1.2.3.4", [])).toBe(true);
+    expect(ipAllowed("203.0.113.9", ["203.0.113.0/24"])).toBe(true);
+    expect(ipAllowed("203.0.114.9", ["203.0.113.0/24"])).toBe(false);
+    expect(ipAllowed("::ffff:10.0.0.1", ["10.0.0.1"])).toBe(true);
+  });
+  it("SSRF ranges", () => {
+    for (const a of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"]) expect(privateAddr(a), a).toBe(true);
+    for (const a of ["8.8.8.8", "185.143.233.1", "2606:4700::1111"]) expect(privateAddr(a), a).toBe(false);
+  });
+  it("signature", () => { expect(sign("s", "1", "{}")).toMatch(/^[0-9a-f]{64}$/); expect(sign("s", "1", "{}")).not.toBe(sign("s", "2", "{}")); });
+});
+
+describe("ai assistant", async () => {
+  const { ADVICE, anonymize, answer } = await import("../lib/ai/assistant");
+  it("advice detection and anonymising samples", () => {
+    expect(ADVICE.test("فولاد بخرم؟")).toBe(true); expect(ADVICE.test("پیش‌بینی قیمت دلار")).toBe(true); expect(ADVICE.test("P/E فولاد چند است؟")).toBe(false);
+    expect(anonymize("ایمیلم a.b@x.com و شماره 09121234567")).toBe("ایمیلم [ایمیل] و شماره [شماره]");
+  });
+  it("script mode repairs once using the parser's error, and has no tools", async () => {
+    process.env.AI_BASE_URL = "http://mock.local/v1"; process.env.AI_MODEL = "m";
+    const calls: { tools?: unknown }[] = []; const replies = ["```\nx = sma(close)\n```", "```\nx = sma(close, 20)\nplot(x)\n```\nدرست شد"];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (_u: string, init: { body: string }) => { const b = JSON.parse(init.body); calls.push(b); return new Response(JSON.stringify({ choices: [{ message: { content: replies.shift() } }], usage: { total_tokens: 10 } })); }) as never;
+    try {
+      const a = await answer("script", { text: "میانگین ۲۰" }, 1);
+      expect(a.code).toBe("x = sma(close, 20)\nplot(x)"); expect(a.codeErrors).toEqual([]); expect(calls.length).toBe(2); expect(calls[0].tools).toBeUndefined();
+    } finally { globalThis.fetch = orig; delete process.env.AI_BASE_URL; delete process.env.AI_MODEL; }
+  });
+});
