@@ -431,6 +431,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               <button className={`tb-btn ${sel.locked ? "on" : ""}`} title="قفل" onClick={() => { engine.current?.updateSelected({ locked: !sel.locked }); setSel({ ...sel, locked: !sel.locked }); }}><Icon n="lock" size={14} /></button>
               {(sel.tool === "text" || sel.tool === "label") && <button className="tb-btn" title="ویرایش متن" onClick={() => { const t = prompt("متن:", sel.text ?? ""); if (t != null) { engine.current?.updateSelected({ text: t.slice(0, 200) }); setSel({ ...sel, text: t }); } }}>Aa</button>}
               {(sel.tool === "hline" || sel.tool === "hray") && <a className="tb-btn" title="هشدار روی این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>⏰</a>}
+              {(sel.tool === "trend" || sel.tool === "ray" || sel.tool === "extended") && <a className="tb-btn" title="هشدار برخورد قیمت با این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&line=${[sel.a.t, sel.a.p, sel.b.t, sel.b.p].join(",")}`}>⏰</a>}
               <button className="tb-btn" title="حذف (Delete)" onClick={() => engine.current?.deleteSelected()}><Icon n="trash" size={14} /></button>
             </div>
           )}

@@ -56,6 +56,15 @@ export default function Settings() {
         <label style={{ gridColumn: "1/-1" }}>تعطیلات رسمی (هر خط یک تاریخ میلادی YYYY-MM-DD)<textarea rows={4} dir="ltr" value={m.holidays.join("\n")} onChange={(e) => set("market", "holidays", e.target.value.split(/\s+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)))} /></label>
       </div>
     </Section>
+    <Section title="هشدارها: سقف ارسال روزانه برای هر کاربر" actions={<Save k="alerts" />}>
+      <div className="adm-form">
+        <label>پیامک<Num value={Number(s.alerts.smsDailyCap)} max={500} onChange={(v) => set("alerts", "smsDailyCap", v)} width={80} /></label>
+        <label>تماس صوتی<Num value={Number(s.alerts.callDailyCap)} max={50} onChange={(v) => set("alerts", "callDailyCap", v)} width={80} /></label>
+        <label>ایمیل<Num value={Number(s.alerts.emailDailyCap)} max={2000} onChange={(v) => set("alerts", "emailDailyCap", v)} width={80} /></label>
+        <label>پیام‌رسان‌ها<Num value={Number(s.alerts.messengerDailyCap)} max={5000} onChange={(v) => set("alerts", "messengerDailyCap", v)} width={80} /></label>
+        <label>حداقل فاصله‌ی دو ارسال (دقیقه)<Num value={Number(s.alerts.minCooldownMin)} min={1} max={1440} onChange={(v) => set("alerts", "minCooldownMin", v)} width={80} /></label>
+      </div>
+    </Section>
     <Section title="اطلاعات پشتیبانی" actions={<Save k="support" />}>
       <div className="adm-form">
         <label>ایمیل<input value={String(s.support.email)} onChange={(e) => set("support", "email", e.target.value)} dir="ltr" /></label>

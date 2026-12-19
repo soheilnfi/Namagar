@@ -1,51 +1,134 @@
 // Alert worker (spec §8): evaluates active alerts every 10 s and delivers.
 // Run as its own process: `npm run alerts`. Single instance; uses row locks so a
-// second copy would not double-fire.
+// second copy would not double-fire. Candle, Codal and portfolio data are cached per tick.
 import { db } from "../lib/server/db.ts";
 import { beat } from "../lib/server/health.ts";
 import { snapshots } from "../lib/alerts/snapshot.ts";
-import { shouldFire, KIND_FA, type AlertKind } from "../lib/alerts/eval.ts";
+import { shouldFire, KIND_FA, type AlertKind, type Snapshot } from "../lib/alerts/eval.ts";
+import { indicatorCheck, lineCross, patternCheck, volumeSpike, portfolioMetrics, render, type IndicatorParams, type Result } from "../lib/alerts/advanced.ts";
 import { pushToUser } from "../lib/server/push.ts";
 import { deliver } from "../lib/server/webhook.ts";
-import { findInstrument } from "../lib/market/instruments.ts";
+import { deliverExternal, pollBots } from "../lib/server/channels.ts";
+import { findInstrument, tseCode } from "../lib/market/instruments.ts";
+import { syncInstruments } from "../lib/market/instrumentsServer.ts";
+import { getSeries, providerLast } from "../lib/market/registry.ts";
+import { codal, options } from "../lib/tse/server.ts";
+import { getScript } from "../lib/server/scripts.ts";
+import { compile, run } from "../lib/script/lang.ts";
+import { getTxs } from "../lib/portfolio/server.ts";
+import { positions } from "../lib/portfolio/calc.ts";
+import type { Candle, Timeframe } from "../lib/market/types.ts";
 
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 }).format(n);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const TFS = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
+type Row = { id: string; user_id: string; symbol: string; kind: AlertKind; value: string; note: string; repeat: boolean; cooldown_sec: number; expires_at: Date | null; channels: string[];
+  last_price: string | null; last_fired_at: Date | null; params: Record<string, unknown>; state: Record<string, unknown>; portfolio_id: string | null };
+type Fired = { userId: number; alertId: number; price: number; channels: string[]; msg: string; short: string };
+const PCT_DETAIL: AlertKind[] = ["pnl_above", "pnl_below", "holding_loss", "overweight", "spread", "funding"];
+
+async function evaluate(a: Row, s: Snapshot | undefined, series: (sym: string, tf: string) => Promise<Candle[]>, letters: Map<string, Promise<Awaited<ReturnType<typeof codal>>>>, st: Record<string, unknown>, now: number) {
+  const v = Number(a.value); const p = a.params ?? {}; const lastPrice = a.last_price == null ? null : Number(a.last_price);
+  let res: Result = { fire: false }; let detail = ""; let secret = "";
+  switch (a.kind) {
+    case "indicator": { const cs = await series(a.symbol, String(p.tf ?? "1D")); res = indicatorCheck(cs, p as unknown as IndicatorParams, v); if (res.bar && res.bar === st.bar) res.fire = false;
+      detail = `${String(p.ind).toUpperCase()} = ${fmt(res.now ?? NaN)}`; break; }
+    case "line": { if (!s) break; res = lineCross(p.a as { t: number; p: number }, p.b as { t: number; p: number }, lastPrice, s.price, now); detail = `خط در ${fmt(res.now ?? 0)}، قیمت ${fmt(s.price)}`; break; }
+    case "pattern": { const cs = await series(a.symbol, String(p.tf ?? "1D")); res = patternCheck(cs, p.kinds as string[] | undefined); if (res.bar === st.bar) res.fire = false; detail = res.text ?? ""; break; }
+    case "volume_spike": { const cs = await series(a.symbol, "1D"); res = volumeSpike(cs, v); if (res.bar === st.bar) res.fire = false; detail = `حجم ${fmt(res.now ?? 0)} برابر میانگین`; break; }
+    case "script": {
+      const doc = await getScript(Number(a.user_id), String(p.scriptId)); if (!doc) break;
+      const cs = await series(a.symbol, String(p.tf ?? "1D")); if (cs.length < 2) break;
+      const out = run(compile(doc.code), cs, { maxSteps: 2_000_000 }); const last = out.alerts.filter((x) => x.bar === cs.length - 1).pop();
+      res = { fire: !!last && cs[cs.length - 1].t !== st.bar, bar: cs[cs.length - 1].t }; detail = last?.msg || doc.name; break;
+    }
+    case "codal": {
+      const fa = findInstrument(a.symbol)?.nameFa.split("—")[0].trim(); if (!fa) break;
+      if (!letters.has(fa)) letters.set(fa, codal(fa).catch(() => []));
+      const list = (await letters.get(fa)!).filter((l) => !p.keyword || l.title.includes(String(p.keyword)));
+      const max = Math.max(0, ...list.map((l) => l.tracingNo)); const seen = Number(st.last ?? 0);
+      if (!st.last) { st.last = max || 1; break; } // first run: remember, do not flood with old letters
+      const fresh = list.filter((l) => l.tracingNo > seen);
+      if (fresh.length) { res = { fire: true }; st.last = max; detail = fresh.map((l) => l.title).slice(0, 3).join(" | "); }
+      break;
+    }
+    case "option_expiry": {
+      if (st.done) break; const code = tseCode(a.symbol); const o = (await options().catch(() => ({ rows: [] }))).rows.find((r) => r.insCode === code);
+      if (o && o.days <= v) { res = { fire: true }; st.done = true; detail = `${fmt(o.days)} روز تا سررسید (${o.expiry})`; } break;
+    }
+    case "pnl_above": case "pnl_below": case "holding_loss": case "overweight": {
+      if (!a.portfolio_id) break;
+      const pos = [...positions(await getTxs(a.portfolio_id)).values()].map((x) => ({ symbol: x.symbol, qty: x.qty, cost: x.cost }));
+      const q = await snapshots(pos.map((x) => x.symbol)); const m = portfolioMetrics(pos, (sym) => q.get(sym)?.price);
+      if (a.kind === "pnl_above") { res.fire = m.pnlPct >= v; detail = `بازده کل ${fmt(m.pnlPct)}٪`; secret = `ارزش ${fmt(m.value)}`; }
+      if (a.kind === "pnl_below") { res.fire = m.pnlPct <= -Math.abs(v); detail = `بازده کل ${fmt(m.pnlPct)}٪`; secret = `ارزش ${fmt(m.value)}`; }
+      if (a.kind === "holding_loss") { const w = m.rows.filter((r) => r.lossPct >= v).sort((x, y) => y.lossPct - x.lossPct)[0]; res.fire = !!w; if (w) detail = `${findInstrument(w.symbol)?.nameFa ?? w.symbol}: زیان ${fmt(w.lossPct)}٪`; }
+      if (a.kind === "overweight") { const w = m.rows.filter((r) => r.weightPct >= v).sort((x, y) => y.weightPct - x.weightPct)[0]; res.fire = !!w; if (w) detail = `${findInstrument(w.symbol)?.nameFa ?? w.symbol}: وزن ${fmt(w.weightPct)}٪`; }
+      break;
+    }
+    case "spread": {
+      const srcs = findInstrument(a.symbol)?.sources ?? []; const pa = String(p.a ?? srcs[0]?.provider), pb = String(p.b ?? srcs[1]?.provider);
+      const ta = srcs.find((x) => x.provider === pa)?.ticker, tb = srcs.find((x) => x.provider === pb)?.ticker; if (!ta || !tb || !s) break;
+      const [x, y] = await Promise.all([providerLast(pa, ta), providerLast(pb, tb)]); s.spreadPct = ((x - y) / y) * 100;
+      res.fire = shouldFire(rowOf(a, lastPrice), s, now); detail = `${pa} ${fmt(x)} / ${pb} ${fmt(y)} (${fmt(s.spreadPct)}٪)`; break;
+    }
+    case "funding": {
+      const tk = findInstrument(a.symbol)?.sources.find((x) => x.provider === "binance")?.ticker; if (!tk || !s) break;
+      const j = await fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${tk}`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json()).catch(() => null);
+      if (j?.lastFundingRate == null) break; s.fundingPct = Number(j.lastFundingRate) * 100; res.fire = shouldFire(rowOf(a, lastPrice), s, now); detail = `فاندینگ ${fmt(s.fundingPct)}٪`; break;
+    }
+    default: if (s) res.fire = shouldFire(rowOf(a, lastPrice), s, now);
+  }
+  return { res, detail, secret };
+}
 
 async function tick() {
-  const syms = (await db.query("SELECT DISTINCT symbol FROM alerts WHERE active")).rows.map((r) => r.symbol as string);
-  if (!syms.length) return;
-  const snaps = await snapshots(syms);
-  const c = await db.connect();
+  await syncInstruments();
+  await pollBots().catch((e) => console.warn("bots", e.message));
+  const c = await db.connect(); const fired: Fired[] = [];
   try {
     await c.query("BEGIN");
-    const rows = (await c.query("SELECT * FROM alerts WHERE active AND symbol = ANY($1) FOR UPDATE SKIP LOCKED", [syms])).rows;
-    const now = Date.now() / 1000; const fired: { userId: number; msg: string; channels: string[]; alertId: number; price: number }[] = [];
+    const rows = (await c.query("SELECT * FROM alerts WHERE active AND NOT paused FOR UPDATE SKIP LOCKED")).rows as Row[];
+    const snaps = await snapshots([...new Set(rows.filter((a) => !a.portfolio_id).map((a) => a.symbol))]);
+    const cache = new Map<string, Promise<Candle[]>>();
+    const series = (sym: string, tf: string) => { const k = `${sym}:${tf}`; if (!cache.has(k)) cache.set(k, getSeries(sym, (TFS.includes(tf) ? tf : "1D") as Timeframe, 300).then((r) => r.candles).catch(() => [])); return cache.get(k)!; };
+    const letters = new Map<string, Promise<Awaited<ReturnType<typeof codal>>>>();
+    const now = Date.now() / 1000;
     for (const a of rows) {
-      const s = snaps.get(a.symbol); if (!s) continue;
-      const row = { kind: a.kind as AlertKind, value: Number(a.value), repeat: a.repeat, cooldownSec: a.cooldown_sec,
-        expiresAt: a.expires_at ? a.expires_at.getTime() / 1000 : null, lastFiredAt: a.last_fired_at ? a.last_fired_at.getTime() / 1000 : null, lastPrice: a.last_price == null ? null : Number(a.last_price) };
-      if (row.expiresAt && now > row.expiresAt) { await c.query("UPDATE alerts SET active=false WHERE id=$1", [a.id]); continue; }
-      const fire = shouldFire(row, s, now);
-      await c.query("UPDATE alerts SET last_price=$2, last_fired_at=CASE WHEN $3 THEN now() ELSE last_fired_at END, active=CASE WHEN $3 AND NOT repeat THEN false ELSE active END WHERE id=$1", [a.id, s.price, fire]);
-      if (fire) {
-        const name = findInstrument(a.symbol)?.nameFa ?? a.symbol;
-        const unit = a.kind.startsWith("pct") || a.kind.startsWith("bubble") ? "٪" : a.kind.endsWith("flow_above") ? " میلیارد تومان" : "";
-        const now2 = a.kind.startsWith("bubble") ? `حباب الان ${fmt(s.bubblePct!)}٪` : a.kind.endsWith("flow_above") ? `ورود پول حقیقی ${fmt((s.netIndividual ?? 0) / 1e9)} میلیارد تومان` : `قیمت ${fmt(s.price)}`;
-        const val = a.kind.startsWith("queue") ? "" : ` ${fmt(Number(a.value))}${unit}`;
-        fired.push({ userId: Number(a.user_id), alertId: Number(a.id), price: s.price, channels: a.channels,
-          msg: `${name}: ${KIND_FA[a.kind as AlertKind]}${val} — ${now2}${a.note ? ` · ${a.note}` : ""}` });
-      }
+      if (a.expires_at && now > a.expires_at.getTime() / 1000) { await c.query("UPDATE alerts SET active=false WHERE id=$1", [a.id]); continue; }
+      const s = snaps.get(a.symbol); const st = { ...(a.state ?? {}) }; const v = Number(a.value);
+      let out = { res: { fire: false } as Result, detail: "", secret: "" };
+      try { out = await evaluate(a, s, series, letters, st, now); } catch (e) { console.warn("alert", a.id, (e as Error).message); }
+      const cooling = a.last_fired_at && now - a.last_fired_at.getTime() / 1000 < a.cooldown_sec;
+      const fire = out.res.fire && !cooling; if (fire && out.res.bar) st.bar = out.res.bar;
+      await c.query("UPDATE alerts SET last_price=COALESCE($2,last_price), state=$4, last_fired_at=CASE WHEN $3 THEN now() ELSE last_fired_at END, active=CASE WHEN $3 AND NOT repeat THEN false ELSE active END WHERE id=$1",
+        [a.id, s?.price ?? null, fire, JSON.stringify(st)]);
+      if (!fire) continue;
+      const name = a.portfolio_id ? "پرتفوی" : findInstrument(a.symbol)?.nameFa ?? a.symbol;
+      const vars = { symbol: a.symbol, name, price: s ? fmt(s.price) : "", value: fmt(v), change: s ? `${fmt(s.changePct)}٪` : "", detail: out.detail,
+        time: new Date().toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" }) };
+      const msg = a.note.includes("{") ? render(a.note, vars) : `${name}: ${describe(a, s, v, out.detail)}${a.note ? ` · ${a.note}` : ""}`;
+      fired.push({ userId: Number(a.user_id), alertId: Number(a.id), price: s?.price ?? 0, channels: a.channels, msg: out.secret ? `${msg} · ${out.secret}` : msg, short: msg });
     }
     for (const f of fired) await c.query("INSERT INTO alert_events(user_id,alert_id,message,price) VALUES($1,$2,$3,$4)", [f.userId, f.alertId, f.msg, f.price]);
     await c.query("COMMIT");
-    // deliver after commit: a failed push never rolls back the event
-    for (const f of fired) {
-      if (f.channels.includes("push")) await pushToUser(f.userId, { title: "هشدار نماگر", body: f.msg, url: "/alerts" }).catch(() => 0);
-      if (f.channels.includes("webhook")) await deliver(f.userId, "alert", { alertId: f.alertId, message: f.msg, price: f.price }).catch(() => 0);
-    }
-    if (fired.length) console.log(new Date().toISOString(), `fired ${fired.length}`);
   } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
+  // deliver after commit: a failed send never rolls back the event
+  for (const f of fired) {
+    if (f.channels.includes("push")) await pushToUser(f.userId, { title: "هشدار نماگر", body: f.short, url: "/alerts" }).catch(() => 0);
+    if (f.channels.includes("webhook")) await deliver(f.userId, "alert", { alertId: f.alertId, message: f.msg, price: f.price }).catch(() => 0);
+    await deliverExternal(f.userId, f.alertId, f.channels, { full: f.msg, short: f.short, title: "هشدار نماگر" }).catch((e) => console.warn("deliver", e.message));
+  }
+  if (fired.length) console.log(new Date().toISOString(), `fired ${fired.length}`);
+}
+const rowOf = (a: Row, lastPrice: number | null) => ({ kind: a.kind, value: Number(a.value), repeat: a.repeat, cooldownSec: 0, expiresAt: null, lastFiredAt: null, lastPrice, params: a.params });
+function describe(a: Row, s: Snapshot | undefined, v: number, detail: string) {
+  const k = a.kind; const label = KIND_FA[k];
+  if (detail) return `${label}${PCT_DETAIL.includes(k) ? ` ${fmt(v)}٪` : k === "volume_spike" || k === "option_expiry" ? ` ${fmt(v)}` : ""} — ${detail}`;
+  const unit = k.startsWith("pct") || k.startsWith("bubble") ? "٪" : k.endsWith("flow_above") ? " میلیارد تومان" : "";
+  const now = k.startsWith("bubble") ? `حباب الان ${fmt(s?.bubblePct ?? 0)}٪` : k.endsWith("flow_above") ? `ورود پول حقیقی ${fmt((s?.netIndividual ?? 0) / 1e9)} میلیارد تومان` : `قیمت ${fmt(s?.price ?? 0)}`;
+  const val = k.startsWith("queue") || k.startsWith("limit") ? "" : k === "in_range" ? ` ${fmt(Math.min(v, Number(a.params.hi)))} تا ${fmt(Math.max(v, Number(a.params.hi)))}` : ` ${fmt(v)}${unit}`;
+  return `${label}${val} — ${now}`;
 }
 
 const once = process.argv.includes("--once");

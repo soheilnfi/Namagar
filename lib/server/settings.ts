@@ -15,6 +15,7 @@ export const SETTINGS = {
   market: { tseOpen: "08:45", tseClose: "12:40", tseDays: [6, 0, 1, 2, 3], holidays: [] as string[] },
   maintenance: { enabled: false, message: "در حال به‌روزرسانی هستیم؛ تا دقایقی دیگر برمی‌گردیم.", readOnly: true },
   support: { email: "", telegram: "", phone: "", hours: "شنبه تا چهارشنبه، ۹ تا ۱۷", slaHours: 24 },
+  alerts: { smsDailyCap: 10, callDailyCap: 3, emailDailyCap: 50, messengerDailyCap: 300, minCooldownMin: 1 },
   site: { name: "", tagline: "", disclaimer: "نماگر ابزار تحلیل است. هیچ عدد یا نمودار این سایت توصیه‌ی خرید یا فروش نیست." },
 } as const satisfies Record<string, Record<string, unknown>>;
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T extends readonly (infer U)[] ? Widen<U>[] : { -readonly [K in keyof T]: Widen<T[K]> };

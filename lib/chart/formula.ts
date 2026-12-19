@@ -45,3 +45,5 @@ export function evalFormula(n: Node, series: Record<string, Candle[]>): Candle[]
   }
   return out;
 }
+/** Evaluate on single values (e.g. latest prices for alerts). */
+export function evalNode(n: Node, values: Record<string, number>): number { return ev(n, (s) => values[s] ?? NaN); }

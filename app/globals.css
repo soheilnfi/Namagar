@@ -481,3 +481,6 @@ table.t th.num, table.t td.num { text-align: end; }
 .adm-toast { position: fixed; bottom: 20px; inset-inline-start: 50%; transform: translateX(50%); z-index: 100; padding: 10px 18px; border-radius: 8px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 .adm-toast.ok { background: var(--up); color: #fff; } .adm-toast.err { background: var(--down); color: #fff; }
 @media (max-width: 900px) { .admin, .adm-split { grid-template-columns: 1fr; } .adm-side { position: static; grid-auto-flow: column; overflow-x: auto; } }
+/* alerts: channel panel buttons */
+.alert-ch button.pill { background: var(--panel2); }
+.alert-ch button.pill:hover { background: var(--hover); }

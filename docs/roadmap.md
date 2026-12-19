@@ -127,3 +127,15 @@ Roles: admin (everything), support (users read, tickets, FAQ, health), finance (
 - [x] Data health: provider success rate and latency, worker heartbeats, candle freshness per symbol, database and process stats
 - [x] Finance: payment list with filters, monthly revenue by plan, sales by plan/period, CSV for Excel, manual refund record
 - [x] Public status page `/status` with incidents
+
+## Completing the spec — alerts (§8)
+- [x] Price: crossing, entering a range, daily %, TSE limit up/down; ratios and spreads of assets as formula symbols (`=SEKKEH/GERAM18`)
+- [x] Technical: any library indicator against a value or against price (crossing or above/below, chosen timeframe, once per bar); touching a trend line drawn on the chart (⏰ on the selected line); candle patterns; alerts from your own scripts (`alert()` on the last bar)
+- [x] Board: buy/sell queue, individual money in/out, abnormal volume (× 20-day average)
+- [x] Events: new Codal letters (optional keyword filter), option expiry in N days
+- [x] Cross-market: gold bubble, price spread between two sources of one symbol, Binance funding rate
+- [x] Portfolio: total profit/loss %, loss on one holding, overweight holding
+- [x] Management: groups, pause/resume, duplicate, custom message with `{name} {symbol} {price} {value} {change} {time} {detail}`, quiet hours (Tehran time; only in-app then), amounts hidden from SMS/messengers unless the user opts in
+- [x] Channels: in-app, browser push, webhook, email (verified address; minimal SMTP client), Telegram and Bale bots (one-time `/start` code), Eitaa (user's own eitaayar token, verified by a code), SMS and voice call (verified phone); daily caps per channel set in the admin panel; every send logged in `alert_deliveries`
+- [ ] Needs keys from the owner: SMTP account, Telegram and Bale bot tokens, Kavenegar (SMS and TTS call)
+- [ ] Halted / reopened symbol alert: waits for a reliable halt flag in the TSE feed
