@@ -41,7 +41,7 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
   return (
     <div className="multi">
       <header className="topbar">
-        <a className="brand" href="/">نماگر</a>
+        <a className="brand" href="/market">نماگر</a>
         <span className="muted">چند چارت</span><span className="sep" />
         {GRIDS.map((g) => <button key={g.g} className={`tb-btn ${L.grid === g.g ? "on" : ""}`} onClick={() => update({ ...L, grid: g.g })} title={`${g.n} چارت`}>{g.g === "2v" ? "2↕" : g.g}</button>)}
         <span className="sep" />
