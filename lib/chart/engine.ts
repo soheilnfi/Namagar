@@ -16,7 +16,7 @@ export const DARK: Theme = {
   cross: "#8b8b90", labelBg: "#2c2c31", draw: "#2962ff",
 };
 export const LIGHT: Theme = {
-  bg: "#ffffff", grid: "#f1efea", text: "#1a1a1a", axisText: "#3a3a3a", border: "#e6e2da",
+  bg: "#ffffff", grid: "#eff1f4", text: "#1a1c20", axisText: "#3a3d44", border: "#e3e6eb",
   up: "#089981", down: "#f23645", upVol: "rgba(8,153,129,.3)", downVol: "rgba(242,54,69,.3)",
   cross: "#9598a1", labelBg: "#131722", draw: "#2962ff",
 };
@@ -134,6 +134,12 @@ export class ChartEngine {
   setCrosshairTime(t: number | null) { this.extCross = t; this.request(); }
   fit() { this.spacing = NON_TIME.includes(this.type) ? 14 : 8; this.offset = 8; this.priceLock = null; this.request(); }
   /** Scroll so time t is at the right edge (replay, go-to-date). */
+  /** Fit the bars from time `t` (or all bars) into the plot width. */
+  showSince(t: number | null) {
+    const n = this.view.length; if (!n) return;
+    const from = t == null ? 0 : Math.max(0, Math.min(n - 1, this.tToIdx(t)));
+    const bars = n - from + 4; this.spacing = Math.max(1.5, Math.min(60, (this.plotW - 16) / bars)); this.offset = 4; this.priceLock = null; this.request();
+  }
   goTo(t: number) { const i = this.tToIdx(t); this.offset = this.view.length - 1 - i + 8; this.request(); }
   request() { cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(() => this.draw()); }
   /** PNG of the current chart. */

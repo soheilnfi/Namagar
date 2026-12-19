@@ -12,6 +12,7 @@ import { DEFAULT_PREFS, fmtCompact, fmtDateTime, fmtNum, fmtPct, fmtTime, normal
 import { Icon } from "./icons";
 import { IndicatorPicker, ParamsEditor, IRAN_INDICATORS, type Template } from "./chart/IndicatorPicker";
 import { WatchPanel } from "./chart/WatchPanel";
+import SideCards from "./chart/SideCards";
 
 type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null };
 const TF_FA: Record<Timeframe, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1D": "1D", "1W": "1W" };
@@ -50,6 +51,15 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const [prefs, setPrefs] = useLocal<Prefs>("ng.prefs", DEFAULT_PREFS);
   const [tfPref, setTf] = useLocal<Timeframe>("ng.tf", "1D");
   const tf: Timeframe = inst.timeframes && !inst.timeframes.includes(tfPref) ? inst.timeframes[0] : tfPref;
+  // range buttons under the chart: pick a sensible timeframe, then fit that span once the data is in
+  const [range, setRange] = useState<string | null>(null); const pendingRange = useRef<{ since: number | null } | null>(null);
+  const pickRange = (k: string) => {
+    const r = RANGES.find((x) => x.k === k)!; const now = Date.now() / 1000;
+    const since = r.k === "ALL" ? null : r.k === "YTD" ? Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000 : now - r.sec;
+    const want = inst.timeframes && !inst.timeframes.includes(r.tf) ? (inst.timeframes.includes("1D") ? "1D" : inst.timeframes[0]) : r.tf;
+    setRange(k);
+    if (want === tf) engine.current?.showSince(since); else { pendingRange.current = { since }; setTf(want); }
+  };
   const [type, setType] = useLocal<ChartType>("ng.type", "candles");
   const [box, setBox] = useLocal("ng.box", 0);
   const [overlays, setOverlays] = useLocal<Overlay[]>("ng.overlays", [{ id: "ema20", kind: "ema", period: 20, color: OVERLAY_COLORS[1] }]);
@@ -124,7 +134,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         const r = await fetch(`/api/candles?symbol=${enc}&tf=${tf}&limit=${full ? 1000 : 5}`);
         const j = await r.json(); if (!r.ok) throw new Error(j.error);
         if (dead) return;
-        if (full) { fullRef.current = j.candles; engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); }
+        if (full) { fullRef.current = j.candles; engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); if (pendingRange.current) { engine.current?.showSince(pendingRange.current.since); pendingRange.current = null; } }
         else if (!replayRef.current) for (const c of j.candles) engine.current?.update(c);
         setErr(null);
       } catch (e) { if (!dead) setErr((e as Error).message); }
@@ -447,6 +457,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             </div>
           )}
 
+          <div className="rangebar" onClick={(e) => e.stopPropagation()}>{RANGES.map((r) => <button key={r.k} className={range === r.k ? "on" : ""} onClick={() => pickRange(r.k)}>{r.fa}</button>)}</div>
           <div className="scalebar" onClick={(e) => e.stopPropagation()}>
             <button className={scaleMode === "percent" ? "on" : ""} title="مقیاس درصدی" onClick={() => setScaleMode(scaleMode === "percent" ? "price" : "percent")}>%</button>
             <button className={scaleMode === "indexed" ? "on" : ""} title="شاخص‌شده به ۱۰۰" onClick={() => setScaleMode(scaleMode === "indexed" ? "price" : "indexed")}>100</button>
@@ -492,16 +503,14 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
 
         <div className="gutter" />
 
-        <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
-          onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
-          <div className="details">
-            <div className="muted">{inst.nameFa} · {MARKET_FA[inst.market]} · {inst.quote === "IRT" ? "تومان" : inst.quote}</div>
-            <div className="big ltr" style={{ textAlign: "right" }}>{last ? P(last.c) : "…"}</div>
-            {q && <div className={q.changePct >= 0 ? "up" : "down"}>{fmtPct(q.changePct, prefs)} <span className="muted">امروز</span></div>}
+        <div className="sidecol">
+          <SideCards inst={inst} prefs={prefs} price={q?.last ?? last?.c ?? null} changePct={q?.changePct ?? null} change={q ? q.last - q.last / (1 + q.changePct / 100) : null} asOf={series?.asOf ?? null} fmt={P} />
+          <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
+            onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
             {events.filter((e) => e.kind === "codal").slice(-3).reverse().map((e, k) => <a key={k} className="ev-link" href={e.url} target="_blank" rel="noopener noreferrer nofollow">کدال · {e.label}</a>)}
             <p className="disclaimer">نماگر ابزار تحلیل است. هیچ عدد یا نمودار این صفحه توصیه‌ی خرید یا فروش نیست.</p>
-          </div>
-        </WatchPanel>
+          </WatchPanel>
+        </div>
       </div>
 
       <footer className="status">
@@ -509,7 +518,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <span>منبع: <span className="ltr">{series?.source ?? "—"}</span></span>
         <span>آخرین به‌روزرسانی: {series ? fmtDateTime(series.asOf, prefs) : "—"}</span>
         <span className="hide-sm">وقت تهران</span>
-        <span style={{ flex: 1 }} />
+        <NewsTicker symbol={inst.symbol} />
         <span className="hide-sm">{tool !== "cursor" ? `${toolFa}: ${TOOL_POINTS[tool as TT] > 50 ? "کلیک کنید و با دوبار کلیک تمام کنید" : `${TOOL_POINTS[tool as TT]} نقطه را کلیک کنید`} · Esc لغو` : "چرخ ماوس بزرگ‌نمایی · کشیدن محور قیمت برای کشش · دوبار کلیک بازنشانی"}</span>
       </footer>
 
@@ -568,4 +577,25 @@ function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instr
       </div>
     </div>
   );
+}
+
+const RANGES: { k: string; fa: string; sec: number; tf: Timeframe }[] = [
+  { k: "1D", fa: "۱ روز", sec: 86400, tf: "5m" }, { k: "5D", fa: "۵ روز", sec: 5 * 86400, tf: "15m" }, { k: "1M", fa: "۱ ماه", sec: 30 * 86400, tf: "1h" },
+  { k: "3M", fa: "۳ ماه", sec: 91 * 86400, tf: "4h" }, { k: "6M", fa: "۶ ماه", sec: 182 * 86400, tf: "1D" }, { k: "YTD", fa: "امسال", sec: 0, tf: "1D" },
+  { k: "1Y", fa: "۱ سال", sec: 365 * 86400, tf: "1D" }, { k: "5Y", fa: "۵ سال", sec: 5 * 365 * 86400, tf: "1W" }, { k: "ALL", fa: "همه", sec: 0, tf: "1W" },
+];
+
+/** Scrolling headlines in the status bar: this symbol's news first, then the market's. */
+function NewsTicker({ symbol }: { symbol: string }) {
+  const [items, setItems] = useState<{ id: number; title: string; link: string }[]>([]);
+  useEffect(() => {
+    const load = async () => {
+      const get = (q: string) => fetch(`/api/news?limit=8${q}`).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => j.items ?? []).catch(() => []);
+      const own = symbol.startsWith("=") ? [] : await get(`&symbol=${encodeURIComponent(symbol)}`); const all = await get("");
+      const seen = new Set<number>(); setItems([...own, ...all].filter((x: { id: number }) => !seen.has(x.id) && seen.add(x.id)).slice(0, 10));
+    };
+    load(); const id = setInterval(load, 300_000); return () => clearInterval(id);
+  }, [symbol]);
+  if (!items.length) return <span style={{ flex: 1 }} />;
+  return <span className="ticker"><b>خبر</b><span className="ticker-track"><span className="ticker-move">{[...items, ...items].map((n, i) => <a key={i} href={n.link} target="_blank" rel="noopener nofollow">{n.title}</a>)}</span></span></span>;
 }
