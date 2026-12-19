@@ -86,6 +86,12 @@ export default function Settings() {
       </div>
       <p className="muted" style={{ fontSize: 12 }}>«غریبه» کسی است که شما را دنبال نمی‌کند. پیوند به سایت‌های خارج از فهرست مجاز در پیام خصوصی پذیرفته نمی‌شود.</p>
     </Section>
+    <Section title="فرصت‌های شغلی (صفحه‌ی همکاری با ما)" actions={<Save k="careers" />}>
+      <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>هر خط یک موقعیت: عنوان | تیم | نوع همکاری | توضیح
+        <textarea rows={5} value={(s.careers.roles as { title: string; team: string; type: string; desc: string }[]).map((r) => [r.title, r.team, r.type, r.desc].join(" | ")).join("\n")}
+          onChange={(e) => set("careers", "roles", e.target.value.split("\n").map((l) => { const [title = "", team = "", type = "", ...d] = l.split("|").map((x) => x.trim()); return { title, team, type, desc: d.join(" | ") }; }).filter((r) => r.title))} /></label>
+      <p className="muted" style={{ fontSize: 12 }}>خالی بماند تا صفحه بگوید موقعیت بازی نیست و فقط فرم درخواست عمومی نمایش داده شود.</p>
+    </Section>
     <Section title="منابع خبر (RSS)" actions={<Save k="news" />}>
       <div className="adm-form">
         <Switch on={!!s.news.enabled} onChange={(v) => set("news", "enabled", v)} label="دریافت خبر فعال" />

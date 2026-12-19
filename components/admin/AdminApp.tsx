@@ -7,14 +7,15 @@ import Symbols from "./Symbols";
 import Settings from "./Settings";
 import { Banners, Pages, Faqs } from "./Content";
 import Tickets, { Canned } from "./Tickets";
+import Leads, { EconCalendar } from "./Leads";
 import Health from "./Health";
 import Finance from "./Finance";
 import { Err, Section, Toaster, useApi, when } from "./ui";
 
 const TABS: { id: string; fa: string; area: string }[] = [
-  { id: "dashboard", fa: "داشبورد", area: "dashboard" }, { id: "users", fa: "کاربران", area: "users" }, { id: "tickets", fa: "پشتیبانی", area: "tickets" },
+  { id: "dashboard", fa: "داشبورد", area: "dashboard" }, { id: "users", fa: "کاربران", area: "users" }, { id: "tickets", fa: "پشتیبانی", area: "tickets" }, { id: "leads", fa: "درخواست‌های سایت", area: "tickets" },
   { id: "finance", fa: "گزارش مالی", area: "finance" }, { id: "plans", fa: "پلن‌ها و تخفیف", area: "plans" }, { id: "symbols", fa: "نمادها", area: "symbols" },
-  { id: "settings", fa: "تنظیمات و فیچرها", area: "settings" }, { id: "content", fa: "بنرها و صفحه‌ها", area: "content" }, { id: "faq", fa: "سؤالات متداول", area: "faq" },
+  { id: "settings", fa: "تنظیمات و فیچرها", area: "settings" }, { id: "content", fa: "بنرها و صفحه‌ها", area: "content" }, { id: "faq", fa: "سؤالات متداول", area: "faq" }, { id: "calendar", fa: "تقویم اقتصادی", area: "content" },
   { id: "health", fa: "سلامت داده و وضعیت", area: "health" }, { id: "log", fa: "گزارش فعالیت", area: "log" },
 ];
 
@@ -37,6 +38,8 @@ export default function AdminApp({ areas, role, roleFa }: { areas: string[]; rol
       <div className="adm-main trade">
         {tab === "dashboard" && <Dashboard go={go} />}
         {tab === "users" && <Users key={userId ?? 0} initial={userId} canWrite={areas.includes("usersWrite")} plans={plans} />}
+        {tab === "leads" && <Leads />}
+        {tab === "calendar" && <EconCalendar />}
         {tab === "tickets" && <><Tickets openUser={(id) => { if (areas.includes("users")) { setUserId(id); go("users"); } }} /><Canned /></>}
         {tab === "finance" && <Finance plans={plans} />}
         {tab === "plans" && <Plans />}

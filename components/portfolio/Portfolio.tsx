@@ -1,4 +1,5 @@
 "use client";
+import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useJson, usePrefs } from "@/lib/client/usePrefs";
@@ -107,7 +108,7 @@ function Assets({ d, N, money, p, pid, reload }: { d: Detail; N: NF; money: (n: 
       <table className="t">
         <thead><tr><th>دارایی</th><th className="num">مقدار</th><th className="num">میانگین خرید</th><th className="num">قیمت روز</th><th className="num">تغییر روز</th><th className="num">ارزش</th><th className="num">وزن</th><th className="num">سود و زیان باز</th><th className="num">سود نقدی</th></tr></thead>
         <tbody>{d.rows.filter((r) => r.qty > 0).map((r) => (
-          <tr key={r.symbol}><td>{r.manual ? r.nameFa : <Link href={`/chart/${r.symbol}`}>{r.nameFa}</Link>}{r.manual && <span className="muted" style={{ fontSize: 11 }}> (دستی)</span>}</td><td className="num">{N(r.qty)}</td><td className="num">{N(r.avgCost)}</td><td className="num">{N(r.last)}</td>
+          <tr key={r.symbol}><td><span className="sym-cell"><SymbolIcon symbol={r.manual ? r.symbol.slice(2) : r.symbol} name={r.nameFa} market={r.market} size={22} />{r.manual ? r.nameFa : <Link href={`/symbols/${r.symbol}`}>{r.nameFa}</Link>}</span>{r.manual && <span className="muted" style={{ fontSize: 11 }}> (دستی)</span>}</td><td className="num">{N(r.qty)}</td><td className="num">{N(r.avgCost)}</td><td className="num">{N(r.last)}</td>
             <td className="num"><Pct v={r.dayChangePct} N={N} /></td><td className="num">{money(r.value)}</td><td className="num">{total ? `${N((r.value / total) * 100, 1)}٪` : "—"}</td>
             <td className={`num ${r.unrealized >= 0 ? "up" : "down"}`}>{money(r.unrealized)}</td><td className="num">{r.incomeToman ? money(r.incomeToman) : "—"}</td></tr>))}
           {!d.rows.some((r) => r.qty > 0) && <tr><td colSpan={9} className="muted">هنوز دارایی‌ای ثبت نشده. از زبانه‌ی «معاملات» یا «ورود فایل» شروع کنید.</td></tr>}

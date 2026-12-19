@@ -1,4 +1,5 @@
 "use client";
+import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Instrument, Quote } from "@/lib/market/types";
 import { MARKET_FA } from "@/lib/market/instruments";
@@ -81,7 +82,7 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
       <div className="wl-list">
         {sorted.map((it) => { const s = it.symbol; const qq = quotes[s]; const ins = instruments.find((i) => i.symbol === s); return (
           <div key={s} className={`wl-row ${s === current ? "sel" : ""}`} onClick={() => onPick(s)} style={it.color ? { boxShadow: `inset 3px 0 0 ${it.color}` } : undefined} title={it.note}>
-            <span><span className="ltr" style={{ fontWeight: 600 }}>{s}</span>{it.note && <span className="muted" title={it.note}> ✎</span>}<br /><span className="muted" style={{ fontSize: 10 }}>{ins ? MARKET_FA[ins.market] : ""}</span></span>
+            <span className="sym-cell"><SymbolIcon symbol={s} name={ins?.nameFa} market={ins?.market} size={22} /><span style={{ minWidth: 0 }}><span className="ltr" style={{ fontWeight: 600 }}>{s.replace(/^TSE_/, "")}</span>{it.note && <span className="muted" title={it.note}> ✎</span>}<br /><span className="muted" style={{ fontSize: 10 }}>{ins ? (ins.market === "stock" ? ins.nameFa.split(" — ")[0] : MARKET_FA[ins.market]) : ""}</span></span></span>
             <span className="ltr" style={{ textAlign: "left" }}>{qq ? fmtNum(qq.last, prefs, ins && qq.last >= 1000 ? Math.min(ins.decimals, 2) : undefined) : "…"}</span>
             <span style={{ textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span className="wl-act">

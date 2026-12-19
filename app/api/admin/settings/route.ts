@@ -18,6 +18,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
   widgets: z.object({ enabled: z.boolean(), domains: z.array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i)).max(100) }),
   social: z.object({ dmStrangerPerDay: z.number().int().min(0).max(100), dmPerHour: z.number().int().min(1).max(1000), roomPerMinute: z.number().int().min(1).max(60) }),
   news: z.object({ enabled: z.boolean(), feeds: z.array(z.object({ name: z.string().min(1).max(40), url: z.string().url().regex(/^https:\/\//) })).max(40) }),
+  careers: z.object({ roles: z.array(z.object({ title: z.string().min(2).max(80), team: z.string().max(40), type: z.string().max(40), desc: z.string().max(1500) })).max(30) }),
   site: z.object({ name: z.string().max(40), tagline: z.string().max(120), disclaimer: z.string().max(500) }),
   banners: z.array(z.object({ id: z.string().max(40), text: z.string().min(1).max(300), link: z.string().max(300).regex(/^(\/|https:\/\/)/).optional().or(z.literal("")),
     kind: z.enum(["info", "warn", "promo"]), audience: z.enum(["all", "guests", "users", "free", "paid"]), starts: z.string().optional().or(z.literal("")), ends: z.string().optional().or(z.literal("")), dismissible: z.boolean() })).max(20),

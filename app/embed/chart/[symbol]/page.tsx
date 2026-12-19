@@ -1,3 +1,4 @@
+import SymbolIcon from "@/components/SymbolIcon";
 import { getSeries } from "@/lib/market/registry";
 import { findInstrument } from "@/lib/market/instruments";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
@@ -17,7 +18,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const c = s?.candles ?? []; const last = c[c.length - 1]; const first = c[0];
   const ch = last && first ? ((last.c - first.c) / first.c) * 100 : 0;
   return <Frame t={t} refresh={tf === "1D" || tf === "1W" ? 300 : 60}>
-    <div className="emb-head"><b>{inst.nameFa}</b><span className="muted" dir="ltr">{inst.symbol} · {tf}</span><span style={{ flex: 1 }} />
+    <div className="emb-head"><SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={20} /><b>{inst.nameFa}</b><span className="muted" dir="ltr">{inst.symbol} · {tf}</span><span style={{ flex: 1 }} />
       {last && <><b>{nf(last.c, decOf(last.c, inst.decimals))}</b><span className={ch >= 0 ? "up" : "down"} dir="ltr">{ch >= 0 ? "+" : ""}{nf(ch, 2)}٪</span></>}</div>
     <div className="emb-chart"><MiniChart candles={c} type={type} /></div>
     <div className="emb-foot"><span className="muted">{s ? `منبع: ${s.source}` : "دیتا در دسترس نیست"}</span><Credit symbol={inst.symbol} /></div>

@@ -9,6 +9,7 @@ import { staffMember } from "@/lib/server/admin";
 import { userPlan } from "@/lib/billing/server";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import Banners from "./Banners";
+import Rail from "./Rail";
 
 export const NAV: NavGroup[] = [
   { fa: "محصولات", items: [
@@ -38,8 +39,23 @@ export const NAV: NavGroup[] = [
     { href: "/rules", fa: "قواعد انتشار", sub: "چه چیزی مجاز نیست" },
   ] },
   { fa: "بیشتر", items: [
+    { href: "/help", fa: "مرکز راهنما", sub: "پاسخ پرسش‌ها" },
+    { href: "/downloads", fa: "دانلودها", sub: "نصب وب‌اپ و ربات‌ها" },
+    { href: "/business", fa: "برای کسب‌وکارها", sub: "سفیدبرچسب، API، ویجت" },
     { href: "/pricing", fa: "اشتراک", sub: "پلن‌ها و امکانات" },
-    { href: "/developers", fa: "API برای توسعه‌دهندگان", sub: "کلید API و وب‌هوک" },
+    { href: "/news", fa: "اخبار", sub: "خبرهای بازار با برچسب نماد" },
+    { href: "/calendar", fa: "تقویم اقتصادی", sub: "رویدادهای مهم پیش رو" },
+    { href: "/widgets", fa: "همه‌ی ویجت‌ها", sub: "برای سایت شما" },
+    { href: "/developers", fa: "API و مستندات", sub: "کلید API و وب‌هوک" },
+    { href: "/brokers", fa: "اتصال کارگزاری", sub: "سفارش از روی چارت" },
+    { href: "/partners", fa: "برنامه‌ی همکاری", sub: "دعوت دوستان، اشتراک هدیه" },
+    { href: "/education", fa: "برنامه‌ی آموزشی", sub: "برای دانشگاه و مدرس" },
+    { href: "/advertising", fa: "تبلیغات", sub: "جایگاه‌های تبلیغاتی" },
+    { href: "/about", fa: "درباره‌ی ما", sub: "" },
+    { href: "/blog", fa: "وبلاگ و اخبار نماگر", sub: "" },
+    { href: "/careers", fa: "فرصت‌های شغلی", sub: "" },
+    { href: "/media-kit", fa: "کیت رسانه", sub: "" },
+    { href: "/accessibility", fa: "بیانیه‌ی دسترس‌پذیری", sub: "" },
   ] },
 ];
 
@@ -63,6 +79,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
       </header>
       <Banners items={[...(maint.enabled ? [{ id: "maintenance", text: maint.message, kind: "warn" as const, dismissible: false }] : []), ...shown]} />
       <main className="shell-main">{children}</main>
+      <Rail nav={nav} user={!!user} />
       <footer className="shell-foot">
         <nav className="foot-links">{pages.map((p) => <Link key={p.slug} href={`/p/${p.slug}`}>{p.title}</Link>)}{features.support && <Link href="/support">پشتیبانی و سؤالات متداول</Link>}<Link href="/status">وضعیت سرویس</Link></nav>
         {site.disclaimer || `${brand.name} ابزار تحلیل است و هیچ عدد یا نمودار آن توصیه‌ی خرید یا فروش نیست.`} قیمت‌های بازار آزاد برآوردی‌اند.

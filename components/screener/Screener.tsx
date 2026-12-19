@@ -1,4 +1,5 @@
 "use client";
+import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { METRICS, PRESETS, CATEGORIES, isGroup, type Cond, type Group, type Metric } from "@/lib/screener/eval";
@@ -215,8 +216,8 @@ export default function Screener() {
   );
 }
 function SymCell({ r }: { r: Row }) {
-  return r.board ? <><Link href={r.board}><b>{r.nameFa.split(" — ")[0]}</b></Link><div className="muted" style={{ fontSize: 11 }}>{r.nameFa.split(" — ")[1]}</div></>
-    : <><Link href={`/chart/${r.symbol}`}><b>{r.nameFa}</b></Link><div className="muted" style={{ fontSize: 11 }}>{MARKET_FA[r.market]}</div></>;
+  return <span className="sym-cell"><SymbolIcon symbol={r.symbol} name={r.nameFa} market={r.market} size={26} /><span>{r.board ? <><Link href={r.board}><b>{r.nameFa.split(" — ")[0]}</b></Link><div className="muted" style={{ fontSize: 11 }}>{r.nameFa.split(" — ")[1]}</div></>
+    : <><Link href={`/symbols/${r.symbol}`}><b>{r.nameFa}</b></Link><div className="muted" style={{ fontSize: 11 }}>{MARKET_FA[r.market]}</div></>}</span></span>;
 }
 function SharedBox({ s, p, onCopy, onRate, onComment, onClose }: { s: Shared; p: ReturnType<typeof usePrefs>; onCopy: () => void; onRate: (n: number) => void; onComment: (b: string) => void; onClose: () => void }) {
   const [c, setC] = useState("");

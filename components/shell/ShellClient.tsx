@@ -3,49 +3,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import NotificationBell from "./NotificationBell";
+import SearchOverlay from "./SearchOverlay";
 
 export type NavGroup = { fa: string; items: { href: string; fa: string; sub?: string }[] };
-const KIND_FA: Record<string, string> = { stock: "بورس", crypto: "رمزارز", gold: "طلا", fx: "ارز", index: "شاخص" };
 
 function setTheme(t: "dark" | "light") {
   document.documentElement.dataset.theme = t;
   try { const p = JSON.parse(localStorage.getItem("ng.prefs") || "{}"); localStorage.setItem("ng.prefs", JSON.stringify({ ...p, theme: t })); } catch {}
-}
-
-function Search() {
-  const [q, setQ] = useState(""); const [res, setRes] = useState<{ label: string; sub: string; href: string; kind: string }[]>([]); const [act, setAct] = useState(0); const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLInputElement>(null); const router = useRouter();
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !(e.target as HTMLElement).closest("input,textarea"))) { e.preventDefault(); ref.current?.focus(); } };
-    addEventListener("keydown", k); return () => removeEventListener("keydown", k);
-  }, []);
-  useEffect(() => {
-    if (!q.trim()) { setRes([]); return; }
-    const c = new AbortController(); const t = setTimeout(() => fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: c.signal }).then((r) => r.json()).then((r) => { setRes(r); setAct(0); }).catch(() => 0), 150);
-    return () => { clearTimeout(t); c.abort(); };
-  }, [q]);
-  const go = (href: string) => { setOpen(false); setQ(""); ref.current?.blur(); router.push(href); };
-  return (
-    <div className="hsearch">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><path fill="currentColor" d="M12.3 11.3a6 6 0 1 0-1 1l4 4 1-1-4-4ZM7.5 12a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z" /></svg>
-      <input ref={ref} value={q} placeholder="جستجوی نماد" aria-label="جستجوی نماد" onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setAct((a) => Math.min(res.length - 1, a + 1)); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setAct((a) => Math.max(0, a - 1)); }
-          else if (e.key === "Enter" && res[act]) go(res[act].href);
-          else if (e.key === "Escape") ref.current?.blur();
-        }} />
-      {open && res.length > 0 && (
-        <div className="hsearch-pop">
-          {res.map((r, i) => (
-            <button key={r.href} className={i === act ? "act" : ""} onMouseDown={(e) => { e.preventDefault(); go(r.href); }} onMouseEnter={() => setAct(i)}>
-              <b>{r.label}</b><span className="muted">{r.sub}</span><span className="chip">{KIND_FA[r.kind] ?? r.kind}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { displayName: string; staff?: boolean } | null }) {
@@ -58,13 +22,13 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
   const toggle = () => { const t = theme === "dark" ? "light" : "dark"; setT(t); setTheme(t); };
   return (
     <>
-      <Search />
+      <SearchOverlay />
       <nav className="hnav" onClick={(e) => e.stopPropagation()}>
         {nav.map((g) => (
           <div key={g.fa} className={`hnav-g ${g.items.some((i) => isOn(i.href)) ? "on" : ""}`} onMouseEnter={() => setOpen(g.fa)} onMouseLeave={() => setOpen(null)}>
             <button aria-expanded={open === g.fa} onClick={() => setOpen(open === g.fa ? null : g.fa)}>{g.fa}</button>
             {open === g.fa && (
-              <div className="hnav-pop">
+              <div className={`hnav-pop ${g.items.length > 10 ? "wide" : ""}`}>
                 {g.items.map((i) => <Link key={i.href} href={i.href} className={isOn(i.href) ? "on" : ""}><b>{i.fa}</b>{i.sub && <span>{i.sub}</span>}</Link>)}
               </div>
             )}

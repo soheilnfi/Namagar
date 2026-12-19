@@ -20,6 +20,7 @@ export const SETTINGS = {
   widgets: { enabled: true, domains: [] as string[] },
   social: { dmStrangerPerDay: 5, dmPerHour: 60, roomPerMinute: 6 },
   news: { feeds: [] as { name: string; url: string }[], enabled: true },
+  careers: { roles: [] as { title: string; team: string; type: string; desc: string }[] },
   site: { name: "", tagline: "", disclaimer: "نماگر ابزار تحلیل است. هیچ عدد یا نمودار این سایت توصیه‌ی خرید یا فروش نیست." },
 } as const satisfies Record<string, Record<string, unknown>>;
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T extends readonly (infer U)[] ? Widen<U>[] : { -readonly [K in keyof T]: Widen<T[K]> };

@@ -1,4 +1,5 @@
 "use client";
+import SymbolIcon from "@/components/SymbolIcon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -81,7 +82,7 @@ export default function MarketWatch() {
               <thead><tr><th>نماد</th>{COLS.map((c) => <th key={c.k} className="num click" style={{ cursor: "pointer" }} onClick={() => setSort({ k: c.k, d: sort.k === c.k ? (sort.d === 1 ? -1 : 1) : -1 })}>{c.fa}{sort.k === c.k ? (sort.d === -1 ? " ▼" : " ▲") : ""}</th>)}</tr></thead>
               <tbody>{rows.slice(0, limit).map((r) => (
                 <tr key={r.c} className="click" onClick={() => router.push(`/symbol/${r.c}`)}>
-                  <td><Link href={`/symbol/${r.c}`} style={{ fontWeight: 700 }}>{r.s}</Link>{r.q === 1 && <span className="pill up" style={{ marginInlineStart: 6 }}>صف خرید</span>}{r.q === -1 && <span className="pill down" style={{ marginInlineStart: 6 }}>صف فروش</span>}<div className="muted" style={{ fontSize: 11 }}>{r.n}</div></td>
+                  <td><Link href={`/symbol/${r.c}`} className="sym-cell" style={{ fontWeight: 700 }}><SymbolIcon symbol={`TSE_${r.c}`} name={r.s} market="stock" size={20} />{r.s}</Link>{r.q === 1 && <span className="pill up" style={{ marginInlineStart: 6 }}>صف خرید</span>}{r.q === -1 && <span className="pill down" style={{ marginInlineStart: 6 }}>صف فروش</span>}<div className="muted" style={{ fontSize: 11 }}>{r.n}</div></td>
                   {COLS.map((c) => { const v = r[c.k] as number | null; const col = (c.f === "p" || c.k === "net") && v != null ? (v >= 0 ? "up" : "down") : c.k === "bp" && v != null ? (v >= 1 ? "up" : "down") : ""; return <td key={c.k} className={`num ${col}`}>{N(v, c.f)}</td>; })}
                 </tr>))}</tbody>
             </table>
