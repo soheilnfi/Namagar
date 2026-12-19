@@ -7,6 +7,8 @@ import { wallex } from "./providers/wallex";
 import { tgju } from "./providers/tgju";
 import { tsetmc } from "./providers/tsetmc";
 import { saveCandles, loadCandles } from "../server/candleStore";
+import { recordProvider } from "../server/health";
+import { syncInstruments } from "./instrumentsServer";
 
 const PROVIDERS: Record<string, Provider> = { binance, nobitex, wallex, tgju, tsetmc };
 const cache = new Map<string, { at: number; v: SeriesResult }>();
@@ -17,6 +19,7 @@ const EOD_TTL = 10 * 60_000;
 
 /** Tries each source in order; a dead source falls through to the next (spec §2). */
 export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Promise<SeriesResult> {
+  await syncInstruments();
   const inst = findInstrument(symbol);
   if (!inst) throw new Error("unknown symbol");
   if (inst.timeframes && !inst.timeframes.includes(tf)) throw new Error("timeframe not available for this symbol");
@@ -27,17 +30,18 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
   for (const src of inst.sources) {
     const p = PROVIDERS[src.provider];
     if (!p) continue;
+    const t0 = Date.now();
     try {
       const candles = await p.candles(src.ticker, tf, limit);
       if (!candles.length) throw new Error("empty");
-      (health[p.id] ??= {}).lastOk = Date.now();
+      (health[p.id] ??= {}).lastOk = Date.now(); recordProvider(p.id, true, Date.now() - t0);
       const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: inst.timeframes ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) };
       cache.set(key, { at: Date.now(), v });
       saveCandles(inst.symbol, tf, candles, p.id).catch((e) => console.error("candle archive", e.message));
       return v;
     } catch (e) {
       errors.push(`${src.provider}: ${(e as Error).message}`);
-      (health[src.provider] ??= {}).lastError = { at: Date.now(), message: (e as Error).message };
+      (health[src.provider] ??= {}).lastError = { at: Date.now(), message: (e as Error).message }; recordProvider(src.provider, false, Date.now() - t0, (e as Error).message);
     }
   }
   if (hit) return hit.v; // stale beats nothing; asOf tells the user how old

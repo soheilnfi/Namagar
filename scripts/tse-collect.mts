@@ -2,6 +2,7 @@
 // traded stock every 30 s, so the board can show queue speed and order behaviour. Keeps 7 days.
 // Run as its own process: `npm run tse-collect` (needs an Iranian IP, like every tsetmc call).
 import { db } from "../lib/server/db.ts";
+import { beat } from "../lib/server/health.ts";
 import { watch, marketOpen } from "../lib/tse/server.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +24,7 @@ async function tick() {
 
 const once = process.argv.includes("--once");
 do {
-  try { await tick(); } catch (e) { console.error(new Date().toISOString(), "tse-collect", (e as Error).message); }
+  try { await tick(); await beat("tse-collect", true, null, 60); } catch (e) { console.error(new Date().toISOString(), "tse-collect", (e as Error).message); await beat("tse-collect", false, (e as Error).message, 60); }
   if (!once) await sleep(30_000);
 } while (!once);
 await db.end(); process.exit(0);

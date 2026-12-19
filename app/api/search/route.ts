@@ -1,3 +1,4 @@
+import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { NextRequest, NextResponse } from "next/server";
 import { INSTRUMENTS } from "@/lib/market/instruments";
 import { watch } from "@/lib/tse/server";
@@ -6,6 +7,7 @@ import { limited, ip } from "@/lib/server/http";
 
 /** Header search: curated instruments plus Tehran stocks and funds by ticker or name. */
 export async function GET(req: NextRequest) {
+  await syncInstruments();
   if (limited(`search:${ip(req)}`, 120, 60_000)) return NextResponse.json([], { status: 429 });
   const q = normalizeFa((req.nextUrl.searchParams.get("q") || "").trim()).slice(0, 30); if (!q) return NextResponse.json([]);
   const up = q.toUpperCase();

@@ -1,3 +1,4 @@
+import { syncInstruments } from "../market/instrumentsServer";
 // Read-only tools the model may call. None of them can trade, send messages or change an account; the
 // only user data reachable is the caller's own watchlist symbols (enforced here, not by prompt).
 // Every number the assistant quotes should come from these results, not from the model's memory.
@@ -32,6 +33,7 @@ async function tseRow(sym: string) {
 }
 
 export async function runTool(name: string, args: Record<string, unknown>, ctx: { userId: number; sources: Source[] }): Promise<string> {
+  await syncInstruments();
   const sym = String(args.symbol ?? "").slice(0, 40);
   try {
     switch (name) {

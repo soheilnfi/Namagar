@@ -2,6 +2,7 @@
 // Run as its own process: `npm run alerts`. Single instance; uses row locks so a
 // second copy would not double-fire.
 import { db } from "../lib/server/db.ts";
+import { beat } from "../lib/server/health.ts";
 import { snapshots } from "../lib/alerts/snapshot.ts";
 import { shouldFire, KIND_FA, type AlertKind } from "../lib/alerts/eval.ts";
 import { pushToUser } from "../lib/server/push.ts";
@@ -49,7 +50,7 @@ async function tick() {
 
 const once = process.argv.includes("--once");
 do {
-  try { await tick(); } catch (e) { console.error(new Date().toISOString(), "alerts tick", (e as Error).message); }
+  try { await tick(); await beat("alerts", true, null, 10); } catch (e) { console.error(new Date().toISOString(), "alerts tick", (e as Error).message); await beat("alerts", false, (e as Error).message, 10); }
   if (!once) await sleep(10_000);
 } while (!once);
 await db.end(); process.exit(0);

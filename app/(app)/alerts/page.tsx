@@ -1,3 +1,4 @@
+import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/server/auth";
 import AlertsPage from "@/components/alerts/AlertsPage";
@@ -6,6 +7,7 @@ import { watch } from "@/lib/tse/server";
 export const metadata = { title: "هشدارها | نماگر" };
 const isTse = (i: { sources: { provider: string }[] }) => i.sources.some((x) => x.provider === "tsetmc");
 export default async function Page({ searchParams }: { searchParams: Promise<{ symbol?: string }> }) {
+  await syncInstruments();
   if (!(await currentUser())) redirect("/login?next=/alerts");
   const sym = (await searchParams).symbol?.toUpperCase();
   const list = INSTRUMENTS.map((i) => ({ symbol: i.symbol, nameFa: i.nameFa, tse: isTse(i) }));

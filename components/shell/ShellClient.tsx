@@ -48,7 +48,7 @@ function Search() {
   );
 }
 
-export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { displayName: string } | null }) {
+export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { displayName: string; staff?: boolean } | null }) {
   const path = usePathname(); const router = useRouter();
   const [open, setOpen] = useState<string | null>(null); const [theme, setT] = useState<"dark" | "light">("dark"); const [drawer, setDrawer] = useState(false);
   useEffect(() => { try { const p = JSON.parse(localStorage.getItem("ng.prefs") || "{}"); if (p.theme) { document.documentElement.dataset.theme = p.theme; setT(p.theme); } } catch {} }, []);
@@ -84,7 +84,9 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
             {open === "me" && (
               <div className="hnav-pop end">
                 <div className="pop-head">{user.displayName}</div>
+                {user.staff && <Link href="/admin"><b>پنل مدیریت</b></Link>}
                 <Link href="/account"><b>حساب و امنیت</b></Link>
+                <Link href="/support"><b>پشتیبانی</b></Link>
                 <Link href="/profile"><b>پروفایل عمومی</b></Link>
                 <Link href="/ideas?feed=saved"><b>تحلیل‌های ذخیره‌شده</b></Link>
                 <Link href="/portfolio"><b>پرتفوی</b></Link>

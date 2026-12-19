@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { shouldFire, type AlertRow } from "@/lib/alerts/eval";
-import { priceToman } from "@/lib/billing/plans";
+import { priceOf, DEFAULT_PLANS } from "@/lib/billing/plans";
+const PER = [{ months: 1, fa: "", discount: 0 }, { months: 3, fa: "", discount: 0.1 }, { months: 12, fa: "", discount: 0.2 }];
+const priceToman = (p: string, m: number) => priceOf(DEFAULT_PLANS, PER, p, m);
+const monthly = (id: string) => DEFAULT_PLANS.find((x) => x.id === id)!.monthlyToman;
 
 const base: AlertRow = { kind: "cross_above", value: 100, repeat: false, cooldownSec: 60, expiresAt: null, lastFiredAt: null, lastPrice: 99 };
 describe("alerts", () => {
@@ -39,7 +42,7 @@ describe("subscription expiry", () => {
   });
   it("upgrade converts unused value pro-rata", () => {
     const cur = { plan: "basic" as const, expiresAt: new Date(now.getTime() + 30 * day) };
-    const days = (newExpiry(now, cur, "pro", 1).getTime() - now.getTime()) / day;
+    const days = (newExpiry(now, cur, "pro", 1, monthly).getTime() - now.getTime()) / day;
     expect(days).toBeCloseTo(30 + (30 * 149_000) / 349_000);
   });
 });

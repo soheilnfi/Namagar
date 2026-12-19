@@ -1,0 +1,38 @@
+// Runtime settings: feature flags, signup, referral, billing switches, market hours, maintenance, support info, banners.
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { staff, isErr } from "@/lib/server/admin";
+import { FEATURES, SETTINGS, getSetting, getRaw, putSetting, type SettingKey } from "@/lib/server/settings";
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const SCHEMAS: Record<string, z.ZodType> = {
+  features: z.object(Object.fromEntries(Object.keys(FEATURES).map((k) => [k, z.boolean()]))),
+  signup: z.object({ open: z.boolean(), requireInvite: z.boolean(), smsLogin: z.boolean() }),
+  referral: z.object({ enabled: z.boolean(), rewardDays: z.number().int().min(0).max(365), rewardPlan: z.string().max(30), firstPaymentOnly: z.boolean() }),
+  billing: z.object({ periods: z.array(z.object({ months: z.number().int().min(1).max(36), fa: z.string().max(30), discount: z.number().min(0).max(0.9) })).min(1).max(8), vatPct: z.number().min(0).max(30), gatewayOpen: z.boolean() }),
+  market: z.object({ tseOpen: hhmm, tseClose: hhmm, tseDays: z.array(z.number().int().min(0).max(6)).max(7), holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(400) }),
+  maintenance: z.object({ enabled: z.boolean(), message: z.string().max(300), readOnly: z.boolean() }),
+  support: z.object({ email: z.union([z.literal(""), z.string().email()]), telegram: z.string().max(60), phone: z.string().max(30), hours: z.string().max(100), slaHours: z.number().int().min(1).max(240) }),
+  site: z.object({ name: z.string().max(40), tagline: z.string().max(120), disclaimer: z.string().max(500) }),
+  banners: z.array(z.object({ id: z.string().max(40), text: z.string().min(1).max(300), link: z.string().max(300).regex(/^(\/|https:\/\/)/).optional().or(z.literal("")),
+    kind: z.enum(["info", "warn", "promo"]), audience: z.enum(["all", "guests", "users", "free", "paid"]), starts: z.string().optional().or(z.literal("")), ends: z.string().optional().or(z.literal("")), dismissible: z.boolean() })).max(20),
+  cannedReplies: z.array(z.object({ title: z.string().min(1).max(60), body: z.string().min(1).max(2000) })).max(50),
+};
+const AREA: Record<string, "settings" | "content" | "tickets"> = { banners: "content", cannedReplies: "tickets" };
+
+export async function GET(req: NextRequest) {
+  const one = req.nextUrl.searchParams.get("key");
+  if (one && AREA[one]) { const s = await staff(req, AREA[one]); if (isErr(s)) return s; return NextResponse.json({ value: await getRaw(one, []) }); }
+  const s = await staff(req, "settings"); if (isErr(s)) return s;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(SETTINGS)) out[k] = await getSetting(k as SettingKey);
+  out.banners = await getRaw("banners", []); out.cannedReplies = await getRaw("cannedReplies", []);
+  return NextResponse.json({ settings: out, features: FEATURES });
+}
+export async function POST(req: NextRequest) {
+  const b = await req.json().catch(() => null) as { key?: string; value?: unknown } | null;
+  const key = b?.key ?? ""; const sch = SCHEMAS[key]; if (!sch) return NextResponse.json({ error: "کلید ناشناخته" }, { status: 400 });
+  const s = await staff(req, AREA[key] ?? "settings"); if (isErr(s)) return s;
+  const p = sch.safeParse(b!.value); if (!p.success) return NextResponse.json({ error: "مقدار نامعتبر: " + (p.error.issues[0]?.path.join(".") || p.error.issues[0]?.message) }, { status: 400 });
+  await putSetting(key, p.data, s.id, s.ip); return NextResponse.json({ ok: true });
+}

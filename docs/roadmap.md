@@ -111,3 +111,19 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [x] Discount codes (percent, plans, minimum period, total and per-user limits, dates) applied server-side at checkout
 - [x] Referral links (`/r/<code>`): free days for the referrer on a referee's first payment (rules editable at runtime)
 - [x] Organisation accounts: seats, invites, roles, one subscription for all members
+
+## Completing the spec — admin panel (§19), fully runtime-editable
+Panel at `/admin` (staff roles only; 2FA required; same-origin writes; every change in the append-only `admin_log`).
+Roles: admin (everything), support (users read, tickets, FAQ, health), finance (dashboard, finance, plans), content (pages, banners, FAQ).
+- [x] Business dashboard: revenue today/month/30 d, MRR, ARPU, users and DAU/WAU/MAU, conversion, churn, daily signups and revenue, subscribers per plan, pending work
+- [x] Users: search/filter/CSV, profile with payments, sessions, security events, tickets; role, ban, grant days of any plan, cancel plan, sign out everywhere, reset 2FA, verify badge, in-app message, internal notes
+- [x] Plans and prices in the database (`plans` table, seeded once from code): price, all limits, perks, buyable/visible, order; sale periods and their discounts; VAT; gateway switch
+- [x] Discount codes with usage, discount given and revenue per code
+- [x] Symbols: rename, decimals, source order, timeframes, hide; add new symbols on any supported provider; live source test
+- [x] Market rules: TSE hours, trading days, holidays
+- [x] Feature flags for every section (menu, page and API), maintenance mode (read-only or closed) with admin/login/status always reachable
+- [x] Banners with audience (guests, users, free, paid) and schedule; static pages (`/p/<slug>`, footer links); FAQ
+- [x] Support tickets: user page `/support` (FAQ search, tickets, rating); staff queue with SLA flag, priority, assignment, internal notes, canned replies
+- [x] Data health: provider success rate and latency, worker heartbeats, candle freshness per symbol, database and process stats
+- [x] Finance: payment list with filters, monthly revenue by plan, sales by plan/period, CSV for Excel, manual refund record
+- [x] Public status page `/status` with incidents

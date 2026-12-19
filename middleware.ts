@@ -1,8 +1,27 @@
-// White-label: sections a partner turned off (BRAND_HIDE) redirect to the home page.
+// White-label sections (BRAND_HIDE), admin feature flags and maintenance mode.
+// Flags come from /api/flags (database-backed) and are cached here for 15 s per instance.
 import { NextResponse, type NextRequest } from "next/server";
+import { pathOff } from "./lib/featurePaths";
 const hidden = (process.env.BRAND_HIDE ?? "").split(",").map((s) => s.trim()).filter((s) => /^\/[\w-]+$/.test(s));
-export function middleware(req: NextRequest) {
+type Flags = { off: string[]; maintenance: { enabled: boolean; message: string; readOnly: boolean } };
+let flags: { at: number; v: Flags } | null = null; let loading: Promise<void> | null = null;
+async function load(origin: string) {
+  if (flags && Date.now() - flags.at < 15_000) return;
+  loading ??= fetch(`${origin}/api/flags`, { cache: "no-store", signal: AbortSignal.timeout(2000) }).then((r) => r.json()).then((v: Flags) => { flags = { at: Date.now(), v }; })
+    .catch(() => { flags = { at: Date.now() - 10_000, v: flags?.v ?? { off: [], maintenance: { enabled: false, message: "", readOnly: true } } }; }).finally(() => { loading = null; });
+  await loading;
+}
+// Always reachable, even in maintenance: sign-in, the admin panel and its APIs, status, flags.
+const ALWAYS = ["/api/flags", "/api/auth", "/api/admin", "/admin", "/login", "/status", "/api/health"];
+export async function middleware(req: NextRequest) {
   const p = req.nextUrl.pathname;
   if (hidden.some((h) => p === h || p.startsWith(h + "/") || p.startsWith("/api" + h))) return p.startsWith("/api") ? NextResponse.json({ error: "not available" }, { status: 404 }) : NextResponse.redirect(new URL("/", req.url));
+  if (ALWAYS.some((a) => p === a || p.startsWith(a + "/"))) return;
+  await load(req.nextUrl.origin); const f = flags?.v; if (!f) return;
+  if (pathOff(p, f.off)) return p.startsWith("/api") ? NextResponse.json({ error: "این بخش موقتاً غیرفعال است" }, { status: 503 }) : NextResponse.redirect(new URL("/?off=1", req.url));
+  if (f.maintenance.enabled) {
+    if (p.startsWith("/api")) { if (!f.maintenance.readOnly || req.method !== "GET") return NextResponse.json({ error: f.maintenance.message || "در حال به‌روزرسانی" }, { status: 503 }); }
+    else if (!f.maintenance.readOnly) return new NextResponse(`<!DOCTYPE html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>به‌روزرسانی</title><body style="font-family:system-ui;background:#131722;color:#d1d4dc;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div><h2>در حال به‌روزرسانی</h2><p>${f.maintenance.message.replace(/[<>&"]/g, "")}</p><p><a style="color:#2962ff" href="/status">وضعیت سرویس</a></p></div>`, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "300" } });
+  }
 }
 export const config = { matcher: ["/((?!_next|fonts|icon|sw).*)"] };

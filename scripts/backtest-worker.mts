@@ -3,6 +3,7 @@
 // heap cap and a wall-clock timeout. Run as its own process: `npm run backtest-worker`.
 import { Worker } from "node:worker_threads";
 import { db } from "../lib/server/db.ts";
+import { beat } from "../lib/server/health.ts";
 import { seal, open } from "../lib/server/crypto.ts";
 import { getSeries } from "../lib/market/registry.ts";
 import { compile } from "../lib/script/lang.ts";
@@ -64,7 +65,7 @@ async function tick() {
 
 const once = process.argv.includes("--once");
 do {
-  try { await tick(); } catch (e) { console.error(new Date().toISOString(), "backtest tick", (e as Error).message); }
+  try { await tick(); await beat("backtest-worker", true, null, 5); } catch (e) { console.error(new Date().toISOString(), "backtest tick", (e as Error).message); await beat("backtest-worker", false, (e as Error).message, 5); }
   await sleep(once ? 0 : 1000);
 } while (!once);
 while (running) await sleep(200);

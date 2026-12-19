@@ -7,7 +7,7 @@ const tse = (symbol: string, nameFa: string, insCode: string): Instrument =>
   ({ symbol, nameFa, market: "stock", quote: "IRT", decimals: 0, tradingHours: "tse", timeframes: EOD, sources: [{ provider: "tsetmc", ticker: insCode }] });
 
 // Free-data markets first (spec §21, phase 0). Each lists sources in priority order.
-export const INSTRUMENTS: Instrument[] = [
+export const BUILTIN: Instrument[] = [
   { symbol: "BTCUSDT", nameFa: "بیت‌کوین / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "BTCUSDT" }] },
   { symbol: "ETHUSDT", nameFa: "اتریوم / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "ETHUSDT" }] },
   { symbol: "SOLUSDT", nameFa: "سولانا / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "SOLUSDT" }] },
@@ -38,6 +38,21 @@ export const INSTRUMENTS: Instrument[] = [
   tse("KHODRO", "خودرو — ایران خودرو", "65883838195688438"),
   tse("VABEMELLAT", "وبملت — بانک ملت", "778253364357513"),
 ];
+/**
+ * Live list: the built-in symbols merged with the admin panel's overrides (instruments_admin), applied on the
+ * server by lib/market/instrumentsServer. Mutated in place so every importer sees the same list.
+ */
+export const INSTRUMENTS: Instrument[] = [...BUILTIN];
+export type InstrumentOverride = { symbol: string; data: Partial<Instrument>; enabled: boolean; position: number };
+export function applyInstrumentOverrides(rows: InstrumentOverride[]) {
+  const by = new Map(rows.map((r) => [r.symbol, r]));
+  const out: (Instrument & { pos: number })[] = [];
+  BUILTIN.forEach((b, i) => { const o = by.get(b.symbol); if (o && !o.enabled) return; out.push({ ...b, ...(o?.data ?? {}), symbol: b.symbol, pos: o?.position ?? i }); });
+  for (const r of rows) if (!BUILTIN.some((b) => b.symbol === r.symbol) && r.enabled && r.data.sources?.length && r.data.nameFa && r.data.market && r.data.quote)
+    out.push({ ...({ decimals: 0, tradingHours: "24x7" } as Partial<Instrument>), ...(r.data as Instrument), symbol: r.symbol, pos: r.position || 1000 });
+  out.sort((a, b) => a.pos - b.pos);
+  INSTRUMENTS.splice(0, INSTRUMENTS.length, ...out.map(({ pos: _p, ...i }) => i));
+}
 /** Names of TSE instruments seen in the latest market snapshot (filled by lib/tse/server). */
 export const tseNames = new Map<string, string>();
 const TSE_SYM = /^TSE_(\d{5,20})$/;

@@ -1,3 +1,4 @@
+import { settingSync } from "../server/settings";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseMarketWatch, parseClientTypeAll, parseClientHistory, parseCodal, parseOptionName, flow, type Stock, type ClientType, type ClientDay, type CodalLetter } from "./parse";
@@ -22,11 +23,15 @@ async function get<T>(url: string, sample: string, timeout = 15000): Promise<T> 
   return r.json() as Promise<T>;
 }
 
-/** Trading session 09:00–12:30 Tehran, Saturday–Wednesday. */
+/** Trading session (hours, days and holidays are set in the admin panel; default 08:45–12:40 Tehran, Saturday–Wednesday). */
 export function marketOpen(d = new Date()) {
+  const m0 = settingSync("market");
   const t = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Tehran" }));
+  const ymd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  if (!m0.tseDays.includes(t.getDay()) || m0.holidays.includes(ymd)) return false;
+  const hm = (s: string) => { const [h, m] = s.split(":").map(Number); return h * 60 + (m || 0); };
   const m = t.getHours() * 60 + t.getMinutes();
-  return t.getDay() !== 4 && t.getDay() !== 5 && m >= 8 * 60 + 45 && m <= 12 * 60 + 40;
+  return m >= hm(m0.tseOpen) && m <= hm(m0.tseClose);
 }
 
 export type Row = Stock & ClientType & ReturnType<typeof flow>;

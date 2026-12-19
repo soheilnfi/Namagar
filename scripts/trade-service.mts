@@ -1,6 +1,7 @@
 // Trade service: a separate process that alone holds TRADE_MASTER_KEY and exchange credentials.
 // Listens on 127.0.0.1 (in Docker: an internal network with no published port); every call must be signed with TRADE_SERVICE_TOKEN. Also runs the order sync,
 // conditional-order and daily-loss loops.
+import { beat } from "../lib/server/health.ts";
 import { createServer } from "node:http";
 import * as S from "../lib/trade/service";
 import { verifyRpc, OPS, type Op } from "../lib/trade/rpc";
@@ -46,7 +47,7 @@ createServer((req, res) => {
 }).listen(Number(process.env.TRADE_PORT ?? 3310), process.env.TRADE_HOST ?? "127.0.0.1", () => console.log(`trade service on ${process.env.TRADE_HOST ?? "127.0.0.1"}:${process.env.TRADE_PORT ?? 3310}`));
 
 // loops: never overlap with themselves
-const loop = (name: string, ms: number, fn: () => Promise<unknown>) => { let busy = false; setInterval(async () => { if (busy) return; busy = true; try { await fn(); } catch (e) { console.warn(name, (e as Error).message); } finally { busy = false; } }, ms); };
+const loop = (name: string, ms: number, fn: () => Promise<unknown>) => { let busy = false; setInterval(async () => { if (busy) return; busy = true; try { await fn(); await beat(`trade-${name}`, true, null, Math.ceil(ms / 1000)); } catch (e) { console.warn(name, (e as Error).message); await beat(`trade-${name}`, false, (e as Error).message, Math.ceil(ms / 1000)); } finally { busy = false; } }, ms); };
 loop("sync", 4000, S.syncOrders);
 loop("conditionals", 3000, S.runConditionals);
 loop("daily-loss", 60_000, S.checkDailyLoss);

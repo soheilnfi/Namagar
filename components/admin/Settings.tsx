@@ -1,0 +1,72 @@
+"use client";
+import { useEffect, useState } from "react";
+import { act, Err, Num, Section, Switch, useApi } from "./ui";
+
+type S = Record<string, Record<string, unknown>>;
+const DAYS = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
+
+export default function Settings() {
+  const { data, error, reload } = useApi<{ settings: S; features: Record<string, string> }>("/api/admin/settings");
+  const [s, setS] = useState<S | null>(null); useEffect(() => { if (data) setS(structuredClone(data.settings)); }, [data]);
+  if (!data || !s) return <Err e={error} />;
+  const set = (k: string, f: string, v: unknown) => setS({ ...s, [k]: { ...s[k], [f]: v } });
+  const save = (k: string) => act("/api/admin/settings", { key: k, value: s[k] }, "ذخیره شد", reload);
+  const changed = (k: string) => JSON.stringify(s[k]) !== JSON.stringify(data.settings[k]);
+  const Save = ({ k }: { k: string }) => <button className="btn sm primary" disabled={!changed(k)} onClick={() => save(k)}>ذخیره</button>;
+  const f = s.features as Record<string, boolean>; const m = s.market as { tseOpen: string; tseClose: string; tseDays: number[]; holidays: string[] };
+  return <>
+    <Section title="فیچرفلگ‌ها: روشن و خاموش کردن بخش‌ها" actions={<Save k="features" />}>
+      <p className="muted" style={{ fontSize: 13 }}>بخش خاموش از منو حذف می‌شود، صفحه‌اش به خانه برمی‌گردد و API آن پاسخ ۵۰۳ می‌دهد. اثر تا ۱۵ ثانیه.</p>
+      <div className="adm-flags">{Object.entries(data.features).map(([k, label]) => <Switch key={k} on={!!f[k]} onChange={(v) => set("features", k, v)} label={label} />)}</div>
+    </Section>
+    <Section title="حالت به‌روزرسانی (Maintenance)" actions={<Save k="maintenance" />}>
+      <div className="adm-form">
+        <Switch on={!!s.maintenance.enabled} onChange={(v) => set("maintenance", "enabled", v)} label="فعال" />
+        <Switch on={!!s.maintenance.readOnly} onChange={(v) => set("maintenance", "readOnly", v)} label="فقط‌خواندنی (سایت باز، ثبت تغییرات بسته)" />
+        <label style={{ gridColumn: "1/-1" }}>پیام<input value={String(s.maintenance.message)} onChange={(e) => set("maintenance", "message", e.target.value)} maxLength={300} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>ورود، پنل مدیریت و صفحه‌ی وضعیت همیشه در دسترس می‌مانند.</p>
+    </Section>
+    <Section title="ثبت‌نام و ورود" actions={<Save k="signup" />}>
+      <div className="adm-form">
+        <Switch on={!!s.signup.open} onChange={(v) => set("signup", "open", v)} label="ثبت‌نام باز است" />
+        <Switch on={!!s.signup.smsLogin} onChange={(v) => set("signup", "smsLogin", v)} label="ورود با پیامک" />
+      </div>
+    </Section>
+    <Section title="معرفی دوستان" actions={<Save k="referral" />}>
+      <div className="adm-form">
+        <Switch on={!!s.referral.enabled} onChange={(v) => set("referral", "enabled", v)} label="فعال" />
+        <label>روز هدیه برای معرف<Num value={Number(s.referral.rewardDays)} max={365} onChange={(v) => set("referral", "rewardDays", v)} width={80} /></label>
+        <label>پلن هدیه (اگر معرف اشتراک ندارد)<input value={String(s.referral.rewardPlan)} onChange={(e) => set("referral", "rewardPlan", e.target.value)} dir="ltr" style={{ width: 120 }} /></label>
+        <Switch on={!!s.referral.firstPaymentOnly} onChange={(v) => set("referral", "firstPaymentOnly", v)} label="فقط برای اولین خرید دوست" />
+      </div>
+    </Section>
+    <Section title="پرداخت" actions={<Save k="billing" />}>
+      <div className="adm-form">
+        <Switch on={!!s.billing.gatewayOpen} onChange={(v) => set("billing", "gatewayOpen", v)} label="خرید اشتراک باز است" />
+        <label>مالیات بر ارزش افزوده (٪)<Num value={Number(s.billing.vatPct)} max={30} onChange={(v) => set("billing", "vatPct", v)} width={80} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>دوره‌ها و تخفیف دوره‌ای در بخش «پلن‌ها» ویرایش می‌شوند.</p>
+    </Section>
+    <Section title="قوانین بازار بورس تهران" actions={<Save k="market" />}>
+      <div className="adm-form">
+        <label>شروع معاملات<input type="time" value={m.tseOpen} onChange={(e) => set("market", "tseOpen", e.target.value)} /></label>
+        <label>پایان معاملات<input type="time" value={m.tseClose} onChange={(e) => set("market", "tseClose", e.target.value)} /></label>
+        <label style={{ gridColumn: "1/-1" }}>روزهای باز<span className="row">{[6, 0, 1, 2, 3, 4, 5].map((d) => <label key={d} className="row" style={{ gap: 4 }}><input type="checkbox" checked={m.tseDays.includes(d)} onChange={(e) => set("market", "tseDays", e.target.checked ? [...m.tseDays, d] : m.tseDays.filter((x) => x !== d))} />{DAYS[d]}</label>)}</span></label>
+        <label style={{ gridColumn: "1/-1" }}>تعطیلات رسمی (هر خط یک تاریخ میلادی YYYY-MM-DD)<textarea rows={4} dir="ltr" value={m.holidays.join("\n")} onChange={(e) => set("market", "holidays", e.target.value.split(/\s+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)))} /></label>
+      </div>
+    </Section>
+    <Section title="اطلاعات پشتیبانی" actions={<Save k="support" />}>
+      <div className="adm-form">
+        <label>ایمیل<input value={String(s.support.email)} onChange={(e) => set("support", "email", e.target.value)} dir="ltr" /></label>
+        <label>تلگرام<input value={String(s.support.telegram)} onChange={(e) => set("support", "telegram", e.target.value)} dir="ltr" /></label>
+        <label>تلفن<input value={String(s.support.phone)} onChange={(e) => set("support", "phone", e.target.value)} dir="ltr" /></label>
+        <label>ساعت کاری<input value={String(s.support.hours)} onChange={(e) => set("support", "hours", e.target.value)} /></label>
+        <label>زمان پاسخ‌گویی تعهدی (ساعت)<Num value={Number(s.support.slaHours)} min={1} max={240} onChange={(v) => set("support", "slaHours", v)} width={80} /></label>
+      </div>
+    </Section>
+    <Section title="متن‌های سایت" actions={<Save k="site" />}>
+      <div className="adm-form"><label style={{ gridColumn: "1/-1" }}>سلب مسئولیت پانویس<textarea rows={2} value={String(s.site.disclaimer)} onChange={(e) => set("site", "disclaimer", e.target.value)} maxLength={500} /></label></div>
+    </Section>
+  </>;
+}

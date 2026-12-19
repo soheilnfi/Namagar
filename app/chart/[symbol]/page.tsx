@@ -1,3 +1,4 @@
+import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { notFound } from "next/navigation";
 import { findInstrument, INSTRUMENTS } from "@/lib/market/instruments";
 import { currentUser } from "@/lib/server/auth";
@@ -17,10 +18,12 @@ function resolve(raw: string): Instrument | undefined {
   } catch { return undefined; }
 }
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
+  await syncInstruments();
   const i = resolve((await params).symbol);
   return { title: i ? `${i.symbol} — ${i.nameFa} | نماگر` : "نماگر" };
 }
 export default async function ChartPage({ params }: { params: Promise<{ symbol: string }> }) {
+  await syncInstruments();
   const inst = resolve((await params).symbol);
   if (!inst) notFound();
   const user = await currentUser();

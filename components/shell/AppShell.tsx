@@ -2,6 +2,13 @@ import Link from "next/link";
 import { currentUser } from "@/lib/server/auth";
 import ShellClient, { type NavGroup } from "./ShellClient";
 import { brand } from "@/lib/brand";
+import { db } from "@/lib/server/db";
+import { activeBanners, getSetting } from "@/lib/server/settings";
+import { FEATURE_PATHS, pathOff } from "@/lib/featurePaths";
+import { staffMember } from "@/lib/server/admin";
+import { userPlan } from "@/lib/billing/server";
+import { syncInstruments } from "@/lib/market/instrumentsServer";
+import Banners from "./Banners";
 
 export const NAV: NavGroup[] = [
   { fa: "محصولات", items: [
@@ -36,14 +43,27 @@ export const NAV: NavGroup[] = [
 
 export default async function AppShell({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  await syncInstruments();
+  const [features, maint, banners, pages, isStaff, plan, site] = await Promise.all([
+    getSetting("features"), getSetting("maintenance"), activeBanners(),
+    db.query("SELECT slug, title FROM pages WHERE published AND in_footer ORDER BY position, slug").then((r) => r.rows as { slug: string; title: string }[]).catch(() => []),
+    user ? staffMember().then((x) => !!x) : false, user ? userPlan(user.id) : null, getSetting("site"),
+  ]);
+  const off = Object.entries(features).filter(([, on]) => !on).flatMap(([k]) => FEATURE_PATHS[k] ?? []);
+  const paid = !!plan && !!plan.expiresAt;
+  const shown = banners.filter((b) => b.audience === "all" || (b.audience === "guests" && !user) || (b.audience === "users" && !!user) || (b.audience === "free" && !!user && !paid) || (b.audience === "paid" && paid));
+  const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !brand.hidden.some((h) => i.href === h || i.href.startsWith(h + "/")) && !pathOff(i.href.split("?")[0].replace(/\/[A-Z0-9_]+$/, ""), off)) })).filter((g) => g.items.length);
   return (
     <div className="shell">
       <header className="shell-top">
         <Link href="/" className="brand" style={{ color: "var(--text)" }}>{brand.logo ? <img src={brand.logo} alt="" width={26} height={26} /> : <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="var(--accent)" /><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}{brand.name}</Link>
-        <ShellClient nav={NAV.map((g) => ({ ...g, items: g.items.filter((i) => !brand.hidden.some((h) => i.href === h || i.href.startsWith(h + "/"))) })).filter((g) => g.items.length)} user={user ? { displayName: user.displayName } : null} />
+        <ShellClient nav={nav} user={user ? { displayName: user.displayName, staff: isStaff } : null} />
       </header>
+      <Banners items={[...(maint.enabled ? [{ id: "maintenance", text: maint.message, kind: "warn" as const, dismissible: false }] : []), ...shown]} />
       <main className="shell-main">{children}</main>
-      <footer className="shell-foot">{brand.name} ابزار تحلیل است و هیچ عدد یا نمودار آن توصیه‌ی خرید یا فروش نیست. قیمت‌های بازار آزاد برآوردی‌اند.
+      <footer className="shell-foot">
+        <nav className="foot-links">{pages.map((p) => <Link key={p.slug} href={`/p/${p.slug}`}>{p.title}</Link>)}{features.support && <Link href="/support">پشتیبانی و سؤالات متداول</Link>}<Link href="/status">وضعیت سرویس</Link></nav>
+        {site.disclaimer || `${brand.name} ابزار تحلیل است و هیچ عدد یا نمودار آن توصیه‌ی خرید یا فروش نیست.`} قیمت‌های بازار آزاد برآوردی‌اند.
         {brand.operator && <div>ارائه‌دهنده: {brand.operator}{brand.support && <> · پشتیبانی: {brand.support}</>}</div>}
         {brand.poweredBy && <div className="muted">با فناوری نماگر</div>}</footer>
     </div>

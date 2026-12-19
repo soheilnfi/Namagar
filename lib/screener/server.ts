@@ -1,3 +1,4 @@
+import { syncInstruments } from "../market/instrumentsServer";
 import { INSTRUMENTS } from "../market/instruments";
 import { getSeries } from "../market/registry";
 import { computeMetrics, tseMetrics, type Metrics } from "./eval";
@@ -10,6 +11,7 @@ export type Row = { symbol: string; nameFa: string; market: string; m: Metrics; 
 let cache: { at: number; rows: Row[] } | null = null;
 let building: Promise<Row[]> | null = null;
 export async function universe(): Promise<Row[]> {
+  await syncInstruments();
   if (cache && Date.now() - cache.at < 60_000) return cache.rows;
   building ??= (async () => {
     const gold = await snapshots(GOLD_ITEMS.map((g) => g.symbol)).catch(() => new Map());
