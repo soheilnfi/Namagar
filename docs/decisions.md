@@ -26,3 +26,4 @@
 24. **Bond yields only where the terms are stated**: YTM needs maturity and coupon; we read them from the instrument name and compute nothing when either is missing (government مرابحه names carry no coupon). Current yield needs only the coupon.
 25. **Order-behaviour figures are arithmetic on public snapshots** (large order = added volume ≥ 5× the previous snapshot's median level; withdrawn = first-level drop beyond traded volume). The UI says they describe the book, not who placed orders.
 26. **Margin is the TSE rule's shape with editable coefficients** (A, B, C are set per underlying by the exchange); shown as an estimate to check with the broker.
+27. **TSE charts are back-adjusted** by tsetmc's adjustment list (factor adjusted/raw for every bar before each event, volume scaled inversely), as Iranian charting tools do by default. If the list is unreachable the chart shows unadjusted bars rather than failing.

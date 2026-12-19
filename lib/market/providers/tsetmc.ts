@@ -1,7 +1,9 @@
 import type { Candle, Provider } from "../types";
 import { aggregate } from "./nobitex";
+import { parseAdjust, applyAdjust, type Adjust } from "../../tse/extra";
 
-// Tehran Stock Exchange end-of-day bars (adjusted is not applied here).
+// Tehran Stock Exchange end-of-day bars, back-adjusted for dividends and capital increases
+// (tsetmc's own adjustment list), the way Iranian charting tools show them by default.
 // tsetmc only answers from Iranian IPs; untested outside Iran.
 type Row = { dEven: number; priceFirst: number; priceMax: number; priceMin: number; pClosing: number; qTotTran5J: number };
 export function parseTsetmc(rows: Row[]): Candle[] {
@@ -12,6 +14,14 @@ export function parseTsetmc(rows: Row[]): Candle[] {
     })
     .filter((c) => c.c > 0)
     .sort((a, b) => a.t - b.t);
+}
+
+const adjCache = new Map<string, { at: number; v: Adjust[] }>();
+async function adjustments(base: string, insCode: string): Promise<Adjust[]> {
+  const h = adjCache.get(insCode); if (h && Date.now() - h.at < 6 * 3600_000) return h.v;
+  const r = await fetch(`${base}/api/ClosingPrice/GetPriceAdjustList/${encodeURIComponent(insCode)}`, { signal: AbortSignal.timeout(10000), cache: "no-store", headers: { "User-Agent": "Mozilla/5.0 (Namagar)" } });
+  if (!r.ok) throw new Error(`tsetmc adjust ${r.status}`);
+  const v = parseAdjust(await r.json()); if (adjCache.size > 2000) adjCache.clear(); adjCache.set(insCode, { at: Date.now(), v }); return v;
 }
 
 export const tsetmc: Provider = {
@@ -26,7 +36,9 @@ export const tsetmc: Provider = {
     if (!r.ok) throw new Error(`tsetmc ${r.status}`);
     const j = (await r.json()) as { closingPriceDaily: Row[] };
     // prices in rial → toman
-    let c = parseTsetmc(j.closingPriceDaily || []).map((k) => ({ ...k, o: k.o / 10, h: k.h / 10, l: k.l / 10, c: k.c / 10 }));
+    // an unreachable adjustment list leaves bars unadjusted rather than failing the chart
+    const adj = await adjustments(base, insCode).catch(() => []);
+    let c = applyAdjust(parseTsetmc(j.closingPriceDaily || []), adj).map((k) => ({ ...k, o: k.o / 10, h: k.h / 10, l: k.l / 10, c: k.c / 10 }));
     if (tf === "1W") c = aggregate(c, 604800);
     return c.slice(-limit);
   },

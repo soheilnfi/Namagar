@@ -125,3 +125,29 @@ export function parseBonds(j: { marketwatch: MwRow[] }, now = Date.now()): Bond[
     };
   });
 }
+
+// ---------- price adjustment and capital changes ----------
+// Field names as served by GetPriceAdjustList / GetInstrumentShareChange (seen 2026-12-19).
+export type Adjust = { date: number; adjusted: number; raw: number }; // date: yyyymmdd (Gregorian)
+export function parseAdjust(j: { priceAdjust?: Record<string, unknown>[] }): Adjust[] {
+  return (j.priceAdjust ?? []).map((a) => ({ date: Number(a.dEven), adjusted: Number(a.pClosing), raw: Number(a.pClosingNotAdjusted) }))
+    .filter((a) => a.date > 0 && a.adjusted > 0 && a.raw > 0).sort((a, b) => a.date - b.date);
+}
+/** Back-adjust daily bars for dividends and capital increases: every bar before an event is scaled by
+ *  adjusted/raw of that event (factors multiply across events). Volume is scaled inversely. */
+export function applyAdjust<T extends { t: number; o: number; h: number; l: number; c: number; v: number }>(bars: T[], adj: Adjust[]): T[] {
+  if (!adj.length) return bars;
+  const ymd = (t: number) => { const d = new Date(t * 1000); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+  return bars.map((b) => {
+    const day = ymd(b.t); let f = 1;
+    for (const a of adj) if (day < a.date) f *= a.adjusted / a.raw;
+    return f === 1 ? b : { ...b, o: b.o * f, h: b.h * f, l: b.l * f, c: b.c * f, v: b.v / f };
+  });
+}
+export type ShareChange = { date: string; before: number; after: number; pct: number };
+export function parseShareChanges(j: { instrumentShareChange?: Record<string, unknown>[] }): ShareChange[] {
+  return (j.instrumentShareChange ?? []).map((x) => {
+    const d = String(x.dEven); const before = Number(x.numberOfShareOld), after = Number(x.numberOfShareNew);
+    return { date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, before, after, pct: before ? (after / before - 1) * 100 : 0 };
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}

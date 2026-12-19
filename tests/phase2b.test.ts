@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { parseFunds, parseBonds, bondMaturity, bondCoupon, ytm, parseShareholders, parseIndices, parseIndexIntraday, parseInstrumentInfo, parseTrades, largeTrades, fundKind } from "../lib/tse/extra";
+import { parseFunds, parseBonds, bondMaturity, bondCoupon, ytm, parseShareholders, parseIndices, parseIndexIntraday, parseInstrumentInfo, parseTrades, largeTrades, fundKind, parseAdjust, applyAdjust, parseShareChanges } from "../lib/tse/extra";
 import { extractDatasource, sheetGrid, keyFigures, monthlySales, dcf, type Datasource } from "../lib/tse/fundamental";
 import { queueSeries, queueSpeed, bookEvents, type Snap } from "../lib/tse/intraday";
 import { binomial, bs, shortMargin } from "../lib/options/bs";
@@ -136,5 +136,23 @@ describe("TSE alerts and screener", () => {
     tseNames.set("123456789", "تست — شرکت تست");
     const i = findInstrument("tse_123456789")!; expect(i.symbol).toBe("TSE_123456789"); expect(i.nameFa).toBe("تست — شرکت تست");
     expect(tseCode("TSE_123456789")).toBe("123456789"); expect(findInstrument("TSE_12")).toBeUndefined();
+  });
+});
+
+describe("price adjustment", () => {
+  // values as returned for فولاد on 2026-12-19 (GetPriceAdjustList / GetInstrumentShareChange)
+  const adj = parseAdjust({ priceAdjust: [{ dEven: 20260803, pClosing: 2549, pClosingNotAdjusted: 2604 }, { dEven: 20250804, pClosing: 2580, pClosingNotAdjusted: 2860 }] });
+  const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000;
+  const bar = (t: number, c: number) => ({ t, o: c, h: c, l: c, c, v: 1000 });
+  it("scales bars before each event; later bars untouched", () => {
+    const out = applyAdjust([bar(day(2025, 1, 1), 3000), bar(day(2026, 1, 1), 2700), bar(day(2026, 8, 3), 2560), bar(day(2026, 12, 1), 6000)], adj);
+    expect(out[0].c).toBeCloseTo(3000 * (2549 / 2604) * (2580 / 2860), 6); // before both events
+    expect(out[1].c).toBeCloseTo(2700 * (2549 / 2604), 6);                 // between them
+    expect(out[2].c).toBe(2560); expect(out[3].c).toBe(6000);              // on/after the last event
+    expect(out[1].v).toBeCloseTo(1000 / (2549 / 2604), 6);
+  });
+  it("capital changes", () => {
+    const c = parseShareChanges({ instrumentShareChange: [{ dEven: 20250312, numberOfShareNew: 1.5e12, numberOfShareOld: 1.08e12 }, { dEven: 20260330, numberOfShareNew: 1.935e12, numberOfShareOld: 1.5e12 }] });
+    expect(c[0].date).toBe("2026-03-30"); expect(c[0].pct).toBeCloseTo(29, 6);
   });
 });

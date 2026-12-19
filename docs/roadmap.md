@@ -40,8 +40,10 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [x] Fundamentals (board tab): latest ن-۱۰ statements from Codal (income, balance sheet, cash flow; only the embedded JSON literal is parsed), key figures and ratios, monthly sales from ن-۳۰, two-stage DCF calculator, sector peers
 - [x] Options: Black-Scholes and CRR binomial (European, and American for comparison), IV smile per expiry, short-option margin in the TSE formula shape with editable A/B/C, saved strategies (encrypted like portfolios)
 - [x] Any TSE instrument is addressable as `TSE_<insCode>` (chart, watchlist, portfolio, alerts); screener covers every traded stock (P/E, traded value, individual money flow, buyer power, queue); alerts for buy/sell queue and money flow
-- [ ] Verify live on the Iranian server during a trading session (only recorded data tested so far)
-- [ ] Not available from public sources: order-book depth beyond 5 levels, block-trade feed, IPO calendar, contract adjustments, futures, macro series — need a data contract or another provider
+- [x] TSE charts back-adjusted for dividends and capital increases (tsetmc adjustment list); capital-increase history on the board
+- [ ] Verify live during a trading session on Namagar's own Iranian server (not chosen yet; only recorded data tested so far — trade-by-trade especially, which was empty in the recording)
+- [ ] Not available from public sources: order-book depth beyond 5 levels, block-trade feed, IPO calendar, option contract adjustments, futures, macro series — need a data contract or another provider
+- [ ] General-meeting calendar and dividends from Codal (ن-۵۰/ن-۵۲): the search filter by letter type could not be confirmed; needs the new server to explore
 - [ ] Fund type is guessed from the name; bond coupons/maturities not in the name need the prospectus (ifb.ir) — another source
 - [ ] Data contract for live/real-time TSE feed (spec §20)
 

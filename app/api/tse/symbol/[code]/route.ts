@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { watch, clientHistory, codal, shareholders, instrumentInfo } from "@/lib/tse/server";
+import { watch, clientHistory, codal, shareholders, instrumentInfo, capitalChanges } from "@/lib/tse/server";
 import { guardBulk } from "@/lib/tse/guard";
 import { bad } from "@/lib/server/http";
 import { tseSymbol } from "@/lib/market/instruments";
@@ -13,6 +13,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
     const s = await watch(); const r = s.byCode.get(code);
     if (!r) return bad("نماد پیدا نشد", 404);
     const [hist, letters, holders, info] = await Promise.all([clientHistory(code).catch(() => []), codal(r.symbol).catch(() => []), shareholders(code).catch(() => []), instrumentInfo(code).catch(() => null)]);
-    return NextResponse.json({ at: s.at, row: r, history: hist, codal: letters.slice(0, 20), chart: tseSymbol(code), holders, info });
+    const capital = await capitalChanges(code).catch(() => []);
+    return NextResponse.json({ at: s.at, row: r, history: hist, codal: letters.slice(0, 20), chart: tseSymbol(code), holders, info, capital });
   } catch (e) { return bad(`دیتای نماد در دسترس نیست (${(e as Error).message})`, 502); }
 }

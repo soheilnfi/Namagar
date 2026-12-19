@@ -5,12 +5,12 @@ import Intraday from "./Intraday";
 import Fundamental from "./Fundamental";
 import MiniChart from "@/components/MiniChart";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
-import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime } from "@/lib/fmt";
+import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime, fmtTime } from "@/lib/fmt";
 import type { Row } from "@/lib/tse/server";
 import type { ClientDay, CodalLetter } from "@/lib/tse/parse";
-import type { Holder, InstrumentInfo } from "@/lib/tse/extra";
+import type { Holder, InstrumentInfo, ShareChange } from "@/lib/tse/extra";
 
-type D = { at: number; row: Row; history: ClientDay[]; codal: CodalLetter[]; chart: string | null; holders: Holder[]; info: InstrumentInfo | null };
+type D = { at: number; row: Row; history: ClientDay[]; codal: CodalLetter[]; chart: string | null; holders: Holder[]; info: InstrumentInfo | null; capital?: ShareChange[] };
 const on = { background: "var(--accent)", color: "#fff" };
 
 export default function SymbolBoard({ code }: { code: string }) {
@@ -103,6 +103,10 @@ export default function SymbolBoard({ code }: { code: string }) {
         {data.holders.length === 0 ? <div className="muted">فهرستی منتشر نشده است.</div> : <table className="t"><thead><tr><th>سهامدار</th><th className="num">درصد</th><th className="num">سهم</th><th className="num">تغییر</th></tr></thead>
           <tbody>{data.holders.map((h, i) => <tr key={i}><td>{h.name}</td><td className="num">{N(h.pct, 2)}</td><td className="num">{C(h.shares)}</td><td className={`num ${h.change > 0 ? "up" : h.change < 0 ? "down" : ""}`}>{h.change ? C(h.change) : "—"}</td></tr>)}</tbody></table>}
         <p className="note">سهامداران بالای ۱٪ طبق آخرین فهرست بورس.</p>
+        {!!data.capital?.length && <><h2 style={{ marginTop: 16 }}>افزایش سرمایه</h2>
+          <table className="t"><thead><tr><th>تاریخ</th><th className="num">تعداد سهام قبل</th><th className="num">بعد</th><th className="num">افزایش</th></tr></thead>
+            <tbody>{data.capital.slice(0, 8).map((c) => <tr key={c.date}><td>{fmtTime(Date.parse(c.date) / 1000, p, false)}</td><td className="num">{C(c.before)}</td><td className="num">{C(c.after)}</td><td className="num up">{N(c.pct, 0)}٪</td></tr>)}</tbody></table>
+          <p className="note">قیمت‌های چارت این نماد برای افزایش سرمایه و سود نقدی تعدیل شده‌اند.</p></>}
       </div>
       <div className="panel">
         <h2>آخرین اطلاعیه‌های کدال</h2>

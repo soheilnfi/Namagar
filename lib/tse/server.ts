@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseMarketWatch, parseClientTypeAll, parseClientHistory, parseCodal, parseOptionName, flow, type Stock, type ClientType, type ClientDay, type CodalLetter } from "./parse";
 import { jalaliToGregorian } from "./jalali";
+import { parseShareChanges, type ShareChange } from "./extra";
 import { parseShareholders, parseInstrumentInfo, parseIndices, parseIndexIntraday, parseTrades, parseFunds, parseBonds, type Holder, type InstrumentInfo, type IndexRow, type Trade, type Fund, type Bond } from "./extra";
 import { extractDatasource, sheetGrid, monthlySales, type Datasource, type Statements } from "./fundamental";
 import { tseNames } from "../market/instruments";
@@ -136,6 +137,9 @@ const holdersC = cached<Holder[]>(() => 6 * 3600_000);
 export const shareholders = (code: string) => holdersC(code, async () => parseShareholders(await get(`${BASE}/api/Shareholder/GetInstrumentShareHolderLast/${code}`, `shareholders-${sampleCode(code)}.json`)));
 const infoC = cached<InstrumentInfo>(() => 3600_000);
 export const instrumentInfo = (code: string) => infoC(code, async () => parseInstrumentInfo(await get(`${BASE}/api/Instrument/GetInstrumentInfo/${code}`, `instrument-${sampleCode(code)}.json`)));
+const capC = cached<ShareChange[]>(() => 24 * 3600_000);
+/** Capital increases (share-count changes), newest first. No recorded sample: empty in TSE_SAMPLE mode. */
+export const capitalChanges = (code: string) => capC(code, async () => SAMPLE ? [] : parseShareChanges(await get(`${BASE}/api/Instrument/GetInstrumentShareChange/${code}`, "")));
 const tradesC = cached<Trade[]>(() => live());
 /** Today's trades, newest first (tsetmc publishes these per symbol). */
 export const trades = (code: string) => tradesC(code, async () => parseTrades(await get<{ trade?: Record<string, unknown>[] }>(`${BASE}/api/Trade/GetTrade/${code}`, `trades-${sampleCode(code)}.json`).catch((e) => { if (SAMPLE) return { trade: [] }; throw e; })));
