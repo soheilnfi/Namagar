@@ -8,3 +8,5 @@ public/fonts/*.ttf
 .claude/settings.local.json
 dist
 .env.production
+.env.trade
+.env.*.local

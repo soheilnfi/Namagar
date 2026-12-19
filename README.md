@@ -19,6 +19,7 @@ npm run backtest-worker  # background job: runs queued backtests in sandboxed wo
 npm run paper    # background job: fills paper-trading orders, runs paper bots
 npm run ideas    # background job: checks published ideas against later prices (target/stop/expired)
 npm run role -- you@example.com admin   # give moderation rights
+npm run trade-service   # trading: exchange connections, orders, conditional orders, algos (needs TRADE_SERVICE_TOKEN + TRADE_MASTER_KEY)
 ```
 
 ## Deploy (Docker)
@@ -28,7 +29,7 @@ cp ~/path/IRANYekanXVF.ttf public/fonts/   # licensed font, not in git
 DB_PASSWORD=... docker compose up -d db
 DB_PASSWORD=... docker compose run --rm migrate
 cp .env.example .env.production   # fill VAPID, PORTFOLIO_KEY, ZARINPAL_MERCHANT, PUBLIC_URL
-DB_PASSWORD=... docker compose up -d web ingest alerts tse-collect backtest-worker paper ideas
+DB_PASSWORD=... docker compose up -d web ingest alerts tse-collect backtest-worker paper ideas trade-service
 ```
 
 Health and feed freshness: `GET /api/health`. Outside Iran, set `TSE_SAMPLE=1` in `.env.local` so the stock-market pages use the recorded data in `data/tse-sample`. Toman sources (Nobitex, Wallex, tgju, tsetmc) should be fetched from a server in Iran; tsetmc answers only Iranian IPs.

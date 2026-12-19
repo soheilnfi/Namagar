@@ -63,4 +63,13 @@ services:
     environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
     depends_on: [db, web]
     restart: unless-stopped
+  # Holds exchange credentials. Its own env file (master key) and no published port: only "web" reaches it.
+  trade-service:
+    image: namagar-web:latest
+    command: ["node", "jobs/trade-service.mjs"]
+    env_file: [.env.trade]
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", TRADE_HOST: "0.0.0.0", NODE_ENV: production }
+    depends_on: [db]
+    restart: unless-stopped
+    mem_limit: 512m
 volumes: { dbdata: {} }

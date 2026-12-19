@@ -38,3 +38,9 @@
 36. **The content filter is explainable, not clever**: a short list of patterns blocks what is never allowed and routes borderline text to humans; it never silently shadow-bans.
 37. **Run-only marketplace scripts are decrypted only on the server** (preview endpoint, backtest worker, paper bots); not even moderators get the code over HTTP.
 38. **User text is rendered as React elements only** (no HTML injection path); links get nofollow/ugc.
+39. **Trading lives in its own process**: the web app never holds the master key or decrypted exchange keys; it sends signed requests (HMAC, 30 s window, single use) to a service with no public port.
+40. **Stopping is easier than starting**: the kill switch needs only a login; placing orders, connecting and changing limits need a two-step trading session.
+41. **Automation obeys the same rules as a person**, plus a daily loss limit; a conditional, algo bar or copied fill is claimed in the database before acting so it can never fire twice.
+42. **Real money is opt-in per capability** (`TRADE_NOBITEX_ENABLED`, `ALGO_LIVE_ENABLED`, `COPY_TRADING_ENABLED`); everything runs end-to-end on the sandbox first.
+43. **Algorithms run a frozen copy of the code**, re-encrypted by the trade service; editing the script does not change a running algorithm.
+44. **White label is configuration, not a fork**: one deployment per partner with env-driven branding; Namagar's analysis disclaimer always stays.

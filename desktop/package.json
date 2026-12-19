@@ -1,0 +1,10 @@
+{
+  "name": "namagar-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop window for Namagar: the web app in its own window, with native notifications and a global shortcut.",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --mac --win --linux" },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.0.0" },
+  "build": { "appId": "ir.namagar.desktop", "productName": "Namagar", "files": ["main.js", "preload.js"] }
+}

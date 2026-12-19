@@ -71,5 +71,23 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [ ] Image uploads in ideas — needs the separate content domain and image re-encoding service
 - [ ] Legal review of the advice boundary and a human moderator rota (spec §21 phase 4 gate)
 
-## Phases 5–6
-Broker/exchange connections → algo trading.
+## Phase 5 — trading (built, real exchanges behind flags)
+- [x] Two-step login (TOTP, authenticator apps), required for trading; also asked at login once enabled; each code works once
+- [x] Separate trade service (`npm run trade-service`): the only process with the master key; signed, replay-proof calls from the web app; no public port
+- [x] Envelope encryption of exchange credentials (per-credential data key wrapped by the master key, bound to the connection); keys never shown again
+- [x] Trading session: opened with a fresh code, 15 minutes, tied to the IP; new-IP notification
+- [x] Adapters: sandbox (live prices, virtual money), Nobitex (written, OFF until tested from Iran: `TRADE_NOBITEX_ENABLED`), TSE broker (interface only, needs a broker contract)
+- [x] Read-only connections (balances) and trading connections; market and limit orders, day/GTC/date validity, idempotent client ids
+- [x] Pre-trade risk: per-order cap, second code above a threshold, ±10% price band, sell-only mode, automatic 30-minute lock after repeated rejections, operator-wide halt
+- [x] Conditional orders held by the platform: stop, take-profit, trailing stop, OCO pairs
+- [x] Kill switch (works with just a login): cancels every open and conditional order and stops automation
+- [x] Append-only trade audit log with origin (user / conditional / algo / copy / system) and IP
+- [x] White label: name, tagline, colour, logo, icon, operator and support line, hidden sections — all from env, one deployment per partner
+- [ ] Real broker/exchange connections in production: contracts, the Iranian server, testing with small real amounts, legal review
+- [ ] Key management in a KMS/HSM instead of an env var
+
+## Phase 6 — automation (built, real money behind flags)
+- [x] Algorithmic trading: own or marketplace strategies run on closed bars on a trading connection, frozen code snapshot, same risk checks, daily loss limit stops all automation (`ALGO_LIVE_ENABLED` for real money)
+- [x] Copy trading: leaders opt in, followers mirror fills at a ratio through their own risk checks (`COPY_TRADING_ENABLED` for real money — needs a licence)
+- [x] Desktop: installable PWA, plus an Electron shell in `desktop/` (signing certificates not obtained)
+- [ ] Leader track records and fees for copy trading, signed desktop installers

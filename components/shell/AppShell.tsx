@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/server/auth";
 import ShellClient, { type NavGroup } from "./ShellClient";
+import { brand } from "@/lib/brand";
 
 export const NAV: NavGroup[] = [
   { fa: "محصولات", items: [
@@ -8,6 +9,7 @@ export const NAV: NavGroup[] = [
     { href: "/screener", fa: "فیلتر", sub: "غربال سهم‌ها با شرط‌های دلخواه" },
     { href: "/script", fa: "اسکریپت و بک‌تست", sub: "نماگراسکریپت، آزمون گذشته و بهینه‌سازی" },
     { href: "/paper", fa: "معامله‌ی کاغذی", sub: "تمرین بی‌ریسک، ربات و مسابقه" },
+    { href: "/trade", fa: "معامله", sub: "اتصال به صرافی، سفارش شرطی، الگوریتم و کپی" },
     { href: "/assistant", fa: "دستیار هوش مصنوعی", sub: "پرسش، خلاصه‌ی کدال، ساخت اسکریپت" },
     { href: "/portfolio", fa: "پرتفوی", sub: "دارایی‌ها و بازده" },
     { href: "/alerts", fa: "هشدارها", sub: "قیمت، اندیکاتور، اسکریپت" },
@@ -37,11 +39,13 @@ export default async function AppShell({ children }: { children: React.ReactNode
   return (
     <div className="shell">
       <header className="shell-top">
-        <Link href="/" className="brand" style={{ color: "var(--text)" }}><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="var(--accent)" /><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>نماگر</Link>
-        <ShellClient nav={NAV} user={user ? { displayName: user.displayName } : null} />
+        <Link href="/" className="brand" style={{ color: "var(--text)" }}>{brand.logo ? <img src={brand.logo} alt="" width={26} height={26} /> : <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="var(--accent)" /><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}{brand.name}</Link>
+        <ShellClient nav={NAV.map((g) => ({ ...g, items: g.items.filter((i) => !brand.hidden.some((h) => i.href === h || i.href.startsWith(h + "/"))) })).filter((g) => g.items.length)} user={user ? { displayName: user.displayName } : null} />
       </header>
       <main className="shell-main">{children}</main>
-      <footer className="shell-foot">نماگر ابزار تحلیل است و هیچ عدد یا نمودار آن توصیه‌ی خرید یا فروش نیست. قیمت‌های بازار آزاد برآوردی‌اند.</footer>
+      <footer className="shell-foot">{brand.name} ابزار تحلیل است و هیچ عدد یا نمودار آن توصیه‌ی خرید یا فروش نیست. قیمت‌های بازار آزاد برآوردی‌اند.
+        {brand.operator && <div>ارائه‌دهنده: {brand.operator}{brand.support && <> · پشتیبانی: {brand.support}</>}</div>}
+        {brand.poweredBy && <div className="muted">با فناوری نماگر</div>}</footer>
     </div>
   );
 }

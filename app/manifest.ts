@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { brand } from "@/lib/brand";
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "نماگر — چارت بازارهای مالی", short_name: "نماگر", lang: "fa", dir: "rtl",
+    name: `${brand.name} — ${brand.tagline}`, short_name: brand.name, lang: "fa", dir: "rtl",
     start_url: "/", display: "standalone", background_color: "#131722", theme_color: "#131722",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }, { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" }],
+    icons: [{ src: brand.icon, sizes: "any", purpose: "any" }, { src: brand.icon, sizes: "any", purpose: "maskable" }],
   };
 }
