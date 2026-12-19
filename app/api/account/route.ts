@@ -1,0 +1,125 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@/lib/server/db";
+import { currentUser, currentTokenHash, destroySession, hashPassword, logEvent, verifyPassword } from "@/lib/server/auth";
+import { check, enabled } from "@/lib/server/totp";
+import { bad, ip, limited, sameOrigin } from "@/lib/server/http";
+import { backupLeft, checkOtp, deleteAccount, issueOtp, newBackupCodes, normPhone, refCode, smsAvailable, useBackupCode } from "@/lib/server/account";
+import { userPlan } from "@/lib/billing/server";
+import { getSetting } from "@/lib/server/settings";
+import { notify } from "@/lib/server/social";
+
+export async function GET() {
+  const u = await currentUser(); if (!u) return bad("unauthorized", 401);
+  const me = await currentTokenHash();
+  const [row, sessions, events, rewards, invited, org, plan] = await Promise.all([
+    db.query("SELECT phone, phone_verified_at, created_at FROM users WHERE id=$1", [u.id]).then((r) => r.rows[0]),
+    db.query("SELECT id, ip, user_agent, created_at, last_seen, token_hash=$2 AS current FROM sessions WHERE user_id=$1 AND expires_at>now() ORDER BY last_seen DESC", [u.id, me]).then((r) => r.rows.map((x) => ({ ...x, id: Number(x.id) }))),
+    db.query("SELECT kind, ip, detail, created_at FROM account_events WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30", [u.id]).then((r) => r.rows),
+    db.query("SELECT count(*)::int n, coalesce(sum(days),0)::int days FROM referral_rewards WHERE referrer_id=$1", [u.id]).then((r) => r.rows[0]),
+    db.query("SELECT count(*)::int n FROM users WHERE referred_by=$1", [u.id]).then((r) => r.rows[0].n),
+    db.query(`SELECT o.id, o.name, o.seats, o.plan, o.expires_at, o.owner_id=$1 AS owner, m.role FROM org_members m JOIN orgs o ON o.id=m.org_id WHERE m.user_id=$1 AND m.accepted_at IS NOT NULL LIMIT 1`, [u.id]).then((r) => r.rows[0] ?? null),
+    userPlan(u.id),
+  ]);
+  const members = org ? (await db.query("SELECT email, role, accepted_at FROM org_members WHERE org_id=$1 ORDER BY created_at", [org.id])).rows : [];
+  const invites = (await db.query("SELECT o.id, o.name FROM org_members m JOIN orgs o ON o.id=m.org_id WHERE lower(m.email)=lower($1) AND m.accepted_at IS NULL", [u.email])).rows;
+  const ref = await getSetting("referral");
+  return NextResponse.json({
+    email: u.email, displayName: u.displayName, createdAt: row.created_at, plan,
+    phone: row.phone_verified_at ? row.phone : null, smsAvailable: smsAvailable(),
+    totp: await enabled(u.id), backupLeft: await backupLeft(u.id),
+    sessions, events,
+    referral: ref.enabled ? { code: await refCode(u.id), invited, rewarded: rewards.n, days: rewards.days, rewardDays: ref.rewardDays } : null,
+    org: org ? { ...org, id: Number(org.id), members } : null, invites: invites.map((x) => ({ ...x, id: Number(x.id) })),
+  });
+}
+
+const A = z.discriminatedUnion("act", [
+  z.object({ act: z.literal("password"), current: z.string().max(200), next: z.string().min(8).max(200) }),
+  z.object({ act: z.literal("name"), displayName: z.string().trim().min(2).max(60) }),
+  z.object({ act: z.literal("revoke"), id: z.number().int() }),
+  z.object({ act: z.literal("revokeOthers") }),
+  z.object({ act: z.literal("backup"), code: z.string().max(16) }),
+  z.object({ act: z.literal("phoneStart"), phone: z.string().max(20) }),
+  z.object({ act: z.literal("phoneVerify"), phone: z.string().max(20), code: z.string().max(10) }),
+  z.object({ act: z.literal("phoneRemove") }),
+  z.object({ act: z.literal("delete"), password: z.string().max(200), code: z.string().max(16).optional(), confirm: z.literal("حذف") }),
+  z.object({ act: z.literal("orgCreate"), name: z.string().trim().min(2).max(60), seats: z.number().int().min(2).max(500) }),
+  z.object({ act: z.literal("orgInvite"), email: z.string().email().max(200) }),
+  z.object({ act: z.literal("orgRemove"), email: z.string().max(200) }),
+  z.object({ act: z.literal("orgAccept"), id: z.number().int() }),
+  z.object({ act: z.literal("orgLeave") }),
+]);
+const second = async (uid: number, code?: string) => !(await enabled(uid)) || (!!code && (code.replace(/\s/g, "").length > 8 ? await useBackupCode(uid, code) : await check(uid, code)));
+
+export async function POST(req: NextRequest) {
+  if (!sameOrigin(req)) return bad("forbidden", 403);
+  const u = await currentUser(); if (!u) return bad("unauthorized", 401);
+  if (limited(`acct:${u.id}`, 30, 600_000)) return bad("تلاش زیاد است؛ چند دقیقه صبر کنید", 429);
+  const p = A.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
+  const d = p.data; const at = ip(req);
+  const pw = async (x: string) => verifyPassword(x, (await db.query("SELECT password_hash FROM users WHERE id=$1", [u.id])).rows[0].password_hash);
+
+  switch (d.act) {
+    case "password": {
+      if (!(await pw(d.current))) return bad("رمز فعلی درست نیست", 401);
+      await db.query("UPDATE users SET password_hash=$2 WHERE id=$1", [u.id, await hashPassword(d.next)]);
+      await db.query("DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2", [u.id, await currentTokenHash()]); // other devices signed out
+      await logEvent(u.id, "password-changed", at); return NextResponse.json({ ok: true });
+    }
+    case "name": await db.query("UPDATE users SET display_name=$2 WHERE id=$1", [u.id, d.displayName]); return NextResponse.json({ ok: true });
+    case "revoke": await db.query("DELETE FROM sessions WHERE user_id=$1 AND id=$2", [u.id, d.id]); await logEvent(u.id, "session-revoked", at); return NextResponse.json({ ok: true });
+    case "revokeOthers": await db.query("DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2", [u.id, await currentTokenHash()]); await logEvent(u.id, "sessions-revoked", at); return NextResponse.json({ ok: true });
+    case "backup": {
+      if (!(await enabled(u.id))) return bad("اول ورود دومرحله‌ای را فعال کنید");
+      if (!(await check(u.id, d.code))) return bad("کد درست نیست", 401);
+      await logEvent(u.id, "backup-codes-new", at); return NextResponse.json({ codes: await newBackupCodes(u.id) });
+    }
+    case "phoneStart": {
+      const ph = normPhone(d.phone); if (!ph) return bad("شماره‌ی موبایل معتبر نیست");
+      if (limited(`smsv:${u.id}`, 5, 3600_000)) return bad("تعداد درخواست زیاد است", 429);
+      const taken = (await db.query("SELECT 1 FROM users WHERE phone=$1 AND id<>$2", [ph, u.id])).rowCount; if (taken) return bad("این شماره برای حساب دیگری ثبت شده است", 409);
+      const e = await issueOtp(ph, "verify", u.id); if (e) return bad(e, 429); return NextResponse.json({ sent: true });
+    }
+    case "phoneVerify": {
+      const ph = normPhone(d.phone); if (!ph) return bad("شماره‌ی موبایل معتبر نیست");
+      const who = await checkOtp(ph, "verify", d.code); if (who !== u.id) return bad("کد درست نیست یا منقضی شده", 401);
+      try { await db.query("UPDATE users SET phone=$2, phone_verified_at=now() WHERE id=$1", [u.id, ph]); } catch { return bad("این شماره برای حساب دیگری ثبت شده است", 409); }
+      await logEvent(u.id, "phone-verified", at); return NextResponse.json({ ok: true });
+    }
+    case "phoneRemove": await db.query("UPDATE users SET phone=NULL, phone_verified_at=NULL WHERE id=$1", [u.id]); await logEvent(u.id, "phone-removed", at); return NextResponse.json({ ok: true });
+    case "delete": {
+      if (!(await pw(d.password))) return bad("رمز درست نیست", 401);
+      if (!(await second(u.id, d.code))) return bad("کد ورود دومرحله‌ای لازم است", 401);
+      const owns = (await db.query("SELECT 1 FROM orgs WHERE owner_id=$1", [u.id])).rowCount; if (owns) return bad("اول مالکیت سازمان را منتقل یا سازمان را حذف کنید");
+      await logEvent(u.id, "account-deleted", at); await deleteAccount(u.id); await destroySession();
+      return NextResponse.json({ ok: true });
+    }
+    case "orgCreate": {
+      const inOrg = (await db.query("SELECT 1 FROM org_members WHERE user_id=$1 AND accepted_at IS NOT NULL", [u.id])).rowCount; if (inOrg) return bad("شما عضو یک سازمان هستید");
+      const o = (await db.query("INSERT INTO orgs(name,owner_id,seats) VALUES($1,$2,$3) RETURNING id", [d.name, u.id, d.seats])).rows[0];
+      await db.query("INSERT INTO org_members(org_id,user_id,email,role,accepted_at) VALUES($1,$2,lower($3),'owner',now())", [o.id, u.id, u.email]);
+      return NextResponse.json({ ok: true });
+    }
+    case "orgInvite": case "orgRemove": {
+      const o = (await db.query("SELECT o.id, o.seats, o.name FROM orgs o JOIN org_members m ON m.org_id=o.id WHERE m.user_id=$1 AND m.role IN ('owner','admin') AND m.accepted_at IS NOT NULL", [u.id])).rows[0];
+      if (!o) return bad("فقط مدیر سازمان می‌تواند اعضا را تغییر دهد", 403);
+      if (d.act === "orgRemove") { await db.query("DELETE FROM org_members WHERE org_id=$1 AND lower(email)=lower($2) AND role<>'owner'", [o.id, d.email]); return NextResponse.json({ ok: true }); }
+      const n = (await db.query("SELECT count(*)::int n FROM org_members WHERE org_id=$1", [o.id])).rows[0].n; if (n >= o.seats) return bad(`ظرفیت ${o.seats} نفره پر است`);
+      await db.query("INSERT INTO org_members(org_id,email) VALUES($1,lower($2)) ON CONFLICT DO NOTHING", [o.id, d.email]);
+      const target = (await db.query("SELECT id FROM users WHERE email=lower($1) AND deleted_at IS NULL", [d.email])).rows[0];
+      if (target) await notify(Number(target.id), `دعوت به سازمان «${o.name}» در نماگر`, "/account").catch(() => {});
+      return NextResponse.json({ ok: true });
+    }
+    case "orgAccept": {
+      const inOrg = (await db.query("SELECT 1 FROM org_members WHERE user_id=$1 AND accepted_at IS NOT NULL", [u.id])).rowCount; if (inOrg) return bad("اول از سازمان فعلی خارج شوید");
+      const r = await db.query("UPDATE org_members SET user_id=$2, accepted_at=now() WHERE org_id=$1 AND lower(email)=lower($3) AND accepted_at IS NULL RETURNING 1", [d.id, u.id, u.email]);
+      if (!r.rowCount) return bad("دعوت پیدا نشد", 404); await logEvent(u.id, "org-joined", at, String(d.id)); return NextResponse.json({ ok: true });
+    }
+    case "orgLeave": {
+      const r = await db.query("DELETE FROM org_members WHERE user_id=$1 AND role<>'owner' RETURNING 1", [u.id]);
+      if (!r.rowCount) return bad("مالک نمی‌تواند خارج شود؛ سازمان را از پنل حذف کنید");
+      return NextResponse.json({ ok: true });
+    }
+  }
+}

@@ -102,3 +102,12 @@ Data: public tsetmc.com and search.codal.ir JSON, fetched by the server (Iranian
 - [x] Event markers: dividends and capital increases (tsetmc adjustments), Codal letters, the user's own fills
 - [x] Replay with practice trades (results saved), multi-chart page (1–16 charts, symbol/timeframe/crosshair sync, saved layouts)
 - [x] Several named watchlists with notes, colour flags, sorting, CSV import/export; share link (unguessable id), PNG export, keyboard shortcuts
+
+## Completing the spec — account (§13–15)
+- [x] Sign-in with SMS code for verified mobile numbers (Kavenegar, `KAVENEGAR_API_KEY`); 2FA still applies; no account enumeration
+- [x] 2FA backup codes (10, single use, hashed), accepted at login and for account actions
+- [x] Active sessions with device/IP/last seen, sign out one or all others; security log
+- [x] Password and name change, data export (JSON), account deletion (personal data removed, payment records kept anonymised)
+- [x] Discount codes (percent, plans, minimum period, total and per-user limits, dates) applied server-side at checkout
+- [x] Referral links (`/r/<code>`): free days for the referrer on a referee's first payment (rules editable at runtime)
+- [x] Organisation accounts: seats, invites, roles, one subscription for all members

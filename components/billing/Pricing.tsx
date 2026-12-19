@@ -13,11 +13,16 @@ export default function Pricing({ signedIn }: { signedIn: boolean }) {
   const me = useJson<Me>("/api/billing/me");
   const [months, setMonths] = useState<1 | 3 | 12>(1);
   const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
-  const pay = sp.get("pay");
+  const pay = sp.get("pay"); const orgId = Number(sp.get("org")) || undefined;
+  const [code, setCode] = useState(""); const [quote, setQuote] = useState<{ plan: PlanId; toman: number; listToman: number; percent: number; seats: number } | null>(null);
+  const checkCode = async (plan: PlanId) => {
+    setErr(null); const r = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan, months, discount: code || undefined, orgId, preview: true }) });
+    const j = await r.json(); if (!r.ok) { setQuote(null); return setErr(j.error); } setQuote({ plan, ...j });
+  };
   const buy = async (plan: PlanId) => {
     if (!signedIn) { location.href = "/login?next=/pricing"; return; }
     setBusy(plan); setErr(null);
-    const r = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan, months }) });
+    const r = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan, months, discount: code || undefined, orgId }) });
     const j = await r.json(); setBusy(null);
     if (!r.ok) return setErr(j.error); location.href = j.payUrl;
   };
@@ -32,6 +37,12 @@ export default function Pricing({ signedIn }: { signedIn: boolean }) {
       <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
         {PERIODS.map((x) => <button key={x.months} className="pill" style={{ padding: "6px 14px", fontSize: 13, ...(months === x.months ? { background: "var(--accent)", color: "#fff" } : {}) }} onClick={() => setMonths(x.months)}>{x.fa}{x.discount ? ` (${fmtNum(x.discount * 100, p, 0)}٪ تخفیف)` : ""}</button>)}
       </div>
+      {orgId && <div className="panel" style={{ marginBottom: 12 }}>خرید اشتراک برای سازمان: قیمت هر طرح × تعداد صندلی‌ها. اشتراک برای همه‌ی اعضا فعال می‌شود.</div>}
+      {signedIn && <div style={{ display: "flex", gap: 6, marginBottom: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setQuote(null); }} placeholder="کد تخفیف" dir="ltr" style={{ width: 160, height: 32 }} maxLength={30} />
+        {code && (["basic", "pro", "premium"] as PlanId[]).map((pl) => <button key={pl} className="pill" style={{ padding: "6px 10px", fontSize: 12 }} onClick={() => checkCode(pl)}>قیمت {PLANS.find((x) => x.id === pl)?.fa}</button>)}
+        {quote && <span>{PLANS.find((x) => x.id === quote.plan)?.fa}: <s className="muted">{fmtNum(quote.listToman, p, 0)}</s> <b>{fmtNum(quote.toman, p, 0)} تومان</b> ({fmtNum(quote.percent, p, 0)}٪ تخفیف{quote.seats > 1 ? `، ${fmtNum(quote.seats, p, 0)} صندلی` : ""})</span>}
+      </div>}
       {err && <div className="err">{err}</div>}
       <div className="grid g4">
         {PLANS.map((pl) => {

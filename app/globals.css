@@ -426,3 +426,10 @@ table.t th.num, table.t td.num { text-align: end; }
 .mlegend { position: absolute; top: 4px; left: 8px; font-size: 12px; pointer-events: none; z-index: 2; }
 .topbar { min-width: 0; }
 @media (max-width: 1440px) { .topbar .tb-btn > span.hide-sm { display: none; } }
+/* account page (reuses .trade panels) */
+.account .kv { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap; }
+.account .kv > span:first-child { color: var(--muted); min-width: 130px; }
+.account .kv > b { flex: 1; }
+.account .flash { padding: 10px 14px; border-radius: 8px; font-size: 13px; }
+.account .flash.ok { background: color-mix(in srgb, var(--up) 14%, transparent); } .account .flash.err { background: color-mix(in srgb, var(--down) 14%, transparent); }
+.account .chip { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--panel2); margin-inline-start: 6px; }
