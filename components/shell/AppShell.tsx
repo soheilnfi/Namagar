@@ -1,23 +1,29 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/server/auth";
-import ShellClient from "./ShellClient";
+import ShellClient, { type NavGroup } from "./ShellClient";
 
-export const NAV = [
-  { href: "/chart/BTCUSDT", fa: "چارت" },
-  { href: "/market", fa: "دیده‌بان" },
-  { href: "/funds", fa: "صندوق و اوراق" },
-  { href: "/options", fa: "آپشن" },
-  { href: "/codal", fa: "کدال" },
-  { href: "/tools/gold", fa: "طلا و سکه" },
-  { href: "/tools/crypto", fa: "رمزارز و تتر" },
-  { href: "/screener", fa: "فیلتر" },
-  { href: "/script", fa: "اسکریپت و بک‌تست" },
-  { href: "/paper", fa: "معامله‌ی کاغذی" },
-  { href: "/assistant", fa: "دستیار" },
-  { href: "/portfolio", fa: "پرتفوی" },
-  { href: "/alerts", fa: "هشدارها" },
-  { href: "/pricing", fa: "اشتراک" },
-  { href: "/developers", fa: "API" },
+export const NAV: NavGroup[] = [
+  { fa: "محصولات", items: [
+    { href: "/chart/BTCUSDT", fa: "چارت", sub: "چارت پیشرفته با اندیکاتور و ابزار رسم" },
+    { href: "/screener", fa: "فیلتر", sub: "غربال سهم‌ها با شرط‌های دلخواه" },
+    { href: "/script", fa: "اسکریپت و بک‌تست", sub: "نماگراسکریپت، آزمون گذشته و بهینه‌سازی" },
+    { href: "/paper", fa: "معامله‌ی کاغذی", sub: "تمرین بی‌ریسک، ربات و مسابقه" },
+    { href: "/assistant", fa: "دستیار هوش مصنوعی", sub: "پرسش، خلاصه‌ی کدال، ساخت اسکریپت" },
+    { href: "/portfolio", fa: "پرتفوی", sub: "دارایی‌ها و بازده" },
+    { href: "/alerts", fa: "هشدارها", sub: "قیمت، اندیکاتور، اسکریپت" },
+  ] },
+  { fa: "بازارها", items: [
+    { href: "/market", fa: "دیده‌بان بورس", sub: "نقشه‌ی بازار، صنایع، جریان پول" },
+    { href: "/funds", fa: "صندوق و اوراق", sub: "صندوق‌های طلا و درآمد ثابت، بازده اوراق" },
+    { href: "/options", fa: "آپشن", sub: "زنجیره‌ی قراردادها و استراتژی" },
+    { href: "/codal", fa: "کدال", sub: "اطلاعیه‌ها و صورت‌های مالی" },
+    { href: "/tools/gold", fa: "طلا و سکه", sub: "حباب سکه و دلار ضمنی" },
+    { href: "/tools/crypto", fa: "رمزارز و تتر", sub: "مقایسه‌ی صرافی‌ها و پرمیوم تتر" },
+  ] },
+  { fa: "بیشتر", items: [
+    { href: "/pricing", fa: "اشتراک", sub: "پلن‌ها و امکانات" },
+    { href: "/developers", fa: "API برای توسعه‌دهندگان", sub: "کلید API و وب‌هوک" },
+  ] },
 ];
 
 export default async function AppShell({ children }: { children: React.ReactNode }) {
@@ -25,7 +31,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
   return (
     <div className="shell">
       <header className="shell-top">
-        <Link href="/" className="brand" style={{ color: "var(--text)" }}>نماگر</Link>
+        <Link href="/" className="brand" style={{ color: "var(--text)" }}><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="var(--accent)" /><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>نماگر</Link>
         <ShellClient nav={NAV} user={user ? { displayName: user.displayName } : null} />
       </header>
       <main className="shell-main">{children}</main>

@@ -19,6 +19,9 @@ export const LIGHT: Theme = {
   cross: "#9598a1", labelBg: "#131722", draw: "#2962ff",
 };
 
+/** Dark theme for charts embedded in site cards (neutral grey surface instead of the workspace navy). */
+export const CARD_DARK: Theme = { ...DARK, bg: "#1e1e1e", grid: "#2a2a2a", border: "#2e2e2e", labelBg: "#3a3a3a" };
+
 export type ChartType = "candles" | "bars" | "line" | "area" | "heikin" | "columns";
 export type Overlay = { id: string; kind: "sma" | "ema" | "bb"; period: number; color: string };
 export type Study = { id: string; kind: "rsi" | "macd" | "script" };

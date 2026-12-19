@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { ChartEngine, DARK, LIGHT, type ChartType } from "@/lib/chart/engine";
+import { ChartEngine, CARD_DARK, LIGHT, type ChartType } from "@/lib/chart/engine";
 import type { Candle } from "@/lib/market/types";
 import { DEFAULT_PREFS, fmtNum, fmtTime, type Prefs } from "@/lib/fmt";
 
@@ -9,7 +9,7 @@ export default function MiniChart({ points, type = "area", suffix = "", interval
   const ref = useRef<HTMLCanvasElement>(null); const eng = useRef<ChartEngine | null>(null);
   useEffect(() => {
     let prefs: Prefs = DEFAULT_PREFS; try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem("ng.prefs") || "{}") }; } catch {}
-    const e = new ChartEngine(ref.current!, { theme: prefs.theme === "light" ? LIGHT : DARK, formatPrice: (p) => fmtNum(p, prefs, Math.abs(p) < 100 ? 2 : 0) + suffix, formatTime: (t, w) => fmtTime(t, prefs, w) });
+    const e = new ChartEngine(ref.current!, { theme: prefs.theme === "light" ? LIGHT : CARD_DARK, formatPrice: (p) => fmtNum(p, prefs, Math.abs(p) < 100 ? 2 : 0) + suffix, formatTime: (t, w) => fmtTime(t, prefs, w) });
     e.type = type; eng.current = e; return () => e.destroy();
   }, [type, suffix]);
   useEffect(() => {

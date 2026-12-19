@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChartEngine, DARK, LIGHT, type CustomLine, type Marker } from "@/lib/chart/engine";
+import { ChartEngine, CARD_DARK, LIGHT, type CustomLine, type Marker } from "@/lib/chart/engine";
 import { compile, run, check, BUILTIN_NAMES, ScriptError, type RunResult, type InputDef } from "@/lib/script/lang";
 import { fromPine } from "@/lib/script/pine";
 import { EXAMPLES, DOCS } from "@/lib/script/library";
@@ -213,7 +213,7 @@ function Editor({ code, setCode, errors }: { code: string; setCode: (s: string) 
 function Preview({ candles, result, tf }: { candles: Candle[] | null; result: RunResult | null; tf: Timeframe }) {
   const ref = useRef<HTMLCanvasElement>(null); const eng = useRef<ChartEngine | null>(null); const p = usePrefs();
   useEffect(() => {
-    const e = new ChartEngine(ref.current!, { theme: p.theme === "light" ? LIGHT : DARK, formatPrice: (x) => fmtNum(x, p, Math.abs(x) < 100 ? 2 : 0), formatTime: (t, w) => fmtTime(t, p, w) });
+    const e = new ChartEngine(ref.current!, { theme: p.theme === "light" ? LIGHT : CARD_DARK, formatPrice: (x) => fmtNum(x, p, Math.abs(x) < 100 ? 2 : 0), formatTime: (t, w) => fmtTime(t, p, w) });
     eng.current = e; return () => e.destroy();
   }, [p]);
   useEffect(() => {
