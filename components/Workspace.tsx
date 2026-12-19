@@ -21,7 +21,7 @@ const TOOL_GROUPS: { fa: string; tools: { id: TT; fa: string; key?: string }[] }
   { fa: "فیبوناچی و گن", tools: [{ id: "fib", fa: "فیبوناچی اصلاحی", key: "F" }, { id: "fibext", fa: "فیبوناچی گسترشی" }, { id: "fibfan", fa: "بادبزن فیبوناچی" }, { id: "pitchfork", fa: "چنگال اندروز" }, { id: "gannfan", fa: "بادبزن گن" }, { id: "gannbox", fa: "جعبه‌ی گن" }] },
   { fa: "الگوها", tools: [{ id: "xabcd", fa: "الگوی هارمونیک XABCD" }, { id: "abcd", fa: "الگوی ABCD" }, { id: "elliott", fa: "امواج الیوت ۰ تا ۵" }, { id: "elliottabc", fa: "موج اصلاحی ABC" }] },
   { fa: "پیش‌بینی و اندازه", tools: [{ id: "long", fa: "موقعیت خرید (ریسک به بازده)" }, { id: "short", fa: "موقعیت فروش (ریسک به بازده)" }, { id: "measure", fa: "خط‌کش" }] },
-  { fa: "اشکال و متن", tools: [{ id: "rect", fa: "مستطیل", key: "R" }, { id: "ellipse", fa: "بیضی" }, { id: "path", fa: "مسیر آزاد (دوبار کلیک برای پایان)" }, { id: "text", fa: "متن" }, { id: "label", fa: "برچسب قیمت" }] },
+  { fa: "اشکال و متن", tools: [{ id: "rect", fa: "مستطیل", key: "R" }, { id: "ellipse", fa: "بیضی" }, { id: "path", fa: "مسیر آزاد" }, { id: "text", fa: "متن" }, { id: "label", fa: "برچسب قیمت" }] },
 ];
 const ALL_TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);
 const DRAW_COLORS = ["#2962ff", "#f23645", "#089981", "#ff9800", "#9c27b0", "#00bcd4", "#787b86", "#ffffff"];

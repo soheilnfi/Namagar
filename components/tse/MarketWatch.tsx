@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Treemap from "./Treemap";
+import MarketPulse from "./MarketPulse";
 import MiniChart from "@/components/MiniChart";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime, normalizeFa } from "@/lib/fmt";
@@ -44,12 +45,7 @@ export default function MarketWatch() {
       {error && <div className="panel down">{error}</div>}
       {!data && !error && <div className="panel muted">در حال دریافت…</div>}
       {data && b && <>
-        <div className="grid g4" style={{ marginBottom: 16 }}>
-          <div className="panel stat"><div className="k">مثبت / منفی</div><div className="v"><span className="up num">{fmtInt(b.up, p)}</span> / <span className="down num">{fmtInt(b.down, p)}</span></div><div className="note">از {fmtInt(b.count, p)} نماد معامله‌شده</div></div>
-          <div className="panel stat"><div className="k">صف خرید / فروش</div><div className="v"><span className="up num">{fmtInt(b.buyQueue, p)}</span> / <span className="down num">{fmtInt(b.sellQueue, p)}</span></div></div>
-          <div className="panel stat"><div className="k">ارزش معاملات سهام (تومان)</div><div className="v num" style={{ textAlign: "start" }}>{fmtCompact(b.value, p)}</div></div>
-          <div className="panel stat"><div className="k">ورود پول حقیقی (تومان)</div><div className={`v num ${b.netIndividual >= 0 ? "up" : "down"}`} style={{ textAlign: "start" }}>{fmtCompact(b.netIndividual, p)}</div></div>
-        </div>
+        <MarketPulse b={b} sectors={data.sectors} changes={data.rows.filter((r) => r.tr > 0).map((r) => r.cp)} p={p} />
         {!!data.indices?.length && <IndexPanel d={data} />}
         <div className="panel" style={{ marginBottom: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>

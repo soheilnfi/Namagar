@@ -11,17 +11,17 @@ export type Theme = {
   up: string; down: string; upVol: string; downVol: string; cross: string; labelBg: string; draw: string;
 };
 export const DARK: Theme = {
-  bg: "#131722", grid: "#1f2330", text: "#d1d4dc", axisText: "#b2b5be", border: "#2a2e39",
+  bg: "#141416", grid: "#1e1e22", text: "#e9e9ea", axisText: "#a9a9ae", border: "#26262a",
   up: "#089981", down: "#f23645", upVol: "rgba(8,153,129,.35)", downVol: "rgba(242,54,69,.35)",
-  cross: "#9598a1", labelBg: "#363a45", draw: "#2962ff",
+  cross: "#8b8b90", labelBg: "#2c2c31", draw: "#2962ff",
 };
 export const LIGHT: Theme = {
-  bg: "#ffffff", grid: "#f0f3fa", text: "#131722", axisText: "#131722", border: "#e0e3eb",
+  bg: "#ffffff", grid: "#f1efea", text: "#1a1a1a", axisText: "#3a3a3a", border: "#e6e2da",
   up: "#089981", down: "#f23645", upVol: "rgba(8,153,129,.3)", downVol: "rgba(242,54,69,.3)",
   cross: "#9598a1", labelBg: "#131722", draw: "#2962ff",
 };
 /** Dark theme for charts embedded in site cards (neutral grey surface instead of the workspace navy). */
-export const CARD_DARK: Theme = { ...DARK, bg: "#1e1e1e", grid: "#2a2a2a", border: "#2e2e2e", labelBg: "#3a3a3a" };
+export const CARD_DARK: Theme = { ...DARK };
 /** Colour-blind friendly palette (blue/orange instead of green/red). */
 export const CB_COLORS = { up: "#1e88e5", down: "#ff8f00", upVol: "rgba(30,136,229,.35)", downVol: "rgba(255,143,0,.35)" };
 
