@@ -13,17 +13,18 @@ import { Icon } from "./icons";
 import { IndicatorPicker, ParamsEditor, IRAN_INDICATORS, type Template } from "./chart/IndicatorPicker";
 import { WatchPanel } from "./chart/WatchPanel";
 import SideCards from "./chart/SideCards";
+import { DataWindow, ObjectTree, AlertsPanel, NewsPanel } from "./chart/SidePanels";
 
 type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null };
 const TF_FA: Record<Timeframe, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1D": "1D", "1W": "1W" };
 const TYPE_ICON: Partial<Record<ChartType, string>> = { bars: "bars", line: "line", stepline: "line", area: "area", baseline: "area" };
 type TT = Exclude<Tool, "cursor">;
 const TOOL_GROUPS: { fa: string; tools: { id: TT; fa: string; key?: string }[] }[] = [
-  { fa: "خطوط", tools: [{ id: "trend", fa: "خط روند", key: "T" }, { id: "ray", fa: "پرتو" }, { id: "extended", fa: "خط ممتد" }, { id: "hline", fa: "خط افقی", key: "H" }, { id: "hray", fa: "پرتو افقی" }, { id: "vline", fa: "خط عمودی", key: "V" }, { id: "arrow", fa: "پیکان" }, { id: "channel", fa: "کانال موازی" }] },
+  { fa: "خطوط", tools: [{ id: "trend", fa: "خط روند", key: "T" }, { id: "ray", fa: "پرتو" }, { id: "extended", fa: "خط ممتد" }, { id: "hline", fa: "خط افقی", key: "H" }, { id: "hray", fa: "پرتو افقی" }, { id: "regression", fa: "کانال رگرسیون" }, { id: "avwap", fa: "VWAP لنگری" }, { id: "vline", fa: "خط عمودی", key: "V" }, { id: "arrow", fa: "پیکان" }, { id: "channel", fa: "کانال موازی" }] },
   { fa: "فیبوناچی و گن", tools: [{ id: "fib", fa: "فیبوناچی اصلاحی", key: "F" }, { id: "fibext", fa: "فیبوناچی گسترشی" }, { id: "fibfan", fa: "بادبزن فیبوناچی" }, { id: "pitchfork", fa: "چنگال اندروز" }, { id: "gannfan", fa: "بادبزن گن" }, { id: "gannbox", fa: "جعبه‌ی گن" }] },
   { fa: "الگوها", tools: [{ id: "xabcd", fa: "الگوی هارمونیک XABCD" }, { id: "abcd", fa: "الگوی ABCD" }, { id: "elliott", fa: "امواج الیوت ۰ تا ۵" }, { id: "elliottabc", fa: "موج اصلاحی ABC" }] },
-  { fa: "پیش‌بینی و اندازه", tools: [{ id: "long", fa: "موقعیت خرید (ریسک به بازده)" }, { id: "short", fa: "موقعیت فروش (ریسک به بازده)" }, { id: "measure", fa: "خط‌کش" }] },
-  { fa: "اشکال و متن", tools: [{ id: "rect", fa: "مستطیل", key: "R" }, { id: "ellipse", fa: "بیضی" }, { id: "path", fa: "مسیر آزاد" }, { id: "text", fa: "متن" }, { id: "label", fa: "برچسب قیمت" }] },
+  { fa: "پیش‌بینی و اندازه", tools: [{ id: "long", fa: "موقعیت خرید (ریسک به بازده)" }, { id: "short", fa: "موقعیت فروش (ریسک به بازده)" }, { id: "measure", fa: "خط‌کش (قیمت و زمان)" }, { id: "pricerange", fa: "بازه‌ی قیمت" }, { id: "daterange", fa: "بازه‌ی زمان" }, { id: "fixedvp", fa: "پروفایل حجم بازه" }] },
+  { fa: "اشکال و متن", tools: [{ id: "rect", fa: "مستطیل", key: "R" }, { id: "ellipse", fa: "بیضی" }, { id: "circle", fa: "دایره" }, { id: "triangle", fa: "مثلث" }, { id: "path", fa: "مسیر آزاد" }, { id: "highlighter", fa: "ماژیک" }, { id: "callout", fa: "حباب متن" }, { id: "note", fa: "یادداشت" }, { id: "text", fa: "متن" }, { id: "label", fa: "برچسب قیمت" }] },
 ];
 const ALL_TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);
 const DRAW_COLORS = ["#2962ff", "#f23645", "#089981", "#ff9800", "#9c27b0", "#00bcd4", "#787b86", "#ffffff"];
@@ -93,7 +94,10 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const drawingsRef = useRef(drawings); drawingsRef.current = drawings;
   const replayRef = useRef(replay); replayRef.current = replay;
   const fullRef = useRef<Candle[]>([]);
-  const undoRef = useRef<Drawing[][]>([]);
+  const undoRef = useRef<Drawing[][]>([]); const redoRef = useRef<Drawing[][]>([]);
+  const [side, setSide] = useLocal<"sym" | "data" | "tree" | "alerts" | "news">("ng.side", "sym");
+  const [vo, setVo] = useLocal("ng.chartopts", { countdown: true, sessions: false, grid: true, priceLine: true, up: "#089981", down: "#f23645" });
+  const [allHidden, setAllHidden] = useState(false);
   const dec = inst.decimals;
   const tse = inst.market === "stock" && !formula;
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2800); };
@@ -104,11 +108,12 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       formatPrice: (p) => fmtNum(p, prefsRef.current, Math.abs(p) >= 10000 ? 0 : Math.abs(p) >= 1000 ? Math.min(dec, 2) : formula && Math.abs(p) < 10 ? 4 : undefined),
       formatTime: (t, wt) => fmtTime(t, prefsRef.current, wt),
       onHover: setHover,
-      onDrawingsChange: (d) => { undoRef.current.push(drawingsRef.current); if (undoRef.current.length > 50) undoRef.current.shift(); setDrawings(d); setTool("cursor"); },
+      onDrawingsChange: (d) => { redoRef.current = []; undoRef.current.push(drawingsRef.current); if (undoRef.current.length > 50) undoRef.current.shift(); setDrawings(d); setTool("cursor"); },
       onSelect: setSel,
       askText: (init) => prompt("متن:", init),
     });
     engine.current = e;
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __chart?: ChartEngine }).__chart = e; // for checks in development
     return () => e.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inst.symbol]);
@@ -121,8 +126,10 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   useEffect(() => { if (engine.current) engine.current.tool = tool; }, [tool]);
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme;
-    engine.current?.setTheme(prefs.theme === "dark" ? DARK : LIGHT);
-  }, [prefs]);
+    const base = prefs.theme === "dark" ? DARK : LIGHT; const a = (c: string) => c + "4d";
+    engine.current?.setTheme({ ...base, up: vo.up, down: vo.down, upVol: a(vo.up), downVol: a(vo.down) });
+  }, [prefs, vo.up, vo.down]);
+  useEffect(() => { engine.current?.setViewOpts({ countdown: vo.countdown, sessions: vo.sessions, grid: vo.grid, priceLine: vo.priceLine, drawingsHidden: allHidden }); }, [vo, allHidden]);
 
   // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap. Replay ignores live bars.
   const [live, setLive] = useState(false);
@@ -307,13 +314,19 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     const url = location.origin + j.url; try { await navigator.clipboard.writeText(url); flash("لینک چارت کپی شد"); } catch { prompt("لینک چارت:", url); }
   };
   const snapshot = () => { const u = engine.current?.snapshot(); if (!u) return; const a = document.createElement("a"); a.href = u; a.download = `${inst.symbol.replace(/[^A-Z0-9_]/gi, "_")}-${tf}.png`; a.click(); };
-  const undo = () => { const prev = undoRef.current.pop(); if (prev) setDrawings(prev); };
+  const undo = () => { const prev = undoRef.current.pop(); if (prev) { redoRef.current.push(drawingsRef.current); setDrawings(prev); } };
+  const redo = () => { const nx = redoRef.current.pop(); if (nx) { undoRef.current.push(drawingsRef.current); setDrawings(nx); } };
+  // edits from the object tree go through the same history
+  const editDrawings = (d: Drawing[]) => { redoRef.current = []; undoRef.current.push(drawingsRef.current); setDrawings(d); };
+  const goToDate = () => { const v = prompt("رفتن به تاریخ (میلادی، مثل 2025-03-21):", ""); if (!v) return; const t = Date.parse(v.trim()); if (Number.isNaN(t)) return flash("تاریخ نامعتبر است"); engine.current?.goTo(t / 1000); };
 
   // keyboard: typing opens symbol search (TradingView habit); Alt+key picks a drawing tool
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName; if (modal || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) { e.preventDefault(); redo(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+      if (e.altKey && e.code === "KeyG") { e.preventDefault(); goToDate(); return; }
       if (e.altKey) { const t = ALL_TOOLS.find((x) => x.key && e.code === `Key${x.key}`); if (t) { e.preventDefault(); setTool(t.id); } return; }
       if (e.metaKey || e.ctrlKey) return;
       if (replayRef.current && e.key === "ArrowRight") { e.preventDefault(); stepReplay(1); return; }
@@ -368,7 +381,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <button className="tb-btn hide-sm" title="ذخیره‌ی تصویر چارت" onClick={snapshot}><Icon n="camera" /></button>
         <button className="tb-btn" title="تغییر پوسته" onClick={() => setPrefs({ ...prefs, theme: prefs.theme === "dark" ? "light" : "dark" })}><Icon n={prefs.theme === "dark" ? "sun" : "moon"} /></button>
         <div style={{ position: "relative" }}>
-          <button className="tb-btn" onClick={() => setMenu(menu === "settings" ? null : "settings")}><Icon n="gear" /></button>
+          <button className="tb-btn" title="تنظیمات چارت" onClick={() => setMenu(menu === "settings" ? null : "settings")}><Icon n="gear" /></button>
           {menu === "settings" && (
             <div className="menu" style={{ left: 0 }} onClick={(e) => e.stopPropagation()}>
               <h4>تقویم</h4>
@@ -377,6 +390,13 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               <h4>ارقام</h4>
               <button onClick={() => setPrefs({ ...prefs, digits: "fa" })}>فارسی ۱۲۳ {prefs.digits === "fa" && "✓"}</button>
               <button onClick={() => setPrefs({ ...prefs, digits: "latn" })}>لاتین 123 {prefs.digits === "latn" && "✓"}</button>
+              <h4>چارت</h4>
+              <button onClick={() => setVo({ ...vo, countdown: !vo.countdown })}>شمارش معکوس بسته شدن کندل {vo.countdown && "✓"}</button>
+              <button onClick={() => setVo({ ...vo, sessions: !vo.sessions })}>خط شروع هر روز {vo.sessions && "✓"}</button>
+              <button onClick={() => setVo({ ...vo, grid: !vo.grid })}>خطوط شبکه {vo.grid && "✓"}</button>
+              <button onClick={() => setVo({ ...vo, priceLine: !vo.priceLine })}>خط آخرین قیمت {vo.priceLine && "✓"}</button>
+              <div className="clr-row"><span>رنگ صعودی</span>{["#089981", "#26a69a", "#2962ff", "#22c55e", "#111111"].map((c) => <button key={c} className={`sw ${vo.up === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, up: c })} />)}</div>
+              <div className="clr-row"><span>رنگ نزولی</span>{["#f23645", "#ef5350", "#ff9800", "#e91e63", "#9e9e9e"].map((c) => <button key={c} className={`sw ${vo.down === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, down: c })} />)}</div>
               <h4>نمایش</h4>
               <button onClick={() => setVp(!vp)}>پروفایل حجم {vp && "✓"}</button>
               <button onClick={() => setShowEvents(!showEvents)}>رویدادها (سود، افزایش سرمایه، کدال، معامله‌های من) {showEvents && "✓"}</button>
@@ -387,7 +407,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           )}
         </div>
         <div style={{ position: "relative" }}>
-          {user ? <button className="tb-btn" onClick={() => setMenu(menu === "account" ? null : "account")}><Icon n="user" /><span className="hide-sm">{user.displayName}</span></button>
+          {user ? <button className="tb-btn" title="حساب کاربری" onClick={() => setMenu(menu === "account" ? null : "account")}><Icon n="user" /><span className="hide-sm">{user.displayName}</span></button>
             : <a className="tb-btn" href={`/login?next=/chart/${encodeURIComponent(inst.symbol)}`} style={{ background: "var(--accent)", color: "#fff" }}>ورود</a>}
           {menu === "account" && <div className="menu" style={{ left: 0 }}><a href="/account">حساب کاربری</a><button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.refresh(); }}>خروج</button></div>}
         </div>
@@ -408,6 +428,10 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           })}
           <span style={{ height: 8 }} />
           <button className={`tool ${magnet ? "on" : ""}`} title="آهنربا" onClick={() => setMagnet(!magnet)}><Icon n="magnet" /></button>
+          <button className="tool" title="برگرداندن (Ctrl+Z)" onClick={undo}><Icon n="undo" /></button>
+          <button className="tool" title="دوباره (Ctrl+Shift+Z)" onClick={redo}><Icon n="redo" /></button>
+          <button className={`tool ${allHidden ? "on" : ""}`} title={allHidden ? "نمایش رسم‌ها" : "پنهان کردن همه‌ی رسم‌ها"} onClick={() => setAllHidden(!allHidden)}><Icon n={allHidden ? "eyeoff" : "eye"} /></button>
+          <button className={`tool ${drawings.length && drawings.every((d) => d.locked) ? "on" : ""}`} title="قفل همه‌ی رسم‌ها" onClick={() => { const all = drawings.length > 0 && drawings.every((d) => d.locked); editDrawings(drawings.map((d) => ({ ...d, locked: !all }))); }}><Icon n="lockall" /></button>
           <button className="tool" title="پاک‌کردن همه‌ی رسم‌ها" onClick={() => { if (drawings.length && confirm("همه‌ی رسم‌های این نماد پاک شود؟")) engine.current?.clearDrawings(); }}><Icon n="trash" /></button>
         </nav>
 
@@ -463,6 +487,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             <button className={scaleMode === "indexed" ? "on" : ""} title="شاخص‌شده به ۱۰۰" onClick={() => setScaleMode(scaleMode === "indexed" ? "price" : "indexed")}>100</button>
             <button className={logScale ? "on" : ""} title="مقیاس لگاریتمی" onClick={() => setLog(!logScale)}>log</button>
             <button title="بازنشانی نما" onClick={() => engine.current?.fit()}>auto</button>
+            <button title="رفتن به تاریخ (Alt+G)" onClick={goToDate}><Icon n="goto" size={12} /></button>
           </div>
 
           {replay && rp && (
@@ -504,12 +529,23 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <div className="gutter" />
 
         <div className="sidecol" dir="rtl">
+          <nav className="side-tabs">{([["sym", "نماد", "candles"], ["data", "داده", "data"], ["tree", "اشیا", "layers"], ["alerts", "هشدار", "bell"], ["news", "خبر", "news"]] as const).map(([k, fa, ic]) =>
+            <button key={k} className={side === k ? "on" : ""} onClick={() => setSide(k)} aria-label={fa}><Icon n={ic} size={15} /><span>{fa}</span></button>)}</nav>
+          <div className="side-body" key={side}>
+          {side === "sym" && <>
           <SideCards inst={inst} prefs={prefs} price={q?.last ?? last?.c ?? null} changePct={q?.changePct ?? null} change={q ? q.last - q.last / (1 + q.changePct / 100) : null} asOf={series?.asOf ?? null} fmt={P} />
           <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
             onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
             {events.filter((e) => e.kind === "codal").slice(-3).reverse().map((e, k) => <a key={k} className="ev-link" href={e.url} target="_blank" rel="noopener noreferrer nofollow">کدال · {e.label}</a>)}
             <p className="disclaimer">نماگر ابزار تحلیل است. هیچ عدد یا نمودار این صفحه توصیه‌ی خرید یا فروش نیست.</p>
           </WatchPanel>
+          </>}
+          {side === "data" && <DataWindow hover={hover} last={last} prev={shown[shown.length - 2]} P={P} when={(t) => fmtDateTime(t, prefs)} symbol={inst.symbol} />}
+          {side === "tree" && <ObjectTree drawings={drawings} setDrawings={editDrawings} toolFa={(id) => ALL_TOOLS.find((t) => t.id === id)?.fa ?? id} onSelect={(id) => engine.current?.select(id)} selId={sel?.id ?? null}
+            overlays={ovs} setOverlays={setOverlays} studies={sts} setStudies={setStudies} compares={compares} removeCompare={(sy) => setCompares(compares.filter((c) => c.symbol !== sy))} indName={indName} onEdit={(id) => setModal({ edit: id })} allHidden={allHidden} setAllHidden={setAllHidden} />}
+          {side === "alerts" && <AlertsPanel symbol={inst.symbol} loggedIn={!!user} P={P} />}
+          {side === "news" && <NewsPanel symbol={inst.symbol} />}
+          </div>
         </div>
       </div>
 

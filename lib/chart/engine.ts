@@ -36,14 +36,15 @@ export type Marker = { t: number; kind: "buy" | "sell" | "exit" | "event" | "pat
 export type Compare = { symbol: string; color: string; candles: Candle[] };
 export type Level = { p: number; color: string; label: string; dash?: boolean };
 
-export type Tool = "cursor" | "trend" | "ray" | "extended" | "hline" | "hray" | "vline" | "rect" | "ellipse" | "arrow" | "channel" | "fib" | "fibext" | "fibfan" | "gannfan" | "gannbox" | "pitchfork" | "long" | "short" | "measure" | "text" | "label" | "xabcd" | "abcd" | "elliott" | "elliottabc" | "path";
+export type Tool = "cursor" | "trend" | "ray" | "extended" | "hline" | "hray" | "vline" | "rect" | "ellipse" | "arrow" | "channel" | "fib" | "fibext" | "fibfan" | "gannfan" | "gannbox" | "pitchfork" | "long" | "short" | "measure" | "text" | "label" | "xabcd" | "abcd" | "elliott" | "elliottabc" | "path" | "pricerange" | "daterange" | "triangle" | "circle" | "callout" | "highlighter" | "avwap" | "regression" | "fixedvp" | "note";
 export type TP = { t: number; p: number };
-export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: TP; b: TP; more?: TP[]; text?: string; color?: string; dash?: boolean; locked?: boolean };
+export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: TP; b: TP; more?: TP[]; text?: string; color?: string; dash?: boolean; locked?: boolean; hidden?: boolean; width?: number };
 export type HoverInfo = { candle: Candle; index: number; values: { label: string; color: string; value: number; owner?: string }[] } | null;
 /** Number of points each tool needs (path: until double click). */
 export const TOOL_POINTS: Record<Exclude<Tool, "cursor">, number> = {
   trend: 2, ray: 2, extended: 2, hline: 1, hray: 1, vline: 1, rect: 2, ellipse: 2, arrow: 2, channel: 3, fib: 2, fibext: 3, fibfan: 2, gannfan: 2, gannbox: 2, pitchfork: 3,
   long: 3, short: 3, measure: 2, text: 1, label: 1, xabcd: 5, abcd: 4, elliott: 6, elliottabc: 4, path: 99,
+  pricerange: 2, daterange: 2, triangle: 3, circle: 2, callout: 2, highlighter: 99, avwap: 1, regression: 2, fixedvp: 2, note: 1,
 };
 
 const TIME_H = 26, STUDY_H = 110, PAD_TOP = 8;
@@ -71,7 +72,9 @@ export class ChartEngine {
   private w = 0; private h = 0; private dpr = 1;
   private data: Candle[] = [];
   private view: TBar[] = []; // data after chart-type transform
-  private spacing = 8; private offset = 8;
+  private spacing = 8; private offset = 8; private tick = 0;
+  /** View options set from the chart settings. */
+  view_opts = { countdown: true, sessions: false, grid: true, priceLine: true, drawingsHidden: false };
   private mouse: { x: number; y: number } | null = null;
   private drag: { x: number; offset: number } | null = null;
   private scaleDrag: { y: number; range: { min: number; max: number } } | null = null;
@@ -130,7 +133,10 @@ export class ChartEngine {
   getData() { return this.data; }
   setType(t: ChartType) { this.type = t; this.transform(); this.fit(); }
   setTheme(t: Theme) { this.theme = t; this.request(); }
-  setDrawings(d: Drawing[]) { this.drawings = d; this.request(); }
+  setDrawings(d: Drawing[]) { this.drawings = d; if (this.sel && !d.some((x) => x.id === this.sel)) this.sel = null; this.request(); }
+  setViewOpts(o: Partial<ChartEngine["view_opts"]>) { this.view_opts = { ...this.view_opts, ...o }; if (o.drawingsHidden) this.sel = null; this.request(); }
+  /** Select a drawing from outside (object tree). */
+  select(id: string | null) { this.sel = id; this.request(); this.opts.onSelect?.(this.selected()); }
   setCrosshairTime(t: number | null) { this.extCross = t; this.request(); }
   fit() { this.spacing = NON_TIME.includes(this.type) ? 14 : 8; this.offset = 8; this.priceLock = null; this.request(); }
   /** Scroll so time t is at the right edge (replay, go-to-date). */
@@ -251,11 +257,17 @@ export class ChartEngine {
 
     const mainH = this.mainH, pw = this.plotW;
     const ticks = this.logScale ? this.logTicks(Math.max(3, Math.floor(mainH / 60))) : niceTicks(this.range.min, this.range.max, Math.max(3, Math.floor(mainH / 60)));
-    ctx.strokeStyle = T.grid; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = this.view_opts.grid ? T.grid : "transparent"; ctx.lineWidth = 1; ctx.beginPath();
     for (const p of ticks) { const y = Math.round(this.pToY(p)) + 0.5; ctx.moveTo(0, y); ctx.lineTo(pw, y); }
     const tTicks = this.timeTicks(a, b);
     for (const { i } of tTicks) { const x = Math.round(this.idxToX(i)) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, this.h - TIME_H); }
     ctx.stroke();
+    if (this.view_opts.sessions && this.interval < 86400) { // a dashed line where each Tehran day starts
+      ctx.strokeStyle = T.cross; ctx.globalAlpha = 0.35; ctx.setLineDash([4, 4]); ctx.beginPath();
+      const day = (t: number) => Math.floor((t + 12600) / 86400);
+      for (let i = Math.max(1, a); i <= b; i++) if (day(this.view[i].t) !== day(this.view[i - 1].t)) { const x = Math.round(this.idxToX(i) - this.spacing / 2) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, this.h - TIME_H); }
+      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
 
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip();
     if (this.showVolume) this.drawVolume(a, b, mainH);
@@ -285,8 +297,18 @@ export class ChartEngine {
     const lastColor = !prev || last.c >= (this.type === "line" ? prev.c : this.type === "columns" ? 0 : last.o) ? T.up : T.down;
     const ly = this.pToY(last.c);
     if (ly >= 0 && ly <= mainH) {
-      ctx.setLineDash([2, 2]); ctx.strokeStyle = lastColor; ctx.beginPath(); ctx.moveTo(0, Math.round(ly) + 0.5); ctx.lineTo(pw, Math.round(ly) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+      if (this.view_opts.priceLine) { ctx.setLineDash([2, 2]); ctx.strokeStyle = lastColor; ctx.beginPath(); ctx.moveTo(0, Math.round(ly) + 0.5); ctx.lineTo(pw, Math.round(ly) + 0.5); ctx.stroke(); ctx.setLineDash([]); }
       this.axisLabel(ly, this.fmtAxis(last.c), lastColor, "#fff");
+      // time left until this bar closes, under the price tag
+      if (this.view_opts.countdown && this.interval > 0 && this.interval < 7 * 86400 && !NON_TIME.includes(this.type)) {
+        const left = last.t + this.interval - Date.now() / 1000;
+        if (left > 0 && left <= this.interval) {
+          const s = Math.floor(left), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60, p2 = (n: number) => String(n).padStart(2, "0");
+          const txt = hh ? `${p2(hh)}:${p2(mm)}:${p2(ss)}` : `${p2(mm)}:${p2(ss)}`;
+          ctx.fillStyle = lastColor; ctx.globalAlpha = 0.85; ctx.fillRect(pw + 1, ly + 9, this.axisW - 1, 15); ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(txt, pw + 6, ly + 17);
+          clearTimeout(this.tick); this.tick = window.setTimeout(() => this.request(), 1000);
+        }
+      }
     }
     for (const ln of lines.filter((l) => this.compares.some((c) => c.symbol === l.label))) { const v = ln.values[b]; if (!Number.isNaN(v)) this.axisLabel(this.pToY(v), this.fmtAxis(v), ln.color, "#fff"); }
     this.drawCrosshair(a, b, lines);
@@ -500,7 +522,8 @@ export class ChartEngine {
   private pts(d: Drawing): TP[] { return [d.a, d.b, ...(d.more ?? [])]; }
   private xy(p: TP) { return { x: this.idxToX(this.tToIdx(p.t)), y: this.pToY(p.p) }; }
   private drawDrawings() {
-    const all = this.pending ? [...this.drawings, this.pending] : this.drawings;
+    if (this.view_opts.drawingsHidden && !this.pending) return;
+    const all = (this.pending ? [...this.drawings, this.pending] : this.drawings).filter((d) => !d.hidden || d === this.pending);
     for (const d of all) this.drawOne(d, d.id === this.sel || d === this.pending);
   }
   private drawOne(d: Drawing, selected: boolean) {
@@ -568,6 +591,46 @@ export class ChartEngine {
       }
       case "text": ctx.font = "13px IRANYekanX, system-ui"; ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(d.text ?? "", p1.x, p1.y); ctx.font = "11px IRANYekanX, system-ui, sans-serif"; break;
       case "label": { const t = d.text || this.opts.formatPrice(d.a.p); label(t, p1.x, p1.y, col); break; }
+      case "pricerange": case "daterange": {
+        const up = d.b.p >= d.a.p; const c2 = d.tool === "pricerange" ? (up ? this.theme.up : this.theme.down) : col;
+        ctx.globalAlpha = 0.12; ctx.fillStyle = c2; ctx.fillRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y); ctx.globalAlpha = 1; ctx.strokeStyle = c2;
+        if (d.tool === "pricerange") { const mx = (p1.x + p2.x) / 2; seg({ x: p1.x, y: p1.y }, { x: p2.x, y: p1.y }); seg({ x: p1.x, y: p2.y }, { x: p2.x, y: p2.y }); seg({ x: mx, y: p1.y }, { x: mx, y: p2.y }); ctx.stroke();
+          const dp = d.b.p - d.a.p; label(`${dp >= 0 ? "+" : ""}${this.opts.formatPrice(dp)} (${((dp / d.a.p) * 100).toFixed(2)}%)`, mx - 40, p2.y + (up ? -12 : 12), c2); }
+        else { const my = (p1.y + p2.y) / 2; seg({ x: p1.x, y: p1.y }, { x: p1.x, y: p2.y }); seg({ x: p2.x, y: p1.y }, { x: p2.x, y: p2.y }); seg({ x: p1.x, y: my }, { x: p2.x, y: my }); ctx.stroke();
+          const bars = Math.round(this.tToIdx(d.b.t) - this.tToIdx(d.a.t)); const sec = Math.abs(d.b.t - d.a.t); const span = sec >= 86400 ? `${Math.round(sec / 86400)} روز` : `${Math.round(sec / 3600)} ساعت`;
+          label(`${Math.abs(bars)} کندل · ${span}`, Math.min(p1.x, p2.x), Math.max(p1.y, p2.y) + 12, col); }
+        break;
+      }
+      case "triangle": P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); if (P.length > 2) ctx.closePath(); ctx.globalAlpha = 0.1; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); break;
+      case "circle": { const r = Math.hypot(p2.x - p1.x, p2.y - p1.y); ctx.arc(p1.x, p1.y, r, 0, Math.PI * 2); ctx.globalAlpha = 0.1; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); break; }
+      case "callout": case "note": {
+        const t = d.text || (d.tool === "note" ? "یادداشت" : "متن"); ctx.font = "12px IRANYekanX, system-ui"; const w = ctx.measureText(t).width + 16;
+        const bx = d.tool === "note" ? p1.x + 10 : p2.x, by = d.tool === "note" ? p1.y - 30 : p2.y - 12;
+        if (d.tool === "callout") { seg(p1, { x: bx + w / 2, y: by + 12 }); ctx.stroke(); } else { ctx.arc(p1.x, p1.y, 3, 0, Math.PI * 2); ctx.fill(); }
+        ctx.beginPath(); ctx.fillStyle = col; ctx.roundRect?.(bx, by, w, 24, 8); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(t, bx + 8, by + 12); ctx.font = "11px IRANYekanX, system-ui, sans-serif"; break;
+      }
+      case "highlighter": ctx.globalAlpha = 0.3; ctx.lineWidth = 12; ctx.lineCap = "round"; ctx.lineJoin = "round"; P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineCap = "butt"; ctx.lineJoin = "miter"; break;
+      case "avwap": { // volume-weighted average price from the anchor bar onwards
+        const i0 = Math.max(0, Math.round(this.tToIdx(d.a.t))); let pv = 0, vv = 0; let first = true;
+        for (let i = i0; i < this.view.length; i++) { const k = this.view[i]; const v = k.v || 1; pv += ((k.h + k.l + k.c) / 3) * v; vv += v; const x = this.idxToX(i), y = this.pToY(pv / vv); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+        ctx.lineWidth = 2; ctx.stroke(); label("VWAP لنگری", p1.x + 4, p1.y + 14, col); break;
+      }
+      case "regression": { // least-squares line between the two times, with ±2 standard deviation bands
+        const i0 = Math.max(0, Math.round(Math.min(this.tToIdx(d.a.t), this.tToIdx(d.b.t)))), i1 = Math.min(this.view.length - 1, Math.round(Math.max(this.tToIdx(d.a.t), this.tToIdx(d.b.t))));
+        const n = i1 - i0 + 1; if (n < 3) { seg(p1, p2); ctx.stroke(); break; }
+        let sx = 0, sy = 0, sxy = 0, sxx = 0; for (let i = i0; i <= i1; i++) { const y = this.view[i].c; sx += i; sy += y; sxy += i * y; sxx += i * i; }
+        const k = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1), c0 = (sy - k * sx) / n; let e = 0; for (let i = i0; i <= i1; i++) e += (this.view[i].c - (c0 + k * i)) ** 2; const sd = Math.sqrt(e / n);
+        for (const off of [0, 2, -2]) { ctx.beginPath(); ctx.setLineDash(off ? [5, 4] : []); ctx.moveTo(this.idxToX(i0), this.pToY(c0 + k * i0 + off * sd)); ctx.lineTo(this.idxToX(i1), this.pToY(c0 + k * i1 + off * sd)); ctx.stroke(); }
+        ctx.setLineDash([]); break;
+      }
+      case "fixedvp": { // volume at price between the two times, drawn from the left edge of the range
+        const i0 = Math.max(0, Math.round(Math.min(this.tToIdx(d.a.t), this.tToIdx(d.b.t)))), i1 = Math.min(this.view.length - 1, Math.round(Math.max(this.tToIdx(d.a.t), this.tToIdx(d.b.t))));
+        if (i1 <= i0) break; let lo = Infinity, hi = -Infinity; for (let i = i0; i <= i1; i++) { lo = Math.min(lo, this.view[i].l); hi = Math.max(hi, this.view[i].h); }
+        const N = 24, bins = new Array(N).fill(0), step = (hi - lo) / N || 1; for (let i = i0; i <= i1; i++) { const k = this.view[i]; const j = Math.min(N - 1, Math.floor(((k.h + k.l + k.c) / 3 - lo) / step)); bins[j] += k.v || 1; }
+        const mx = Math.max(...bins), x0 = this.idxToX(i0), wmax = (this.idxToX(i1) - x0) * 0.6, poc = bins.indexOf(mx);
+        for (let j = 0; j < N; j++) { const y0 = this.pToY(lo + step * (j + 1)), y1 = this.pToY(lo + step * j); ctx.globalAlpha = j === poc ? 0.55 : 0.25; ctx.fillStyle = j === poc ? this.theme.down : col; ctx.fillRect(x0, y0 + 1, (bins[j] / mx) * wmax, Math.max(1, y1 - y0 - 2)); }
+        ctx.globalAlpha = 0.6; ctx.strokeStyle = col; ctx.strokeRect(x0, this.pToY(hi), this.idxToX(i1) - x0, this.pToY(lo) - this.pToY(hi)); ctx.globalAlpha = 1; break;
+      }
       case "xabcd": case "abcd": case "elliott": case "elliottabc": case "path": {
         const names = d.tool === "xabcd" ? ["X", "A", "B", "C", "D"] : d.tool === "abcd" ? ["A", "B", "C", "D"] : d.tool === "elliott" ? ["0", "1", "2", "3", "4", "5"] : d.tool === "elliottabc" ? ["0", "A", "B", "C"] : [];
         P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
@@ -587,12 +650,15 @@ export class ChartEngine {
   }
   /** Distance from a point to a drawing (handles first). Returns handle index or -1 for the body. */
   private hit(d: Drawing, x: number, y: number): number | null {
+    if (d.hidden || this.view_opts.drawingsHidden) return null;
     const P = this.pts(d).map((p) => this.xy(p));
     for (let i = 0; i < P.length; i++) if (Math.hypot(P[i].x - x, P[i].y - y) < 7) return i;
     const near = (a: { x: number; y: number }, b: { x: number; y: number }) => { const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2; const t = l2 ? Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / l2)) : 0; return Math.hypot(x - (a.x + t * (b.x - a.x)), y - (a.y + t * (b.y - a.y))) < 6; };
     if (d.tool === "hline" || d.tool === "hray") return Math.abs(y - P[0].y) < 6 && (d.tool === "hline" || x >= P[0].x) ? -1 : null;
     if (d.tool === "vline") return Math.abs(x - P[0].x) < 6 ? -1 : null;
-    if (["rect", "ellipse", "fib", "gannbox", "measure", "long", "short"].includes(d.tool)) { const xs = P.map((p) => p.x), ys = P.map((p) => p.y); return x >= Math.min(...xs) - 4 && x <= Math.max(...xs, d.tool === "long" || d.tool === "short" ? P[0].x + 60 : -Infinity) + 4 && y >= Math.min(...ys) - 4 && y <= Math.max(...ys) + 4 ? -1 : null; }
+    if (d.tool === "avwap" || d.tool === "note") return Math.hypot(P[0].x - x, P[0].y - y) < 10 ? -1 : null;
+    if (d.tool === "circle") return Math.abs(Math.hypot(x - P[0].x, y - P[0].y) - Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y)) < 6 ? -1 : null;
+    if (["rect", "ellipse", "fib", "gannbox", "measure", "long", "short", "pricerange", "daterange", "regression", "fixedvp"].includes(d.tool)) { const xs = P.map((p) => p.x), ys = P.map((p) => p.y); return x >= Math.min(...xs) - 4 && x <= Math.max(...xs, d.tool === "long" || d.tool === "short" ? P[0].x + 60 : -Infinity) + 4 && y >= Math.min(...ys) - 4 && y <= Math.max(...ys) + 4 ? -1 : null; }
     if (d.tool === "text" || d.tool === "label") return Math.abs(y - P[0].y) < 10 && x >= P[0].x - 4 && x <= P[0].x + 120 ? -1 : null;
     for (let i = 1; i < P.length; i++) if (near(P[i - 1], P[i])) return -1;
     return null;
@@ -701,6 +767,7 @@ export class ChartEngine {
   private commit() {
     if (!this.pending) return;
     // drop the trailing rubber-band point of unfinished free paths
+    if ((this.pending.tool === "callout" || this.pending.tool === "note") && !this.pending.text) { const t = this.opts.askText?.(this.pending.tool === "note" ? "یادداشت" : "متن"); if (t == null) { this.pending = null; this.pendingN = 0; this.request(); return; } this.pending.text = t.slice(0, 200); }
     this.drawings = [...this.drawings, this.pending]; this.sel = this.pending.id; this.pending = null; this.pendingN = 0;
     this.opts.onDrawingsChange?.(this.drawings); this.opts.onSelect?.(this.selected()); this.request();
   }
@@ -712,9 +779,9 @@ export class ChartEngine {
   };
   private onDbl = (e: MouseEvent) => {
     const p = this.pt(e);
-    if (this.pending && this.pending.tool === "path") { const m = this.pending.more ?? []; this.pending.more = m.slice(0, -1); this.commit(); return; }
+    if (this.pending && (this.pending.tool === "path" || this.pending.tool === "highlighter")) { const m = this.pending.more ?? []; this.pending.more = m.slice(0, -1); this.commit(); return; }
     if (p.x > this.plotW) { this.priceLock = null; this.request(); return; }
-    const d = this.selected(); if (d && (d.tool === "text" || d.tool === "label")) { const t = this.opts.askText?.(d.text ?? ""); if (t != null) this.updateSelected({ text: t.slice(0, 200) }); return; }
+    const d = this.selected(); if (d && (d.tool === "text" || d.tool === "label" || d.tool === "callout" || d.tool === "note")) { const t = this.opts.askText?.(d.text ?? ""); if (t != null) this.updateSelected({ text: t.slice(0, 200) }); return; }
     this.fit();
   };
   private onLeave = () => { this.mouse = null; this.lastHover = -2; this.opts.onCrosshair?.(null); this.request(); };
