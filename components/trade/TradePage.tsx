@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type Market = { symbol: string; base: string; quote: "IRT" | "USDT" };
-type Adapter = { id: string; name: string; kind: string; ready: boolean; note: string; credFields: { key: string; label: string; secret: boolean }[]; markets: Market[] };
+type Adapter = { id: string; name: string; kind: string; ready: boolean; note: string; fees: { buy: number; sell: number; note: string }; credFields: { key: string; label: string; secret: boolean }[]; markets: Market[] };
 type ConnRow = { id: number; adapter: string; label: string; level: "read" | "trade"; hint: string; status: string; last_error: string | null; last_sync_at: string | null };
 type Settings = { max_order: Record<string, number>; confirm_above: Record<string, number>; daily_loss: Record<string, number>; sell_only: boolean; automation_halted: boolean; locked_until: string | null; lock_reason: string | null };
-type State = { configured: boolean; totp: boolean; session: { expiresAt: string } | null; adapters?: Adapter[]; connections?: ConnRow[]; settings?: Settings; halted?: boolean; error?: string };
+type State = { configured: boolean; totp: boolean; session: { expiresAt: string } | null; adapters?: Adapter[]; connections?: ConnRow[]; settings?: Settings; halted?: boolean; error?: string; schedules?: Sched[] };
+type Sched = { id: number; connection_id: number; symbol: string; side: "buy" | "sell"; total_qty: number; slices: number; every_sec: number; done_slices: number; sent_qty: number; next_at: string; status: string; last_error: string | null };
 type Order = { id: string; connection_id: number; label: string; symbol: string; side: string; type: string; qty: number; price: number | null; status: string; filled_qty: number; avg_price: number | null; fee: number; origin: string; error: string | null; created_at: string };
 type Cond = { id: number; connection_id: number; symbol: string; kind: string; side: string; qty: number; trigger_price: number | null; trail_pct: number | null; extreme: number | null; limit_price: number | null; oco_group: string | null; status: string; note: string | null; created_at: string };
 type Ev = { id: number; kind: string; detail: Record<string, unknown>; origin: string; ip: string | null; created_at: string };
@@ -33,7 +34,9 @@ export default function TradePage() {
     if (s.configured && !s.error) {
       const [o, c, e] = await Promise.all([call<Order[]>("orders"), call<Cond[]>("conditionals"), call<Ev[]>("events", { limit: 50 })]).catch(() => [[], [], []] as [Order[], Cond[], Ev[]]);
       setOrders(o); setConds(c); setEvents(e);
-      setSel((x) => x ?? s.connections?.[0]?.id ?? null);
+      const want = new URLSearchParams(location.search).get("symbol")?.toUpperCase(); // from the chart: pick a connection that trades it
+      const fit = want ? s.connections?.find((c) => c.level === "trade" && s.adapters?.find((a) => a.id === c.adapter)?.markets.some((m) => m.symbol === want)) : undefined;
+      setSel((x) => x ?? fit?.id ?? s.connections?.[0]?.id ?? null);
     }
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
@@ -92,6 +95,7 @@ export default function TradePage() {
             </tr>) : <tr><td colSpan={8} className="muted">سفارش شرطی‌ای نیست</td></tr>}</tbody></table>
         </section>
 
+        {(st.schedules ?? []).length > 0 && <Schedules rows={st.schedules!} session={!!st.session} act={act} reload={load} />}
         <Algos connections={st.connections ?? []} adapters={st.adapters ?? []} session={!!st.session} act={act} />
         <RiskSettings s={st.settings!} session={!!st.session} act={act} />
 
@@ -170,7 +174,9 @@ function ConnectionView({ conn, adapter, settings, session, act, flash, reload }
             <tbody>{bal.length ? bal.map((b) => <tr key={b.asset}><td dir="ltr">{b.asset}</td><td>{fmt(b.free)}</td><td>{fmt(b.locked)}</td></tr>) : <tr><td colSpan={3} className="muted">موجودی صفر</td></tr>}</tbody></table>}
         </div>
         {conn.level === "trade" ? <><Ticket conn={conn} adapter={adapter} settings={settings} session={session} flash={flash} done={() => { loadBal(); reload(); }} />
-          <CondForm conn={conn} adapter={adapter} session={session} act={act} /></> : <p className="muted">این اتصال فقط خواندنی است.</p>}
+          <CondForm conn={conn} adapter={adapter} session={session} act={act} />
+          <TwapForm conn={conn} adapter={adapter} session={session} act={act} reload={reload} />
+          <BasketForm conn={conn} adapter={adapter} session={session} flash={flash} done={() => { loadBal(); reload(); }} /></> : <p className="muted">این اتصال فقط خواندنی است.</p>}
       </div>
     </section>
   );
@@ -186,6 +192,10 @@ function Ticket({ conn, adapter, settings, session, flash, done }: { conn: ConnR
   const [symbol, setSymbol] = useState(adapter.markets[0]?.symbol ?? ""); const [side, setSide] = useState<"buy" | "sell">("buy"); const [type, setType] = useState<"market" | "limit">("market");
   const [qty, setQty] = useState(""); const [price, setPrice] = useState(""); const [busy, setBusy] = useState(false); const [confirmFor, setConfirmFor] = useState<{ value: number; clientId: string } | null>(null); const [code, setCode] = useState("");
   const m = adapter.markets.find((x) => x.symbol === symbol); const last = usePrice(symbol);
+  useEffect(() => { // opened from the chart: /trade?symbol=BTCUSDT&price=…
+    const q = new URLSearchParams(location.search); const sy = q.get("symbol")?.toUpperCase(); const p = Number(q.get("price"));
+    if (sy && adapter.markets.some((x) => x.symbol === sy)) { setSymbol(sy); if (p > 0) { setType("limit"); setPrice(String(+p.toPrecision(8))); } }
+  }, [adapter]);
   const value = (Number(qty) || 0) * (type === "limit" ? Number(price) || 0 : last ?? 0);
   const send = async (clientId: string, confirmCode?: string) => {
     setBusy(true);
@@ -207,6 +217,9 @@ function Ticket({ conn, adapter, settings, session, flash, done }: { conn: ConnR
       {type === "limit" && <label className="field">قیمت<input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" dir="ltr" required /></label>}
       <label className="field">مقدار ({m?.base})<input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="decimal" dir="ltr" required /></label>
       <div className="muted small">ارزش تقریبی: {fmt(value, 2)} {m && curFa(m.quote)} · سقف هر سفارش: {fmt(settings.max_order[m?.quote ?? "USDT"], 0)}</div>
+      {value > 0 && (() => { const rate = side === "buy" ? adapter.fees.buy : adapter.fees.sell; const fee = value * rate; return <div className="fee-prev small">
+        <span>کارمزد ({fmt(rate * 100, 3)}٪)</span><b dir="ltr">{fmt(fee, 2)}</b><span>{side === "buy" ? "مبلغ پرداختی" : "مبلغ دریافتی"}</span><b dir="ltr">{fmt(side === "buy" ? value + fee : value - fee, 2)}</b>
+        <em className="muted">{adapter.fees.note}</em></div>; })()}
       {settings.sell_only && side === "buy" && <div className="note warn small">حالت فقط‌فروش فعال است</div>}
       {confirmFor ? <div className="confirm-box">
         <p>ارزش این سفارش ({fmt(confirmFor.value, 2)} {m && curFa(m.quote)}) از آستانه‌ی تأیید بیشتر است. یک کد تازه وارد کنید:</p>
@@ -311,4 +324,54 @@ function RiskSettings({ s, session, act }: { s: Settings; session: boolean; act:
       </form>
     </section>
   );
+}
+
+function TwapForm({ conn, adapter, session, act, reload }: { conn: ConnRow; adapter: Adapter; session: boolean; act: (fn: () => Promise<unknown>, ok?: string) => Promise<void>; reload: () => void }) {
+  const [symbol, setSymbol] = useState(adapter.markets[0]?.symbol ?? ""); const m = adapter.markets.find((x) => x.symbol === symbol);
+  const [qty, setQty] = useState(""); const [slices, setSlices] = useState("6"); const [minutes, setMinutes] = useState("60"); const [side, setSide] = useState<"buy" | "sell">("buy");
+  const n = Number(slices), q = Number(qty), mins = Number(minutes);
+  return <form className="ticket" onSubmit={(e) => { e.preventDefault(); act(() => call("schedule", { act: "create", connectionId: conn.id, symbol, side, qty: q, slices: n, minutes: mins }), "سفارش زمان‌بندی‌شده ثبت شد").then(reload); }}>
+    <h4>سفارش تقسیم‌شده در زمان (TWAP)</h4>
+    <div className="tseg side"><button type="button" className={side === "buy" ? "on buy" : ""} onClick={() => setSide("buy")}>خرید</button><button type="button" className={side === "sell" ? "on sell" : ""} onClick={() => setSide("sell")}>فروش</button></div>
+    <label className="field">نماد<select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select></label>
+    <label className="field">مقدار کل ({m?.base})<input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="decimal" dir="ltr" required /></label>
+    <div className="row2"><label className="field">تعداد بخش<input value={slices} onChange={(e) => setSlices(e.target.value)} inputMode="numeric" dir="ltr" required /></label>
+      <label className="field">در مدت (دقیقه)<input value={minutes} onChange={(e) => setMinutes(e.target.value)} inputMode="numeric" dir="ltr" required /></label></div>
+    {q > 0 && n >= 2 && mins > 0 && <p className="muted small">هر {fmt(Math.max(0.5, mins / (n - 1)), 1)} دقیقه حدود {fmt(q / n)} {m?.base} به قیمت بازار؛ اولین بخش همین حالا.</p>}
+    <p className="muted small">هر بخش مثل یک سفارش خودکار از سقف‌ها و حد زیان روزانه می‌گذرد و با کلید توقف لغو می‌شود.</p>
+    <button className="btn" disabled={!session}>شروع</button>
+  </form>;
+}
+function BasketForm({ conn, adapter, session, flash, done }: { conn: ConnRow; adapter: Adapter; session: boolean; flash: (ok: boolean, t: string) => void; done: () => void }) {
+  const blank = () => ({ symbol: adapter.markets[0]?.symbol ?? "", side: "buy" as "buy" | "sell", qty: "" });
+  const [legs, setLegs] = useState([blank(), blank()]); const [busy, setBusy] = useState(false); const [code, setCode] = useState(""); const [res, setRes] = useState<{ symbol: string; side: string; status: string; error?: string }[] | null>(null);
+  const set = (i: number, k: string, v: string) => setLegs(legs.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const send = async () => {
+    setBusy(true); setRes(null);
+    try { const r = await call<{ results: { symbol: string; side: string; status: string; error?: string }[] }>("basket", { connectionId: conn.id, legs: legs.map((l) => ({ symbol: l.symbol, side: l.side, qty: Number(l.qty) })), ...(code ? { confirmCode: code } : {}) });
+      setRes(r.results); const ok = r.results.filter((x) => x.status !== "rejected" && x.status !== "needs-confirm").length; flash(ok === r.results.length, `${ok} از ${r.results.length} سفارش ثبت شد`); setCode(""); done();
+    } catch (e) { flash(false, (e as Error).message); } finally { setBusy(false); }
+  };
+  return <form className="ticket" onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <h4>سبد سفارش</h4>
+    {legs.map((l, i) => <div key={i} className="basket-row">
+      <select value={l.side} onChange={(e) => set(i, "side", e.target.value)} className={l.side}><option value="buy">خرید</option><option value="sell">فروش</option></select>
+      <select value={l.symbol} onChange={(e) => set(i, "symbol", e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select>
+      <input value={l.qty} onChange={(e) => set(i, "qty", e.target.value)} placeholder="مقدار" inputMode="decimal" dir="ltr" required />
+      {legs.length > 2 && <button type="button" className="btn sm" onClick={() => setLegs(legs.filter((_, j) => j !== i))} aria-label="حذف ردیف">×</button>}
+    </div>)}
+    {legs.length < 10 && <button type="button" className="btn sm" onClick={() => setLegs([...legs, blank()])}>+ ردیف</button>}
+    <label className="field">کد دومرحله‌ای (برای ردیف‌های بزرگ‌تر از آستانه‌ی تأیید)<input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" dir="ltr" maxLength={6} placeholder="اختیاری" /></label>
+    <p className="muted small">همه‌ی ردیف‌ها به قیمت بازار و پشت سر هم ارسال می‌شوند؛ رد شدن یکی جلوی بقیه را نمی‌گیرد.</p>
+    {res && <ul className="small basket-res">{res.map((x, i) => <li key={i} className={x.status === "rejected" || x.status === "needs-confirm" ? "neg" : ""}>{x.side === "buy" ? "خرید" : "فروش"} {x.symbol}: {STATUS_FA[x.status] ?? (x.status === "needs-confirm" ? "نیاز به کد" : x.status)}{x.error ? ` — ${x.error}` : ""}</li>)}</ul>}
+    <button className="btn" disabled={!session || busy}>{busy ? "…" : "ارسال سبد"}</button>
+  </form>;
+}
+function Schedules({ rows, session, act, reload }: { rows: Sched[]; session: boolean; act: (fn: () => Promise<unknown>, ok?: string) => Promise<void>; reload: () => void }) {
+  const ST: Record<string, string> = { active: "در حال اجرا", done: "تمام شد", canceled: "لغو شد", error: "متوقف (خطا)" };
+  return <section className="panel"><h3>سفارش‌های تقسیم‌شده</h3><div className="scroll-x"><table className="tbl"><thead><tr><th>نماد</th><th>سمت</th><th>پیشرفت</th><th>بخش بعدی</th><th>وضعیت</th><th /></tr></thead>
+    <tbody>{rows.map((r) => <tr key={r.id}><td dir="ltr">{r.symbol}</td><td className={r.side === "buy" ? "pos" : "neg"}>{r.side === "buy" ? "خرید" : "فروش"}</td>
+      <td>{fmt(r.done_slices, 0)}/{fmt(r.slices, 0)} · {fmt(r.sent_qty)} از {fmt(r.total_qty)}</td><td>{r.status === "active" ? new Date(r.next_at).toLocaleTimeString("fa-IR") : "—"}</td>
+      <td>{ST[r.status] ?? r.status}{r.last_error && <div className="muted small">{r.last_error}</div>}</td>
+      <td>{r.status === "active" && <button className="btn sm" disabled={!session} onClick={() => act(() => call("schedule", { act: "cancel", id: r.id }), "لغو شد").then(reload)}>لغو</button>}</td></tr>)}</tbody></table></div></section>;
 }

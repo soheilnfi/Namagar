@@ -5,6 +5,9 @@ import { connect } from "node:tls";
 import { randomBytes, randomInt } from "node:crypto";
 import { db } from "./db";
 import { seal, open } from "./crypto";
+import { reply } from "../bots/commands";
+import { limited } from "./http";
+import { watch } from "../tse/server";
 import { getSetting } from "./settings";
 import { inQuiet } from "../alerts/advanced";
 
@@ -80,6 +83,7 @@ export async function confirmVerify(userId: number, ch: "eitaa" | "email", code:
   return true;
 }
 /** Poll Telegram/Bale for "/start <code>" messages (called by the alert worker). */
+async function tseNamesList() { const s = await watch().catch(() => null); return (s?.rows ?? []).filter((r) => r.kind === "stock").map((r) => ({ symbol: `TSE_${r.insCode}`, name: r.symbol })); }
 export async function pollBots() {
   for (const ch of ["telegram", "bale"] as const) {
     const b = BOT[ch]; if (!b.token) continue;
@@ -87,7 +91,8 @@ export async function pollBots() {
     const r = await fetch(`${b.base}${b.token}/getUpdates?timeout=0&offset=${off + 1}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
     let max = off;
     for (const u of (r?.result ?? []) as { update_id: number; message?: { chat?: { id: number }; text?: string } }[]) {
-      max = Math.max(max, u.update_id); const m = /^\/start\s+([\w-]{8,20})$/.exec(u.message?.text?.trim() ?? ""); const chat = u.message?.chat?.id; if (!m || chat == null) continue;
+      max = Math.max(max, u.update_id); const txt = u.message?.text?.trim() ?? ""; const m = /^\/start\s+([\w-]{8,20})$/.exec(txt); const chat = u.message?.chat?.id; if (chat == null || !txt) continue;
+      if (!m) { if (!limited(`bot:${ch}:${chat}`, 20, 60_000)) await botSend(ch, String(chat), await reply(txt.slice(0, 60), await tseNamesList())); continue; }
       const row = (await db.query("DELETE FROM channel_codes WHERE code=$1 AND channel=$2 AND expires_at>now() RETURNING user_id", [m[1], ch])).rows[0];
       if (!row) { await botSend(ch, String(chat), "این کد معتبر نیست یا منقضی شده. از صفحه‌ی هشدارهای نماگر دوباره «اتصال» را بزنید."); continue; }
       await db.query("INSERT INTO channel_links(user_id,channel,target) VALUES($1,$2,$3) ON CONFLICT (user_id,channel) DO UPDATE SET target=EXCLUDED.target, linked_at=now()", [row.user_id, ch, seal({ chatId: String(chat) }, `chan:${row.user_id}`)]);

@@ -11,7 +11,7 @@ import type { Op } from "@/lib/trade/rpc";
 
 // read-only operations need a login; everything else also needs an open trading session (two-step code)
 const READ: Op[] = ["overview", "balances", "orders", "conditionals", "events"];
-const WRITE: Op[] = ["connect", "disconnect", "place", "cancel", "addConditional", "cancelConditional", "kill", "saveSettings", "algo"];
+const WRITE: Op[] = ["connect", "disconnect", "place", "cancel", "addConditional", "cancelConditional", "kill", "saveSettings", "algo", "basket", "schedule"];
 
 export async function GET(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
@@ -40,6 +40,10 @@ export async function POST(req: NextRequest) {
       if (!(await check(u.id, String(args.confirmCode)))) return bad("کد تأیید درست نیست", 401);
       args.confirmed = true; delete args.confirmCode;
     } else if (op === "place") args.confirmed = false;
+    if (op === "basket") { // one fresh code confirms every row of the basket
+      if (args.confirmCode != null) { if (!(await check(u.id, String(args.confirmCode)))) return bad("کد تأیید درست نیست", 401); args.confirmed = true; delete args.confirmCode; }
+      else args.confirmed = false;
+    }
     if (op === "algo" && args.act === "create") {
       // the web app resolves the code (protected marketplace code never leaves the server) and hands the
       // trade service a frozen copy; the service re-encrypts it with its own key

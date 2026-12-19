@@ -1,4 +1,5 @@
 // Performance, benchmarks, risk, behaviour statistics and planning for one portfolio.
+import { coach } from "@/lib/ai/insights";
 import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/server/auth";
 import { bad, limited } from "@/lib/server/http";
@@ -20,5 +21,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const usd = (await getQuote("USDIRT").catch(() => null))?.last ?? NaN;
   const fx = (s: string) => (isManual(s) || findInstrument(s)?.quote === "IRT" ? 1 : usd);
   const [a, meta] = await Promise.all([analytics(txs), getMeta(id)]);
-  return NextResponse.json({ ...a, behaviour: behaviour(roundTrips(txs), fx), targets: meta.targets ?? {} }, { headers: { "Cache-Control": "no-store" } });
+  const beh = behaviour(roundTrips(txs), fx);
+  return NextResponse.json({ ...a, behaviour: beh, coach: coach(beh), targets: meta.targets ?? {} }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -9,6 +9,8 @@ import { watch } from "@/lib/tse/server";
 import { currentUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { listIdeas } from "@/lib/server/ideas";
+import { anomalies } from "@/lib/ai/insights";
+import { similarSymbols } from "@/lib/server/insights";
 import { oscillators, movingAverages, summarize, keyStats, seasonals, type Reading } from "@/lib/symbols/analysis";
 import SymbolIcon from "@/components/SymbolIcon";
 import { SymbolChart, WatchBtn, Gauge } from "@/components/symbols/SymbolParts";
@@ -53,7 +55,7 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
 
   let body: React.ReactNode = null;
   if (tab === "") {
-    const st = keyStats(c); const ideas = await listIdeas({ feed: "latest", symbol: sym, limit: 3, viewer: u?.id }); const nw = await news(5);
+    const st = keyStats(c); const ideas = await listIdeas({ feed: "latest", symbol: sym, limit: 3, viewer: u?.id }); const nw = await news(5); const flags = anomalies(c); const sim = c.length > 60 ? await similarSymbols(sym, c).catch(() => []) : [];
     body = <div className="sp-grid">
       <div>
         <SymbolChart symbol={sym} eod={eod} decimals={inst.decimals} />
@@ -72,6 +74,9 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
       <aside className="sp-side">
         <div className="sp-card"><Gauge score={all.score} label={all.label} title="خلاصه‌ی اندیکاتورها (روزانه)" size={240} /><Link href={`${base}/technicals`} className="muted" style={{ fontSize: 12 }}>جزئیات تکنیکال ›</Link></div>
         <div className="sp-card"><h3>آخرین خبرها</h3>{nw.length ? nw.map((n) => <a key={n.id} href={n.link} target="_blank" rel="noopener nofollow" className="sp-news"><b>{n.title}</b><span className="muted">{n.source} · {new Date(n.published_at).toLocaleDateString("fa-IR")}</span></a>) : <p className="muted" style={{ fontSize: 13 }}>خبری با برچسب این نماد نیست.</p>}</div>
+        {flags.length > 0 && <div className="sp-card"><h3>رفتار غیرعادی امروز</h3>{flags.map((f) => <p key={f.kind} className="sp-flag">{f.text}</p>)}<p className="muted" style={{ fontSize: 11, margin: 0 }}>مقایسه با ۶۰ روز گذشته؛ فقط یک مشاهده‌ی آماری است.</p></div>}
+        {sim.length > 0 && <div className="sp-card"><h3>نمادهای هم‌جهت</h3>{sim.map((x) => { const i = findInstrument(x.symbol); return <Link key={x.symbol} href={`/symbols/${x.symbol}`} className="sp-sim"><SymbolIcon symbol={x.symbol} size={22} /><span>{i?.nameFa.split(" — ")[0] ?? x.symbol}</span><b className={x.r >= 0 ? "up" : "down"} dir="ltr">{x.r >= 0 ? "+" : ""}{x.r.toFixed(2)}</b></Link>; })}
+          <p className="muted" style={{ fontSize: 11, margin: "6px 0 0" }}>هم‌بستگی بازده روزانه در یک سال اخیر؛ عدد منفی یعنی معمولاً خلاف هم حرکت کرده‌اند.</p></div>}
         {code && <div className="sp-card"><h3>بورس تهران</h3><Link className="btn" href={`/symbol/${code}`}>تابلو، حقیقی‌حقوقی و صورت‌های مالی</Link></div>}
       </aside>
     </div>;

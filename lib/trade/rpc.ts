@@ -1,7 +1,7 @@
 // Signed calls between the web app and the trade service. Both sides share TRADE_SERVICE_TOKEN; a call is
 // accepted within 30 s of its timestamp and only once.
 import { createHmac, timingSafeEqual } from "node:crypto";
-export const OPS = ["overview", "connect", "disconnect", "balances", "place", "cancel", "orders", "addConditional", "cancelConditional", "conditionals", "kill", "saveSettings", "events", "sessionOpened", "setGlobalHalt", "algo"] as const;
+export const OPS = ["overview", "connect", "disconnect", "balances", "place", "cancel", "orders", "addConditional", "cancelConditional", "conditionals", "kill", "saveSettings", "events", "sessionOpened", "setGlobalHalt", "algo", "basket", "schedule"] as const;
 export type Op = (typeof OPS)[number];
 export const signRpc = (token: string, ts: string, body: string) => createHmac("sha256", token).update(`${ts}.${body}`).digest("hex");
 const seen = new Map<string, number>();

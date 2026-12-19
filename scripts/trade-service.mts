@@ -4,6 +4,7 @@
 import { beat } from "../lib/server/health.ts";
 import { createServer } from "node:http";
 import * as S from "../lib/trade/service";
+import * as X from "../lib/trade/extras.ts";
 import { verifyRpc, OPS, type Op } from "../lib/trade/rpc";
 import { runAlgos } from "../lib/trade/algo";
 
@@ -30,6 +31,8 @@ const handlers: Record<Op, (u: number, a: any, ip?: string) => Promise<unknown>>
   sessionOpened: (u, _a, ip) => S.sessionOpened(u, ip ?? "?"),
   setGlobalHalt: (u, a) => S.setGlobalHalt(u, !!a.value),
   algo: (u, a, ip) => import("../lib/trade/algo").then((m) => m.algoOp(u, a, ip)),
+  basket: (u, a, ip) => X.basket(u, a as never, ip),
+  schedule: (u, a) => X.schedule(u, a as never),
 };
 
 createServer((req, res) => {
@@ -52,3 +55,4 @@ loop("sync", 4000, S.syncOrders);
 loop("conditionals", 3000, S.runConditionals);
 loop("daily-loss", 60_000, S.checkDailyLoss);
 loop("algo", 15_000, runAlgos);
+loop("twap", 5000, X.runSchedules);

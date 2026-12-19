@@ -2,6 +2,7 @@
 // decrypts exchange credentials and talks to exchanges. The web app reaches it through lib/trade/client.ts.
 import { randomUUID } from "node:crypto";
 import { tdb } from "./db";
+import { feeInfo } from "./fees";
 import { ADAPTERS } from "./adapters";
 import { sealCred, openCred } from "./envelope";
 import { checkOrder, trigger, automationPnl, DEFAULT_SETTINGS, type Settings } from "./risk";
@@ -41,8 +42,8 @@ const adapterOf = (id: string) => ADAPTERS[id] ?? fail("کارگزار ناشن�
 export async function overview(userId: number) {
   const conns = (await tdb.query("SELECT id,adapter,label,level,hint,status,last_error,last_sync_at,created_at FROM trade_connections WHERE user_id=$1 AND status<>'revoked' ORDER BY id", [userId])).rows;
   return {
-    adapters: Object.values(ADAPTERS).map((a) => ({ id: a.id, name: a.name, kind: a.kind, ready: a.ready(), note: a.note, credFields: a.credFields.map((f) => ({ key: f.key, label: f.label, secret: !!f.secret })), markets: a.markets() })),
-    connections: conns, settings: await settings(userId), halted: await globalHalt(),
+    adapters: Object.values(ADAPTERS).map((a) => ({ id: a.id, name: a.name, kind: a.kind, ready: a.ready(), note: a.note, fees: feeInfo(a.id), credFields: a.credFields.map((f) => ({ key: f.key, label: f.label, secret: !!f.secret })), markets: a.markets() })),
+    connections: conns, settings: await settings(userId), halted: await globalHalt(), schedules: await (await import("./extras")).schedules(userId),
   };
 }
 export async function connect(userId: number, a: { adapter: string; label: string; level: "read" | "trade"; cred: Record<string, string> }, ip?: string) {
@@ -74,9 +75,9 @@ export async function balances(userId: number, id: number) {
 }
 
 // ---------- orders ----------
-type PlaceIn = Omit<OrderReq, "clientId"> & { connectionId: number; clientId?: string; confirmed?: boolean; origin?: string };
+export type PlaceIn = Omit<OrderReq, "clientId"> & { connectionId: number; clientId?: string; confirmed?: boolean; origin?: string };
 export async function place(userId: number, o: PlaceIn, ip?: string): Promise<{ id: string; status: string; error?: string } | { needsConfirm: true; value: number }> {
-  const origin = o.origin ?? "user"; const automated = origin !== "user";
+  const origin = o.origin ?? "user"; const automated = origin !== "user" && !origin.startsWith("basket:"); // a basket is the person acting
   const c = await conn(userId, o.connectionId); const ad = adapterOf(c.adapter);
   if (!ad.ready()) fail("این کارگزار هنوز فعال نیست");
   if (c.level !== "trade") fail("این اتصال فقط خواندنی است");
@@ -165,6 +166,7 @@ export async function kill(userId: number, ip?: string) {
   await ensureSettings(userId);
   await tdb.query("UPDATE trade_settings SET automation_halted=true, updated_at=now() WHERE user_id=$1", [userId]);
   const conds = await tdb.query("UPDATE trade_conditionals SET status='canceled' WHERE user_id=$1 AND status='active'", [userId]);
+  await tdb.query("UPDATE trade_schedules SET status='canceled', last_error='توقف اضطراری' WHERE user_id=$1 AND status='active'", [userId]);
   const r = await cancelAll(userId, "kill-switch", undefined, ip);
   await event(userId, "kill-switch", { ...r, conditionals: conds.rowCount }, { ip });
   await notify(userId, `کلید توقف اضطراری زده شد: ${r.canceled} سفارش و ${conds.rowCount} سفارش شرطی لغو شد و معاملات خودکار متوقف شد.`);

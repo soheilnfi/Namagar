@@ -159,3 +159,14 @@ Roles: admin (everything), support (users read, tickets, FAQ, health), finance (
 - [x] Broker/exchange CSV import with preview, Jalali dates, Persian/English headers, rial→toman pairs, duplicate and oversell checks; manual symbol mapping
 - [x] Full export asks for the password again; public percentage-only view by link or on the profile (off by default, revocable)
 - [ ] Automatic sync with brokers/exchanges and receipt scanning: need broker APIs (§13) and OCR
+
+## Completing the spec — website, symbol pages, social, news and trading extras (§12, §14, §16)
+- Public website (route group `app/(site)`): animated hero, dark and light bands with scroll reveal, mega menu, floating call-to-action; company pages (about, business, brokers, education, advertising, partners, careers, media kit, accessibility, downloads, widgets, help, blog). Contact forms go to `leads` (rate-limited per IP, hidden bot field) and are handled in the admin panel under «درخواست‌های سایت». Job openings are edited in admin settings.
+- Symbol pages `/symbols/SYM` with overview, ideas, news, technicals (oscillators and moving averages with a gauge), seasonals and a live chat room; round symbol icons (coins, flags, gold medallions) everywhere; full-screen search with tabs and market filters; icon side rail (watchlist, alerts, movers, calendar, news, notifications, messages, apps).
+- Widgets (`/embed/*`, cookie-free, framed only on allowed domains), reshares, direct messages with anti-spam rules, symbol chat rooms.
+- News: RSS feeds from admin settings, fetched every 15 minutes by the alerts worker, tagged with symbols (curated keywords and Tehran tickers). Economic calendar edited in admin.
+- Messenger bots answer price, chart link and help; nothing account-related.
+- English: interface dictionary keyed by the Persian text, a language cookie and a switch; the menus, header and landing are translated and the page turns left-to-right. Page bodies still need translating screen by screen.
+- Data-based extras: similar symbols (correlation of daily returns), unusual activity on the last bar (volume, move, gap, range), and a journal coach built from the person's own closed trades.
+- Trading: fee preview in the ticket, baskets (2–10 orders, one code confirms the large ones), time-sliced orders (TWAP; every slice passes the automation risk checks and the kill switch cancels them), position, limit-order and stop/take lines on the chart, and a «سفارش» button on a horizontal line that opens the ticket with that price.
+- Needs the operator: feed URLs, bot tokens (`TELEGRAM_BOT_TOKEN`, `BALE_BOT_TOKEN`, names), `PUBLIC_URL` for bot links, `NOBITEX_FEE` if the estimate differs.

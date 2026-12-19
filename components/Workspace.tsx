@@ -168,6 +168,13 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     fetch(`/api/chart/events?symbol=${inst.symbol}`).then((r) => (r.ok ? r.json() : [])).then(setEvents).catch(() => {});
   }, [inst.symbol, formula, user]);
 
+  // the person's own position, open orders and stop/take orders as lines (trading account, if connected)
+  const [tradeLines, setTradeLines] = useState<{ p: number; kind: string; label: string }[]>([]);
+  useEffect(() => {
+    setTradeLines([]); if (!user || formula) return;
+    const load = () => fetch(`/api/trade/chart?symbol=${inst.symbol}`).then((r) => (r.ok ? r.json() : { lines: [] })).then((j) => setTradeLines(j.lines ?? [])).catch(() => {});
+    load(); const id = setInterval(load, 15_000); return () => clearInterval(id);
+  }, [user, inst.symbol, formula]);
   // markers, pattern levels and auto trendlines
   const shown = useMemo(() => (replay ? fullRef.current.slice(0, replay.idx + 1) : series?.candles ?? []), [replay, series]);
   useEffect(() => {
@@ -191,8 +198,10 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       e.custom = trendlines(c).map((l) => ({ label: l.kind === "support" ? "روند حمایتی" : "روند مقاومتی", color: l.kind === "support" ? "#26a69a" : "#ef5350", pane: 0 as const, values: c.map((_, i) => (i < l.i1 ? NaN : l.p1 + ((l.p2 - l.p1) / (l.i2 - l.i1)) * (i - l.i1))) }));
       setHits({ list: list.slice(-40).reverse(), rates: hitRate(c, all) });
     } else setHits(null);
+    const TL: Record<string, string> = { position: "#2962ff", buy: "#089981", sell: "#f23645", stop: "#f23645", take: "#089981" };
+    e.levels = [...e.levels, ...tradeLines.map((l) => ({ p: l.p, color: TL[l.kind] ?? "#787b86", label: l.label, dash: l.kind !== "position" }))];
     e.markers = m; e.request();
-  }, [shown, showPatterns, showEvents, events, replay, type]);
+  }, [shown, showPatterns, showEvents, events, replay, type, tradeLines]);
 
   // account layout: load once per symbol, then save changes (debounced)
   const loaded = useRef<string | null>(null);
@@ -430,6 +439,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               <button className={`tb-btn ${sel.dash ? "on" : ""}`} title="خط‌چین" onClick={() => { engine.current?.updateSelected({ dash: !sel.dash }); setSel({ ...sel, dash: !sel.dash }); }}>┄</button>
               <button className={`tb-btn ${sel.locked ? "on" : ""}`} title="قفل" onClick={() => { engine.current?.updateSelected({ locked: !sel.locked }); setSel({ ...sel, locked: !sel.locked }); }}><Icon n="lock" size={14} /></button>
               {(sel.tool === "text" || sel.tool === "label") && <button className="tb-btn" title="ویرایش متن" onClick={() => { const t = prompt("متن:", sel.text ?? ""); if (t != null) { engine.current?.updateSelected({ text: t.slice(0, 200) }); setSel({ ...sel, text: t }); } }}>Aa</button>}
+              {(sel.tool === "hline" || sel.tool === "hray") && user && <a className="tb-btn" title="سفارش محدود در قیمت این خط" href={`/trade?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>سفارش</a>}
               {(sel.tool === "hline" || sel.tool === "hray") && <a className="tb-btn" title="هشدار روی این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>⏰</a>}
               {(sel.tool === "trend" || sel.tool === "ray" || sel.tool === "extended") && <a className="tb-btn" title="هشدار برخورد قیمت با این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&line=${[sel.a.t, sel.a.p, sel.b.t, sel.b.p].join(",")}`}>⏰</a>}
               <button className="tb-btn" title="حذف (Delete)" onClick={() => engine.current?.deleteSelected()}><Icon n="trash" size={14} /></button>

@@ -9,6 +9,7 @@ import { indicatorCheck, lineCross, patternCheck, volumeSpike, portfolioMetrics,
 import { pushToUser } from "../lib/server/push.ts";
 import { deliver } from "../lib/server/webhook.ts";
 import { deliverExternal, pollBots } from "../lib/server/channels.ts";
+import { pollNews } from "../lib/news/poll.ts";
 import { findInstrument, tseCode } from "../lib/market/instruments.ts";
 import { syncInstruments } from "../lib/market/instrumentsServer.ts";
 import { getSeries, providerLast } from "../lib/market/registry.ts";
@@ -97,6 +98,7 @@ async function evaluate(a: Row, s: Snapshot | undefined, series: (sym: string, t
 async function tick() {
   await syncInstruments();
   await pollBots().catch((e) => console.warn("bots", e.message));
+  await pollNews().then((n) => n && console.log(new Date().toISOString(), "news +", n)).catch((e) => console.warn("news", e.message));
   const c = await db.connect(); const fired: Fired[] = [];
   try {
     await c.query("BEGIN");

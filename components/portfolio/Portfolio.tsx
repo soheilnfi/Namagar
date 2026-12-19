@@ -18,6 +18,7 @@ type Detail = { name: string; method: "avg" | "fifo"; meta: { targets: Record<st
 type Group = { key: string; n: number; win: number; pnl: number; avgPct: number };
 type Analytics = { curve: { t: number; value: number; twr: number }[]; benchmarks: { key: string; fa: string; curve: { t: number; r: number }[] }[]; twr: number; mwr: number | null; days: number; monthly: { month: string; pct: number }[];
   risk: { maxDrawdown: number; volatility: number | null; var95: number | null; beta: number | null; betaVs: string | null; hhi: number; top: number; corr: { symbol: string; row: (number | null)[] }[] };
+  coach?: { tone: "good" | "warn" | "info"; text: string }[];
   behaviour: { n: number; winRate: number | null; avgWinPct: number | null; avgLossPct: number | null; profitFactor: number | null; avgDaysWin: number | null; avgDaysLoss: number | null; byStrategy: Group[]; byTag: Group[]; byWeekday: Group[]; byHour: Group[]; byHolding: Group[] } } | null;
 const SIDE_FA: Record<Side, string> = { buy: "خرید", sell: "فروش", dividend: "سود نقدی", bonus: "سهام جایزه / افزایش سرمایه", mark: "ارزش‌گذاری دستی" };
 const TABS = [["assets", "دارایی‌ها"], ["tx", "معاملات و ژورنال"], ["perf", "عملکرد"], ["risk", "ریسک"], ["plan", "برنامه‌ریزی"], ["behave", "آمار رفتاری"], ["import", "ورود فایل"], ["settings", "تنظیمات"]] as const;
@@ -283,6 +284,9 @@ function Behave({ a, N, money }: { a: Analytics | undefined | null; N: NF; money
       <div className="panel stat"><div className="k">میانگین سود / زیان</div><div className="v"><Pct v={b.avgWinPct} N={N} /> / <Pct v={b.avgLossPct} N={N} /></div></div>
       <div className="panel stat"><div className="k">مدت نگهداری برد / باخت</div><div className="v">{N(b.avgDaysWin, 0)} / {N(b.avgDaysLoss, 0)} روز</div><div className="note">نگه‌داشتن طولانی‌تر بازنده‌ها نشانه‌ی رایج خطاست</div></div>
     </div>
+    {a.coach && a.coach.length > 0 && <div className="panel" style={{ marginBottom: 16 }}><h3 style={{ marginTop: 0 }}>مربی ژورنال</h3>
+      {a.coach.map((n, i) => <p key={i} className={`coach ${n.tone}`}>{n.text}</p>)}
+      <p className="muted" style={{ fontSize: 11, margin: 0 }}>از روی معاملات بسته‌شده‌ی خودتان؛ مشاهده‌ی آماری است، نه توصیه.</p></div>}
     <div className="grid g2"><G title="به تفکیک استراتژی" g={b.byStrategy} /><G title="به تفکیک برچسب" g={b.byTag} /><G title="روز هفته‌ی ورود" g={b.byWeekday} /><G title="ساعت ورود" g={b.byHour} /><G title="مدت نگهداری" g={b.byHolding} /></div>
   </>;
 }
