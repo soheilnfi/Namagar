@@ -6,7 +6,7 @@ import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, TOOL_POINTS, type ChartType, 
 import { TYPE_FA, NON_TIME } from "@/lib/chart/transforms";
 import { byId, defaults } from "@/lib/chart/library";
 import { candlePatterns, chartPatterns, divergences, hitRate, trendlines, zones, type Hit } from "@/lib/chart/patterns";
-import { TIMEFRAMES, TF_SECONDS, type Candle, type Instrument, type Quote, type SeriesResult, type Timeframe } from "@/lib/market/types";
+import { TIMEFRAMES, TF_SECONDS, TF_FA as TF_NAME, tfAvailable, type Candle, type Instrument, type Quote, type SeriesResult, type Timeframe } from "@/lib/market/types";
 import { MARKET_FA } from "@/lib/market/instruments";
 import { DEFAULT_PREFS, fmtCompact, fmtDateTime, fmtNum, fmtPct, fmtTime, normalizeFa, type Prefs } from "@/lib/fmt";
 import { Icon } from "./icons";
@@ -16,7 +16,8 @@ import SideCards from "./chart/SideCards";
 import { DataWindow, ObjectTree, AlertsPanel, NewsPanel } from "./chart/SidePanels";
 
 type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null };
-const TF_FA: Record<Timeframe, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1D": "1D", "1W": "1W" };
+const TF_FA = Object.fromEntries(TIMEFRAMES.map((t) => [t, t])) as Record<Timeframe, string>;
+const DEFAULT_FAV_TF: Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
 const TYPE_ICON: Partial<Record<ChartType, string>> = { bars: "bars", line: "line", stepline: "line", area: "area", baseline: "area" };
 type TT = Exclude<Tool, "cursor">;
 const TOOL_GROUPS: { fa: string; tools: { id: TT; fa: string; key?: string }[] }[] = [
@@ -51,7 +52,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const formula = inst.symbol.startsWith("=");
   const [prefs, setPrefs] = useLocal<Prefs>("ng.prefs", DEFAULT_PREFS);
   const [tfPref, setTf] = useLocal<Timeframe>("ng.tf", "1D");
-  const tf: Timeframe = inst.timeframes && !inst.timeframes.includes(tfPref) ? inst.timeframes[0] : tfPref;
+  const tf: Timeframe = !tfAvailable(inst, tfPref) || !TIMEFRAMES.includes(tfPref) ? (inst.timeframes?.[0] ?? "1D") : tfPref;
+  const [favTf, setFavTf] = useLocal<Timeframe[]>("ng.tf.fav", DEFAULT_FAV_TF);
   // range buttons under the chart: pick a sensible timeframe, then fit that span once the data is in
   const [range, setRange] = useState<string | null>(null); const pendingRange = useRef<{ since: number | null } | null>(null);
   const pickRange = (k: string) => {
@@ -134,14 +136,14 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap. Replay ignores live bars.
   const [live, setLive] = useState(false);
   useEffect(() => {
-    let dead = false; setErr(null); setLive(false); setReplay(null);
+    let dead = false, ready = false; setErr(null); setLive(false); setReplay(null);
     const enc = encodeURIComponent(inst.symbol);
     const load = async (full: boolean) => {
       try {
         const r = await fetch(`/api/candles?symbol=${enc}&tf=${tf}&limit=${full ? 1000 : 5}`);
         const j = await r.json(); if (!r.ok) throw new Error(j.error);
         if (dead) return;
-        if (full) { fullRef.current = j.candles; engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); if (pendingRange.current) { engine.current?.showSince(pendingRange.current.since); pendingRange.current = null; } }
+        if (full) { fullRef.current = j.candles; ready = true; engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); if (pendingRange.current) { engine.current?.showSince(pendingRange.current.since); pendingRange.current = null; } }
         else if (!replayRef.current) for (const c of j.candles) engine.current?.update(c);
         setErr(null);
       } catch (e) { if (!dead) setErr((e as Error).message); }
@@ -151,6 +153,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     const es = new EventSource(`/api/stream?symbol=${enc}&tf=${tf}`);
     let dropped = false;
     es.addEventListener("bar", (m) => {
+      // live bars wait for this timeframe's history; until then fullRef still holds the previous one
+      if (dead || !ready) return;
       const e = JSON.parse((m as MessageEvent).data);
       const f = fullRef.current; const last = f[f.length - 1];
       if (last && last.t === e.candle.t) f[f.length - 1] = e.candle; else if (!last || e.candle.t > last.t) f.push(e.candle);
@@ -294,14 +298,25 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   };
 
   // indicators
+  // bars of other timeframes for indicators set to them; refreshed every minute
+  const htfKey = [...new Set([...ovs, ...sts].map((x) => x.tf).filter((t): t is string => !!t && t !== tf))].sort().join(",");
+  useEffect(() => {
+    if (!htfKey || formula) return; let dead = false;
+    const load = () => htfKey.split(",").forEach((t) => fetch(`/api/candles?symbol=${encodeURIComponent(inst.symbol)}&tf=${t}&limit=1000`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!dead && j?.candles) engine.current?.setHtf(t, j.candles); }).catch(() => {}));
+    load(); const id = setInterval(load, 60_000); return () => { dead = true; clearInterval(id); };
+  }, [htfKey, inst.symbol, formula, tf]);
+  const [srcFor, setSrcFor] = useState<string | null>(null);
+  const extraRef = useRef<{ src?: string; tf?: string } | null>(null);
   const addIndicator = (id: string) => {
+    const src = srcFor ?? undefined; setSrcFor(null);
     if (id.startsWith("iran_")) { if (!sts.some((s) => s.kind === id)) setStudies([...sts, { id: uid(), kind: id }]); setModal(null); return; }
     const ind = byId.get(id); if (!ind) return;
-    if (ind.pane === "main") setOverlays([...ovs, { id: uid(), kind: id, params: defaults(ind), color: OVERLAY_COLORS[ovs.length % OVERLAY_COLORS.length] }]);
-    else { if (sts.length >= 6) return flash("حداکثر ۶ پنل جدا"); setStudies([...sts, { id: uid(), kind: id, params: defaults(ind) }]); }
-    flash(`${ind.fa} اضافه شد`);
+    if (ind.pane === "main") setOverlays([...ovs, { id: uid(), kind: id, params: defaults(ind), color: OVERLAY_COLORS[ovs.length % OVERLAY_COLORS.length], src }]);
+    else { if (sts.length >= 6) return flash("حداکثر ۶ پنل جدا"); setStudies([...sts, { id: uid(), kind: id, params: defaults(ind), src }]); }
+    flash(src ? `${ind.fa} روی ${indName([...ovs, ...sts].find((x) => x.id === src) ?? { id: "", kind: "" })} اضافه شد` : `${ind.fa} اضافه شد`);
   };
   const paramsOf = (x: Overlay | Study): Record<string, number> => { const ind = byId.get(x.kind); const base: Record<string, number> = ind ? defaults(ind) : {}; return { ...base, ...(x.params ?? {}), ...("period" in x && x.period != null ? { length: x.period } : {}) }; };
+  const indAlert = (x: Overlay | Study) => `/alerts?symbol=${encodeURIComponent(inst.symbol)}&ind=${x.kind}&itf=${x.tf ?? tf}&ip=${Object.entries(paramsOf(x)).map(([k, v]) => `${k}:${v}`).join(",")}`;
   const indName = (x: Overlay | Study) => { const ir = IRAN_INDICATORS.find((i) => i.id === x.kind); if (ir) return ir.fa; const ind = byId.get(x.kind); if (!ind) return x.kind; const p = paramsOf(x); return `${ind.en} ${ind.params.map((q) => p[q.key]).join(" ")}`; };
   const saveTemplate = async (name: string) => { const r = await send("/api/chart/templates", { name, data: { overlays: ovs, studies: sts.filter((s) => s.kind !== "script") } }, "POST"); if (r.ok) { setTemplates(await r.json()); flash("قالب ذخیره شد"); } else flash((await r.json()).error ?? "خطا"); };
   const applyTemplate = (t: Template) => { setOverlays(t.data.overlays as Overlay[]); setStudies(t.data.studies as Study[]); setModal(null); flash(`قالب «${t.name}» اعمال شد`); };
@@ -359,9 +374,20 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <button className="tb-btn sym-btn" onClick={() => setModal("search")} title={inst.nameFa}>{inst.symbol.startsWith("=") ? <Icon n="search" /> : <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={22} />}<span className="ltr">{inst.symbol.replace(/^TSE_/, "")}</span></button>
         <button className="tb-btn hide-sm" title="مقایسه با نماد دیگر" onClick={() => setModal("compare")}><Icon n="compare" /></button>
         <span className="sep" />
-        <span className="tf-seg">{TIMEFRAMES.map((t) => { const off = !!inst.timeframes && !inst.timeframes.includes(t); return (
+        <span className="tf-seg">{TIMEFRAMES.filter((t) => favTf.includes(t) || t === tf).map((t) => { const off = !tfAvailable(inst, t); return (
           <button key={t} className={`tb-btn ${t === tf ? "on" : ""}`} disabled={off} style={off ? { opacity: 0.3, cursor: "default" } : undefined}
-            onClick={() => { setTf(t); setRange(null); }} title={off ? "این نماد فقط دیتای پایان‌روز دارد" : undefined}>{TF_FA[t]}</button>); })}</span>
+            onClick={() => { setTf(t); setRange(null); }} title={off ? "این نماد فقط دیتای پایان‌روز دارد" : TF_NAME[t]}>{TF_FA[t]}</button>); })}
+          <span style={{ position: "relative" }}>
+            <button className="tb-btn tf-more" title="همه‌ی تایم‌فریم‌ها" onClick={() => setMenu(menu === "tf" ? null : "tf")}>▾</button>
+            {menu === "tf" && <div className="menu tf-menu" onClick={(e) => e.stopPropagation()}>
+              <h4>تایم‌فریم <span className="muted">· ستاره = در نوار بالا</span></h4>
+              {TIMEFRAMES.map((t) => { const off = !tfAvailable(inst, t); const fav = favTf.includes(t); return (
+                <div key={t} className={`tf-row ${t === tf ? "on" : ""} ${off ? "off" : ""}`}>
+                  <button className="tf-pick" disabled={off} onClick={() => { setTf(t); setRange(null); setMenu(null); }}><b className="ltr">{t}</b><span>{TF_NAME[t]}</span></button>
+                  <button className={`tf-star ${fav ? "on" : ""}`} title={fav ? "برداشتن از نوار بالا" : "افزودن به نوار بالا"} onClick={() => setFavTf(fav ? favTf.filter((x) => x !== t) : TIMEFRAMES.filter((x) => x === t || favTf.includes(x)))}>{fav ? "★" : "☆"}</button>
+                </div>); })}
+            </div>}
+          </span></span>
         <span className="sep" />
         <div style={{ position: "relative" }}>
           <button className="tb-btn" title="نوع نمودار" onClick={() => setMenu(menu === "type" ? null : "type")}><Icon n={TYPE_ICON[type] ?? "candles"} /></button>
@@ -445,22 +471,26 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             </div>}
             {ovs.map((o) => (
               <div key={o.id} className="leg-row" style={{ color: o.color, opacity: o.hidden ? 0.45 : 1 }}>
-                <span>{indName(o)}</span>
+                <span>{indName(o)}{o.tf && <em className="leg-tag">{o.tf}</em>}{o.src && <em className="leg-tag">روی {indName([...ovs, ...sts].find((x) => x.id === o.src) ?? { id: "", kind: "?" })}</em>}</span>
                 {!o.hidden && hover?.values.filter((v) => v.owner === o.id).slice(0, 3).map((v) => <span key={v.label} style={{ color: v.color }}>{Number.isNaN(v.value) ? "—" : P(v.value)}</span>)}
                 <span className="leg-act">
                   <button title="نمایش/پنهان" onClick={() => setOverlays(ovs.map((x) => (x.id === o.id ? { ...x, hidden: !x.hidden } : x)))}><Icon n="eye" size={13} /></button>
+                  <button title="اندیکاتور روی این" onClick={() => { setSrcFor(o.id); setModal("ind"); flash(`اندیکاتوری انتخاب کنید تا روی ${indName(o)} محاسبه شود`); }}><Icon n="plus" size={13} /></button>
+                  {!o.src && <a title="هشدار روی این اندیکاتور" href={indAlert(o)}>⏰</a>}
                   <button title="تنظیمات" onClick={() => setModal({ edit: o.id })}><Icon n="gear" size={13} /></button>
-                  <button title="حذف" onClick={() => setOverlays(ovs.filter((x) => x.id !== o.id))}>×</button>
+                  <button title="حذف" onClick={() => setOverlays(ovs.filter((x) => x.id !== o.id && x.src !== o.id))}>×</button>
                 </span>
               </div>
             ))}
             {sts.filter((s) => s.kind !== "script").map((s) => (
               <div key={s.id} className="leg-row" style={{ opacity: s.hidden ? 0.45 : 1 }}>
-                <span className="muted">▭ {indName(s)}</span>
+                <span className="muted">▭ {indName(s)}{s.tf && <em className="leg-tag">{s.tf}</em>}{s.src && <em className="leg-tag">روی {indName([...ovs, ...sts].find((x) => x.id === s.src) ?? { id: "", kind: "?" })}</em>}</span>
                 <span className="leg-act">
                   <button title="نمایش/پنهان" onClick={() => setStudies(sts.map((x) => (x.id === s.id ? { ...x, hidden: !x.hidden } : x)))}><Icon n="eye" size={13} /></button>
+                  {byId.has(s.kind) && !s.src && <a title="هشدار روی این اندیکاتور" href={indAlert(s)}>⏰</a>}
+                  {byId.has(s.kind) && <button title="اندیکاتور روی این (مثلاً میانگین)" onClick={() => { setSrcFor(s.id); setModal("ind"); flash(`اندیکاتوری انتخاب کنید تا روی ${indName(s)} محاسبه شود`); }}><Icon n="plus" size={13} /></button>}
                   {byId.has(s.kind) && <button title="تنظیمات" onClick={() => setModal({ edit: s.id })}><Icon n="gear" size={13} /></button>}
-                  <button title="حذف" onClick={() => setStudies(sts.filter((x) => x.id !== s.id))}>×</button>
+                  <button title="حذف" onClick={() => { setStudies(sts.filter((x) => x.id !== s.id)); setOverlays(ovs.filter((x) => x.src !== s.id)); }}>×</button>
                 </span>
               </div>
             ))}
@@ -569,9 +599,12 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         onPick={(s, add) => { setModal(null); if (add) { if (!watch.includes(s)) setWatch([...watch, s]); flash(`${s} به واچ‌لیست اضافه شد`); } else router.push(`/chart/${encodeURIComponent(s)}`); }} />}
       {modal === "compare" && <SymbolSearch instruments={instruments} compare onClose={() => setModal(null)}
         onPick={(s) => { setModal(null); if (s === inst.symbol || compares.some((c) => c.symbol === s)) return; if (compares.length >= 5) return flash("حداکثر ۵ نماد مقایسه"); setCompares([...compares, { symbol: s, color: OVERLAY_COLORS[(compares.length + 2) % OVERLAY_COLORS.length] }]); if (scaleMode === "price") setScaleMode("percent"); }} />}
-      {modal === "ind" && <IndicatorPicker tse={tse} loggedIn={!!user} templates={templates} onAdd={addIndicator} onClose={() => setModal(null)} onSaveTemplate={saveTemplate} onApplyTemplate={applyTemplate} onDeleteTemplate={deleteTemplate} />}
+      {modal === "ind" && <IndicatorPicker tse={tse} loggedIn={!!user} templates={templates} onAdd={addIndicator} onClose={() => { setModal(null); setSrcFor(null); }} onSaveTemplate={saveTemplate} onApplyTemplate={applyTemplate} onDeleteTemplate={deleteTemplate} />}
       {editing && <ParamsEditor kind={editing.kind} params={paramsOf(editing)} color={"color" in editing ? (editing as Overlay).color : undefined} onClose={() => setModal(null)}
-        onSave={(p, c) => { if ("color" in editing) setOverlays(ovs.map((x) => (x.id === editing.id ? { ...x, params: p, period: undefined, color: c ?? x.color } : x))); else setStudies(sts.map((x) => (x.id === editing.id ? { ...x, params: p } : x))); setModal(null); }} />}
+        src={editing.src} tf={editing.tf} timeframes={TIMEFRAMES.filter((t) => t !== tf && tfAvailable(inst, t) && TF_SECONDS[t] > TF_SECONDS[tf])}
+        sources={[...ovs, ...sts].filter((x) => x.id !== editing.id && x.src !== editing.id && byId.has(x.kind)).map((x) => ({ id: x.id, name: indName(x) }))}
+        onExtra={(ex) => { extraRef.current = ex; }}
+        onSave={(p, c) => { const ex = extraRef.current ?? {}; extraRef.current = null; if ("color" in editing) setOverlays(ovs.map((x) => (x.id === editing.id ? { ...x, params: p, period: undefined, color: c ?? x.color, ...ex } : x))); else setStudies(sts.map((x) => (x.id === editing.id ? { ...x, params: p, ...ex } : x))); setModal(null); }} />}
     </div>
   );
 }

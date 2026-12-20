@@ -27,9 +27,9 @@ export async function adjustments(base: string, insCode: string): Promise<Adjust
 export const tsetmc: Provider = {
   id: "tsetmc",
   async candles(insCode, tf, limit) {
-    if (tf !== "1D" && tf !== "1W") throw new Error("tsetmc: daily only");
+    if (tf !== "1D" && tf !== "1W" && tf !== "1M") throw new Error("tsetmc: daily only");
     const base = process.env.TSETMC_API || "https://cdn.tsetmc.com";
-    const n = Math.min(tf === "1W" ? limit * 6 : limit, 2000);
+    const n = Math.min(tf === "1W" ? limit * 6 : tf === "1M" ? limit * 26 : limit, 2000);
     const r = await fetch(`${base}/api/ClosingPrice/GetClosingPriceDailyList/${encodeURIComponent(insCode)}/${n}`, {
       signal: AbortSignal.timeout(10000), cache: "no-store", headers: { "User-Agent": "Mozilla/5.0 (Namagar)" },
     });
@@ -40,6 +40,7 @@ export const tsetmc: Provider = {
     const adj = await adjustments(base, insCode).catch(() => []);
     let c = applyAdjust(parseTsetmc(j.closingPriceDaily || []), adj).map((k) => ({ ...k, o: k.o / 10, h: k.h / 10, l: k.l / 10, c: k.c / 10 }));
     if (tf === "1W") c = aggregate(c, 604800);
+    if (tf === "1M") c = aggregate(c, 2592000);
     return c.slice(-limit);
   },
 };

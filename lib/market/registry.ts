@@ -1,5 +1,5 @@
 import type { Provider, SeriesResult, Timeframe, Quote } from "./types";
-import { TF_SECONDS } from "./types";
+import { TF_SECONDS, tfAvailable } from "./types";
 import { findInstrument } from "./instruments";
 import { binance } from "./providers/binance";
 import { nobitex } from "./providers/nobitex";
@@ -22,7 +22,7 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
   await syncInstruments();
   const inst = findInstrument(symbol);
   if (!inst) throw new Error("unknown symbol");
-  if (inst.timeframes && !inst.timeframes.includes(tf)) throw new Error("timeframe not available for this symbol");
+  if (!tfAvailable(inst, tf)) throw new Error("timeframe not available for this symbol");
   const key = `${inst.symbol}:${tf}:${limit}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < (inst.timeframes ? EOD_TTL : TTL(tf))) return hit.v;

@@ -7,7 +7,7 @@ import { getSeries } from "../market/registry";
 
 export type LiveEvent = { type: "bar"; candle: Candle; source: string; live: boolean } | { type: "status"; live: boolean; source: string };
 type Listener = (e: LiveEvent) => void;
-const KLINE: Record<Timeframe, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1D": "1d", "1W": "1w" };
+const KLINE: Record<Timeframe, string> = { "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "2h": "2h", "4h": "4h", "6h": "6h", "12h": "12h", "1D": "1d", "1W": "1w", "1M": "1M" };
 
 class Feed {
   listeners = new Set<Listener>();

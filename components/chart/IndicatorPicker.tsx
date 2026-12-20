@@ -60,8 +60,9 @@ export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate
 }
 
 /** Parameter editor for one indicator instance. */
-export function ParamsEditor({ kind, params, color, onSave, onClose }: { kind: string; params: Record<string, number>; color?: string; onSave: (p: Record<string, number>, color?: string) => void; onClose: () => void }) {
-  const ind = byId.get(kind); const [v, setV] = useState(params); const [c, setC] = useState(color);
+export function ParamsEditor({ kind, params, color, onSave, onClose, src, tf, sources = [], timeframes = [], onExtra }: { kind: string; params: Record<string, number>; color?: string; onSave: (p: Record<string, number>, color?: string) => void; onClose: () => void;
+  src?: string; tf?: string; sources?: { id: string; name: string }[]; timeframes?: string[]; onExtra?: (x: { src?: string; tf?: string }) => void }) {
+  const ind = byId.get(kind); const [v, setV] = useState(params); const [c, setC] = useState(color); const [sv, setSv] = useState(src ?? ""); const [tv, setTv] = useState(tf ?? "");
   if (!ind) return null;
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -74,9 +75,13 @@ export function ParamsEditor({ kind, params, color, onSave, onClose }: { kind: s
             </label>
           ))}
           {color !== undefined && <label className="param-row"><span>رنگ</span><input type="color" value={c} onChange={(e) => setC(e.target.value)} /></label>}
+          {onExtra && <label className="param-row"><span>ورودی</span><select value={sv} onChange={(e) => { setSv(e.target.value); if (e.target.value) setTv(""); }}>
+            <option value="">قیمت نماد</option>{sources.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+          {onExtra && !sv && <label className="param-row"><span>تایم‌فریم</span><select value={tv} onChange={(e) => setTv(e.target.value)}>
+            <option value="">همان چارت</option>{timeframes.map((t) => <option key={t} value={t}>{t}</option>)}{tv && !timeframes.includes(tv) && <option value={tv}>{tv}</option>}</select></label>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <button className="btn sm" onClick={() => { setV(Object.fromEntries(ind.params.map((p) => [p.key, p.def]))); }}>پیش‌فرض</button>
-            <button className="btn sm primary" onClick={() => { const clean: Record<string, number> = {}; for (const p of ind.params) { let x = Number(v[p.key] ?? p.def); if (!Number.isFinite(x)) x = p.def; if (p.min != null) x = Math.max(p.min, x); if (p.max != null) x = Math.min(p.max, x); clean[p.key] = x; } onSave(clean, c); }}>ذخیره</button>
+            <button className="btn sm primary" onClick={() => { onExtra?.({ src: sv || undefined, tf: sv ? undefined : tv || undefined }); const clean: Record<string, number> = {}; for (const p of ind.params) { let x = Number(v[p.key] ?? p.def); if (!Number.isFinite(x)) x = p.def; if (p.min != null) x = Math.max(p.min, x); if (p.max != null) x = Math.min(p.max, x); clean[p.key] = x; } onSave(clean, c); }}>ذخیره</button>
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@
 // Coordinates: x by bar index (float), y by price. Drawings are stored in (time, price) so they survive
 // data reloads and timeframe changes. Indicators come from ./library, chart types from ./transforms.
 import type { Candle } from "../market/types";
-import { compute, byId } from "./library";
+import { compute, byId, type Output } from "./library";
 import { transform, NON_TIME, type ChartType, type TBar } from "./transforms";
 export type { ChartType } from "./transforms";
 
@@ -26,9 +26,10 @@ export const CARD_DARK: Theme = { ...DARK };
 export const CB_COLORS = { up: "#1e88e5", down: "#ff8f00", upVol: "rgba(30,136,229,.35)", downVol: "rgba(255,143,0,.35)" };
 
 /** Price overlay from the indicator library. `period` is the legacy single parameter (SMA/EMA/BB). */
-export type Overlay = { id: string; kind: string; period?: number; params?: Record<string, number>; color: string; hidden?: boolean };
+/** src: id of another indicator whose first line is this one's input (indicator on indicator). tf: compute on another timeframe's bars. */
+export type Overlay = { id: string; kind: string; period?: number; params?: Record<string, number>; color: string; hidden?: boolean; src?: string; tf?: string };
 /** Sub-pane study: library indicator, or "script" for lines from a user script. */
-export type Study = { id: string; kind: string; params?: Record<string, number>; hidden?: boolean };
+export type Study = { id: string; kind: string; params?: Record<string, number>; hidden?: boolean; src?: string; tf?: string };
 /** Lines from a user script or an external series: pane 0 over price, pane 1 in the script study pane. */
 export type CustomLine = { label: string; color: string; values: number[]; pane: 0 | 1; hist?: boolean };
 export type Marker = { t: number; kind: "buy" | "sell" | "exit" | "event" | "pattern"; label: string; color?: string; above?: boolean };
@@ -195,6 +196,39 @@ export class ChartEngine {
 
   // ---- computed overlays ----
   private outCache = new Map<string, { len: number; last: number; out: ReturnType<typeof compute> }>();
+  /** Bars of other timeframes, for indicators set to another timeframe. */
+  htf = new Map<string, Candle[]>();
+  setHtf(tf: string, c: Candle[]) { this.htf.set(tf, c); this.outCache.clear(); this.request(); }
+  private paramsOfItem(x: Overlay | Study) { const o = x as Overlay; return o.period != null ? { ...(o.params ?? {}), length: o.period } : x.params; }
+  /** One indicator's output on this chart's bars, following its input (another indicator) or its own timeframe. */
+  private calcItem(x: Overlay | Study, depth = 0): Output | null {
+    if (x.src && depth < 3) {
+      const src = [...this.overlays, ...this.studies].find((y) => y.id === x.src && y.id !== x.id);
+      const so = src ? this.calcItem(src, depth + 1) : null; const line = so?.lines.find((l) => !l.hist) ?? so?.lines[0];
+      if (!line) return null;
+      // indicators can't start on missing values: feed only the defined stretch and pad the front back
+      let i0 = 0; while (i0 < line.values.length && !Number.isFinite(line.values[i0])) i0++;
+      const bars = this.view.slice(i0).map((k, j) => { const v = line.values[i0 + j]; return { t: k.t, o: v, h: v, l: v, c: v, v: k.v }; });
+      const key = `src:${x.kind}:${JSON.stringify(this.paramsOfItem(x) ?? {})}:${x.src}:${depth}`; const h = this.outCache.get(key); const last = bars[bars.length - 1];
+      if (h && h.len === this.view.length && h.last === last?.c) return h.out;
+      const out = bars.length > 1 ? compute(x.kind, bars, this.paramsOfItem(x)) : null;
+      const padded = out && { ...out, lines: out.lines.map((l) => ({ ...l, values: [...new Array(i0).fill(NaN), ...l.values] })) };
+      this.outCache.set(key, { len: this.view.length, last: last?.c, out: padded as Output }); return padded;
+    }
+    const hb = x.tf ? this.htf.get(x.tf) : undefined;
+    if (hb && hb.length > 1 && !NON_TIME.includes(this.type)) {
+      const key = `htf:${x.kind}:${JSON.stringify(this.paramsOfItem(x) ?? {})}:${x.tf}`; const h = this.outCache.get(key); const lastV = this.view[this.view.length - 1];
+      if (h && h.len === this.view.length + hb.length && h.last === (lastV?.c ?? 0) + hb[hb.length - 1].c) return h.out;
+      const out = compute(x.kind, hb, this.paramsOfItem(x)); if (!out) return null;
+      // each bar takes the value of the higher-timeframe bar it falls in (stair steps)
+      const map: number[] = []; let j = 0; for (const k of this.view) { while (j + 1 < hb.length && hb[j + 1].t <= k.t) j++; map.push(hb[j].t <= k.t ? j : -1); }
+      const res = { ...out, lines: out.lines.map((l) => ({ ...l, values: map.map((m) => (m < 0 ? NaN : l.values[m])) })) };
+      this.outCache.set(key, { len: this.view.length + hb.length, last: (lastV?.c ?? 0) + hb[hb.length - 1].c, out: res }); return res;
+    }
+    return this.calc(x.kind, this.paramsOfItem(x));
+  }
+  /** Overlays fed by a sub-pane study are drawn in that study's pane. */
+  private inStudyPane(o: Overlay) { return !!o.src && this.studies.some((s) => s.id === o.src); }
   private calc(kind: string, params: Record<string, number> | undefined) {
     const key = `${kind}:${JSON.stringify(params ?? {})}:${this.type}`; const last = this.view[this.view.length - 1];
     const h = this.outCache.get(key); if (h && h.len === this.view.length && h.last === last?.c) return h.out;
@@ -204,8 +238,8 @@ export class ChartEngine {
   private computed(): Line[] {
     const lines: Line[] = [];
     for (const o of this.overlays) {
-      if (o.hidden) continue;
-      const out = this.calc(o.kind, o.period != null ? { ...(o.params ?? {}), length: o.period } : o.params);
+      if (o.hidden || this.inStudyPane(o)) continue;
+      const out = this.calcItem(o);
       out?.lines.forEach((l) => lines.push({ label: l.key, color: l.color ?? o.color, values: l.values, dash: l.dash, dots: l.dots, owner: o.id }));
     }
     for (const c of this.custom) if (c.pane === 0 && c.values.length === this.view.length) lines.push({ label: c.label, color: c.color, values: c.values });
@@ -422,7 +456,7 @@ export class ChartEngine {
   private drawFills(a: number, b: number) {
     const { ctx } = this;
     for (const o of this.overlays) {
-      if (o.hidden || !byId.get(o.kind)) continue; const out = this.calc(o.kind, o.period != null ? { ...(o.params ?? {}), length: o.period } : o.params); if (!out?.fill) continue;
+      if (o.hidden || !byId.get(o.kind) || this.inStudyPane(o)) continue; const out = this.calcItem(o); if (!out?.fill) continue;
       const A = out.lines.find((l) => l.key === out.fill![0])?.values, B = out.lines.find((l) => l.key === out.fill![1])?.values; if (!A || !B) continue;
       for (let i = Math.max(a, 1); i <= b; i++) {
         if ([A[i], B[i], A[i - 1], B[i - 1]].some(Number.isNaN)) continue;
@@ -487,8 +521,10 @@ export class ChartEngine {
       series = ex.lines.map((l, k) => ({ v: this.view.map((b) => { const j = idx.get(b.t); return j == null ? NaN : l.values[j]; }), c: l.color ?? OVERLAY_COLORS[k], hist: l.hist }));
       levels = ex.levels ?? []; title = ex.lines.map((l) => l.key).join(" · ");
     } else {
-      const out = this.calc(s.kind, s.params); const ind = byId.get(s.kind);
+      const out = this.calcItem(s); const ind = byId.get(s.kind);
       if (out) { series = out.lines.map((l, k) => ({ v: l.values, c: l.color ?? OVERLAY_COLORS[k % OVERLAY_COLORS.length], hist: l.hist, dash: l.dash })); levels = out.levels ?? []; range = out.range; }
+      // indicators applied on this one (e.g. an average of RSI) share its pane
+      for (const o of this.overlays) if (o.src === s.id && !o.hidden) { const oo = this.calcItem(o); oo?.lines.forEach((l) => series.push({ v: l.values, c: l.color ?? o.color, dash: l.dash })); }
       title = out?.lines.filter((l) => !l.hist).map((l) => l.key)[0] ?? ind?.en ?? s.kind;
       if (ind && !title.includes(ind.en)) title = `${ind.en} ${title}`;
     }

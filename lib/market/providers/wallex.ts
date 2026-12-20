@@ -3,7 +3,7 @@ import { TF_SECONDS } from "../types";
 import { aggregate } from "./nobitex";
 
 // Wallex UDF history; prices already in toman (TMN markets).
-const RES: Record<Timeframe, [string, Timeframe]> = { "1m": ["1", "1m"], "5m": ["5", "5m"], "15m": ["15", "15m"], "1h": ["60", "1h"], "4h": ["60", "1h"], "1D": ["1D", "1D"], "1W": ["1D", "1D"] };
+const RES: Record<Timeframe, [string, Timeframe]> = { "1m": ["1", "1m"], "3m": ["1", "1m"], "5m": ["5", "5m"], "15m": ["15", "15m"], "30m": ["15", "15m"], "1h": ["60", "1h"], "2h": ["60", "1h"], "4h": ["60", "1h"], "6h": ["60", "1h"], "12h": ["60", "1h"], "1D": ["1D", "1D"], "1W": ["1D", "1D"], "1M": ["1D", "1D"] };
 
 export const wallex: Provider = {
   id: "wallex",

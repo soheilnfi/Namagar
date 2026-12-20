@@ -21,7 +21,7 @@ const TFS = ["5m", "15m", "1h", "4h", "1D", "1W"];
 const NO_VALUE: AlertKind[] = ["queue_buy", "queue_sell", "limit_up", "limit_down", "line", "pattern", "script", "codal", "screener"];
 const num = (s: string) => Number(String(s).replace(/[٬,]/g, "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))));
 
-export default function AlertsPage({ instruments, initialSymbol, initialPrice, initialLine, initialScreener }: { instruments: { symbol: string; nameFa: string; tse?: boolean }[]; initialSymbol?: string; initialPrice?: number; initialLine?: number[]; initialScreener?: string }) {
+export default function AlertsPage({ instruments, initialSymbol, initialPrice, initialLine, initialScreener, initialIndicator }: { initialIndicator?: { ind: string; tf: string; p: Record<string, number> }; instruments: { symbol: string; nameFa: string; tse?: boolean }[]; initialSymbol?: string; initialPrice?: number; initialLine?: number[]; initialScreener?: string }) {
   const p = usePrefs();
   const list = useJson<List>("/api/alerts");
   const events = useJson<Ev[]>("/api/alerts/events?limit=50", 20_000);
@@ -29,8 +29,8 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
   const portfolios = useJson<{ portfolios: { id: string; name: string }[] }>("/api/portfolios");
   const screeners = useJson<{ id: string; name: string }[]>("/api/screener/saved");
   const start = initialSymbol && instruments.some((i) => i.symbol === initialSymbol) ? initialSymbol : "BTCUSDT";
-  const [f, setF] = useState({ symbol: start, formula: "", kind: (initialLine ? "line" : initialScreener ? "screener" : "cross_above") as AlertKind, value: initialPrice ? String(initialPrice) : "", hi: "", note: "", repeat: false, cooldownMin: 60, expiresDays: "", group: "",
-    channels: ["inapp"] as string[], ind: "rsi", op: "cross_above", target: "value", tf: "1D", patterns: [] as string[], keyword: "", scriptId: "", screenerId: initialScreener ?? "", portfolioId: "", spreadA: "", spreadB: "" });
+  const [f, setF] = useState({ symbol: start, formula: "", kind: (initialLine ? "line" : initialScreener ? "screener" : initialIndicator ? "indicator" : "cross_above") as AlertKind, value: initialPrice ? String(initialPrice) : "", hi: "", note: "", repeat: false, cooldownMin: 60, expiresDays: "", group: "",
+    channels: ["inapp"] as string[], ind: initialIndicator?.ind ?? "rsi", op: "cross_above", target: "value", tf: initialIndicator?.tf ?? "1D", patterns: [] as string[], keyword: "", scriptId: "", screenerId: initialScreener ?? "", portfolioId: "", spreadA: "", spreadB: "" });
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [filter, setFilter] = useState("");
   const useFormula = f.symbol === "=";
@@ -59,7 +59,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
     if (f.channels.includes("push")) { const err = await enablePush(); if (err) return setMsg({ ok: false, t: err }); }
     const params: Record<string, unknown> = {};
     if (f.kind === "in_range") params.hi = num(f.hi);
-    if (f.kind === "indicator") Object.assign(params, { ind: f.ind, op: f.op, target: f.target, tf: f.tf });
+    if (f.kind === "indicator") Object.assign(params, { ind: f.ind, op: f.op, target: f.target, tf: f.tf, p: initialIndicator && initialIndicator.ind === f.ind && Object.keys(initialIndicator.p).length ? initialIndicator.p : undefined });
     if (f.kind === "pattern") Object.assign(params, { tf: f.tf, kinds: f.patterns.length ? f.patterns : undefined });
     if (f.kind === "script") Object.assign(params, { scriptId: f.scriptId, tf: f.tf });
     if (isScreener) params.screenerId = f.screenerId;

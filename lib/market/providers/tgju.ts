@@ -22,8 +22,8 @@ export function parseTgju(rows: string[][], rial = true): Candle[] {
 export const tgju: Provider = {
   id: "tgju",
   async candles(ticker, tf, limit) {
-    if (tf !== "1D" && tf !== "1W") throw new Error("tgju: daily only");
-    const n = Math.max(60, Math.min(tf === "1W" ? limit * 7 : limit, 3000));
+    if (tf !== "1D" && tf !== "1W" && tf !== "1M") throw new Error("tgju: daily only");
+    const n = Math.max(60, Math.min(tf === "1W" ? limit * 7 : tf === "1M" ? limit * 26 : limit, 3000));
     // ticker "silver:usd" = dollar-priced series
     const [key, unit] = ticker.split(":");
     const r = await fetch(`https://api.tgju.org/v1/market/indicator/summary-table-data/${encodeURIComponent(key)}?length=${n}&start=0`, {
@@ -33,6 +33,7 @@ export const tgju: Provider = {
     const j = (await r.json()) as { data: string[][] };
     let c = parseTgju(j.data || [], unit !== "usd");
     if (tf === "1W") c = aggregate(c, 604800);
+    if (tf === "1M") c = aggregate(c, 2592000);
     return c.slice(-limit);
   },
 };

@@ -2,14 +2,14 @@ import type { Candle, Provider, Timeframe } from "../types";
 import { TF_SECONDS } from "../types";
 
 // UDF resolutions; 4h and 1W are built from 1h / 1D.
-const RES: Record<Timeframe, [string, Timeframe]> = { "1m": ["1", "1m"], "5m": ["5", "5m"], "15m": ["15", "15m"], "1h": ["60", "1h"], "4h": ["60", "1h"], "1D": ["D", "1D"], "1W": ["D", "1D"] };
+const RES: Record<Timeframe, [string, Timeframe]> = { "1m": ["1", "1m"], "3m": ["1", "1m"], "5m": ["5", "5m"], "15m": ["15", "15m"], "30m": ["15", "15m"], "1h": ["60", "1h"], "2h": ["60", "1h"], "4h": ["60", "1h"], "6h": ["60", "1h"], "12h": ["60", "1h"], "1D": ["D", "1D"], "1W": ["D", "1D"], "1M": ["D", "1D"] };
 
 export function aggregate(c: Candle[], step: number): Candle[] {
   const out: Candle[] = [];
   for (const k of c) {
-    // weeks start Monday 00:00 UTC (epoch was Thursday → +3 days offset)
+    // weeks start Monday 00:00 UTC (epoch was Thursday → +3 days offset); months are calendar months
     const off = step === 604800 ? 3 * 86400 : 0;
-    const t = Math.floor((k.t + off) / step) * step - off;
+    const t = step === 2592000 ? (() => { const d = new Date(k.t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000; })() : Math.floor((k.t + off) / step) * step - off;
     const last = out[out.length - 1];
     if (last && last.t === t) { last.h = Math.max(last.h, k.h); last.l = Math.min(last.l, k.l); last.c = k.c; last.v += k.v; }
     else out.push({ ...k, t });

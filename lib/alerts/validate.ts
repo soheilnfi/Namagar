@@ -1,5 +1,6 @@
 // Validation shared by the alert API routes.
 import { z } from "zod";
+import { TIMEFRAMES } from "../market/types";
 import { db } from "../server/db";
 import { findInstrument } from "../market/instruments";
 import { syncInstruments } from "../market/instrumentsServer";
@@ -15,7 +16,7 @@ const Point = z.object({ t: z.number().finite(), p: z.number().finite() });
 const Params = z.object({
   hi: z.number().finite().optional(),                                                  // in_range
   ind: z.string().max(30).optional(), p: z.record(z.string(), z.number().finite()).optional(), line: z.number().int().min(0).max(5).optional(),
-  tf: z.enum(["1m", "5m", "15m", "1h", "4h", "1D", "1W"]).optional(), op: z.enum(["above", "below", "cross_above", "cross_below"]).optional(), target: z.enum(["value", "price"]).optional(),
+  tf: z.enum(TIMEFRAMES as unknown as [string, ...string[]]).optional(), op: z.enum(["above", "below", "cross_above", "cross_below"]).optional(), target: z.enum(["value", "price"]).optional(),
   a: z.union([Point, z.string().max(20)]).optional(), b: z.union([Point, z.string().max(20)]).optional(),   // line points, or spread providers
   kinds: z.array(z.string().max(30)).max(20).optional(), keyword: z.string().max(60).optional(), scriptId: z.string().max(40).optional(), screenerId: z.string().uuid().optional(),
 }).strict();
