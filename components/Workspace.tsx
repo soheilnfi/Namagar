@@ -13,7 +13,7 @@ import { Icon } from "./icons";
 import { IndicatorPicker, ParamsEditor, IRAN_INDICATORS, type Template } from "./chart/IndicatorPicker";
 import { WatchPanel } from "./chart/WatchPanel";
 import SideCards from "./chart/SideCards";
-import { DataWindow, ObjectTree, AlertsPanel, NewsPanel } from "./chart/SidePanels";
+import { DataWindow, ObjectTree, AlertsPanel, NewsPanel, ScreenerPanel, CalendarPanel, FinancialsPanel } from "./chart/SidePanels";
 
 type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null };
 const TF_FA = Object.fromEntries(TIMEFRAMES.map((t) => [t, t])) as Record<Timeframe, string>;
@@ -102,8 +102,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const replayRef = useRef(replay); replayRef.current = replay;
   const fullRef = useRef<Candle[]>([]);
   const undoRef = useRef<Drawing[][]>([]); const redoRef = useRef<Drawing[][]>([]);
-  const [side, setSide] = useLocal<"sym" | "data" | "tree" | "alerts" | "news">("ng.side", "sym");
-  const [vo, setVo] = useLocal("ng.chartopts", { countdown: true, sessions: false, grid: true, priceLine: true, up: "#089981", down: "#f23645" });
+  const [side, setSide] = useLocal<"sym" | "data" | "tree" | "alerts" | "news" | "scr" | "cal" | "fin">("ng.side", "sym");
+  const [vo, setVo] = useLocal("ng.chartopts", { countdown: true, sessions: false, grid: true, priceLine: true, up: "#089981", down: "#f23645", bgLight: "", bgDark: "", fontPx: 11, watermark: false });
   const [allHidden, setAllHidden] = useState(false);
   const dec = inst.decimals;
   const tse = inst.market === "stock" && !formula;
@@ -134,9 +134,11 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme;
     const base = prefs.theme === "dark" ? DARK : LIGHT; const a = (c: string) => c + "4d";
-    engine.current?.setTheme({ ...base, up: vo.up, down: vo.down, upVol: a(vo.up), downVol: a(vo.down) });
-  }, [prefs, vo.up, vo.down]);
-  useEffect(() => { engine.current?.setViewOpts({ countdown: vo.countdown, sessions: vo.sessions, grid: vo.grid, priceLine: vo.priceLine, drawingsHidden: allHidden }); }, [vo, allHidden]);
+    const bg = (prefs.theme === "dark" ? vo.bgDark : vo.bgLight) || base.bg;
+    engine.current?.setTheme({ ...base, bg, up: vo.up, down: vo.down, upVol: a(vo.up), downVol: a(vo.down) });
+  }, [prefs, vo.up, vo.down, vo.bgLight, vo.bgDark]);
+  const watermark = vo.watermark ? (tse ? `${inst.nameFa}\n${TF_NAME[tf]}` : `${inst.symbol}\n${inst.nameFa} · ${TF_NAME[tf]}`) : "";
+  useEffect(() => { engine.current?.setViewOpts({ countdown: vo.countdown, sessions: vo.sessions, grid: vo.grid, priceLine: vo.priceLine, drawingsHidden: allHidden, watermark, fontPx: vo.fontPx ?? 11 }); }, [vo, allHidden, watermark]);
 
   // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap. Replay ignores live bars.
   const [live, setLive] = useState(false);
@@ -461,6 +463,11 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               <button onClick={() => setVo({ ...vo, priceLine: !vo.priceLine })}>خط آخرین قیمت {vo.priceLine && "✓"}</button>
               <div className="clr-row"><span>رنگ صعودی</span>{["#089981", "#26a69a", "#2962ff", "#22c55e", "#111111"].map((c) => <button key={c} className={`sw ${vo.up === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, up: c })} />)}</div>
               <div className="clr-row"><span>رنگ نزولی</span>{["#f23645", "#ef5350", "#ff9800", "#e91e63", "#9e9e9e"].map((c) => <button key={c} className={`sw ${vo.down === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, down: c })} />)}</div>
+              <button onClick={() => setVo({ ...vo, watermark: !vo.watermark })}>نام نماد در پس‌زمینه {vo.watermark && "✓"}</button>
+              <div className="clr-row"><span>پس‌زمینه</span>{(prefs.theme === "dark" ? ["", "#0b0e14", "#131722", "#1b1b1f", "#0f1a17"] : ["", "#f7f8fa", "#f3f6fb", "#fbf8f1", "#f4f9f6"]).map((c) => {
+                const cur = prefs.theme === "dark" ? vo.bgDark : vo.bgLight; const shown = c || (prefs.theme === "dark" ? DARK.bg : LIGHT.bg);
+                return <button key={c || "def"} className={`sw ${(cur ?? "") === c ? "on" : ""}`} style={{ background: shown }} title={c ? c : "پیش‌فرض"} onClick={() => setVo(prefs.theme === "dark" ? { ...vo, bgDark: c } : { ...vo, bgLight: c })} />; })}</div>
+              <div className="clr-row"><span>اندازه‌ی متن</span>{[10, 11, 12, 13].map((n) => <button key={n} className={`fs ${(vo.fontPx ?? 11) === n ? "on" : ""}`} onClick={() => setVo({ ...vo, fontPx: n })} title={`${n} پیکسل`}>{n.toLocaleString("fa-IR")}</button>)}</div>
               <h4>نمایش</h4>
               <button onClick={() => setVp(!vp)}>پروفایل حجم {vp && "✓"}</button>
               <button onClick={() => setShowEvents(!showEvents)}>رویدادها (سود، افزایش سرمایه، کدال، معامله‌های من) {showEvents && "✓"}</button>
@@ -614,7 +621,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <div className="gutter" />
 
         <div className="sidecol" dir="rtl">
-          <nav className="side-tabs">{([["sym", "نماد", "candles"], ["data", "داده", "data"], ["tree", "اشیا", "layers"], ["alerts", "هشدار", "bell"], ["news", "خبر", "news"]] as const).map(([k, fa, ic]) =>
+          <nav className="side-tabs">{([["sym", "نماد", "candles"], ["data", "داده", "data"], ["tree", "اشیا", "layers"], ["alerts", "هشدار", "bell"], ["news", "خبر", "news"], ["scr", "فیلتر", "filter"], ["cal", "تقویم", "calendar"], ["fin", "مالی", "coins"]] as const).map(([k, fa, ic]) =>
             <button key={k} className={side === k ? "on" : ""} onClick={() => setSide(k)} aria-label={fa}><Icon n={ic} size={15} /><span>{fa}</span></button>)}</nav>
           <div className="side-body" key={side}>
           {side === "sym" && <>
@@ -630,6 +637,9 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             overlays={ovs} setOverlays={setOverlays} studies={sts} setStudies={setStudies} compares={compares} removeCompare={(sy) => setCompares(compares.filter((c) => c.symbol !== sy))} indName={indName} onEdit={(id) => setModal({ edit: id })} allHidden={allHidden} setAllHidden={setAllHidden} />}
           {side === "alerts" && <AlertsPanel symbol={inst.symbol} loggedIn={!!user} P={P} />}
           {side === "news" && <NewsPanel symbol={inst.symbol} />}
+          {side === "scr" && <ScreenerPanel current={inst.symbol} loggedIn={!!user} onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} />}
+          {side === "cal" && <CalendarPanel />}
+          {side === "fin" && <FinancialsPanel code={tse ? inst.sources.find((x) => x.provider === "tsetmc")?.ticker ?? null : null} onPick={(c) => router.push(`/chart/TSE_${c}`)} />}
           </div>
         </div>
       </div>

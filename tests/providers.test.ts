@@ -17,3 +17,14 @@ describe("providers", () => {
     expect(c[0]).toEqual({ t: Date.UTC(2026, 11, 17) / 1000, o: 5000, h: 5100, l: 4900, c: 5050, v: 1000 });
   });
 });
+
+describe("tsetmc days without trades", () => {
+  it("drops a day whose open, high and low are zero and fills a missing open from the close", () => {
+    const c = parseTsetmc([
+      { dEven: 20261221, priceFirst: 2854, priceMax: 3020, priceMin: 2848, pClosing: 2983, qTotTran5J: 10 },
+      { dEven: 20261222, priceFirst: 0, priceMax: 0, priceMin: 0, pClosing: 2983, qTotTran5J: 0 },
+      { dEven: 20261220, priceFirst: 0, priceMax: 3041, priceMin: 2867, pClosing: 2933, qTotTran5J: 5 },
+    ]);
+    expect(c.map((k) => [k.o, k.h, k.l, k.c])).toEqual([[2933, 3041, 2867, 2933], [2854, 3020, 2848, 2983]]);
+  });
+});

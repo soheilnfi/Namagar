@@ -10,9 +10,11 @@ export function parseTsetmc(rows: Row[]): Candle[] {
   return rows
     .map((r) => {
       const s = String(r.dEven);
-      return { t: Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) / 1000, o: r.priceFirst, h: r.priceMax, l: r.priceMin, c: r.pClosing, v: r.qTotTran5J };
+      // a day with no trade yet (today before the open, or a halted symbol) comes with zero open/high/low: no bar for it
+      const o = r.priceFirst > 0 ? r.priceFirst : r.pClosing;
+      return { t: Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) / 1000, o, h: Math.max(r.priceMax, o, r.pClosing), l: Math.min(r.priceMin, o, r.pClosing), c: r.pClosing, v: r.qTotTran5J };
     })
-    .filter((c) => c.c > 0)
+    .filter((c) => c.c > 0 && c.l > 0)
     .sort((a, b) => a.t - b.t);
 }
 

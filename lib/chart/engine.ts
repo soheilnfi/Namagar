@@ -79,7 +79,9 @@ export class ChartEngine {
   private view: TBar[] = []; // data after chart-type transform
   private spacing = 8; private offset = 8; private tick = 0;
   /** View options set from the chart settings. */
-  view_opts = { countdown: true, sessions: false, grid: true, priceLine: true, drawingsHidden: false };
+  /** watermark: big faint text in the middle of the chart (lines split by \n); fontPx: axis and label text size. */
+  view_opts = { countdown: true, sessions: false, grid: true, priceLine: true, drawingsHidden: false, watermark: "", fontPx: 11 };
+  private get font() { return `${this.view_opts.fontPx}px IRANYekanX, system-ui, sans-serif`; }
   private mouse: { x: number; y: number } | null = null;
   private drag: { x: number; offset: number } | null = null;
   private scaleDrag: { y: number; range: { min: number; max: number } } | null = null;
@@ -279,7 +281,14 @@ export class ChartEngine {
     const { ctx, theme: T } = this; const dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = T.bg; ctx.fillRect(0, 0, this.w, this.h);
-    ctx.font = "11px IRANYekanX, system-ui, sans-serif"; ctx.textBaseline = "middle";
+    ctx.font = this.font; ctx.textBaseline = "middle";
+    if (this.view_opts.watermark) { // under everything else
+      const [l1, ...rest] = this.view_opts.watermark.split("\n"); ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = T.text; ctx.textAlign = "center";
+      const cx = this.plotW / 2, cy = this.mainH / 2; const big = Math.max(28, Math.min(96, this.plotW / Math.max(4, l1.length) * 1.1));
+      ctx.font = `800 ${big}px IRANYekanX, system-ui, sans-serif`; ctx.fillText(l1, cx, cy - (rest.length ? 14 : 0));
+      ctx.font = `600 ${Math.round(big / 3.2)}px IRANYekanX, system-ui, sans-serif`; rest.forEach((r, k) => ctx.fillText(r, cx, cy + big * 0.45 + k * big * 0.36));
+      ctx.restore(); ctx.font = this.font;
+    }
     if (!this.view.length) return;
     if (this.opts.onRange) { // report the visible span when it changes (not when it was set from outside)
       const f = this.idxToT(Math.max(0, this.xToIdx(0))), t = this.idxToT(this.xToIdx(this.plotW)); const key = `${Math.round(f)}:${Math.round(t)}`;
@@ -515,14 +524,14 @@ export class ChartEngine {
       if (m.kind === "event") { // small lettered badge along the bottom
         const n = stack.get(i) ?? 0; stack.set(i, n + 1); const y = this.mainH - 12 - n * 18;
         ctx.fillStyle = m.color ?? T.draw; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 9px IRANYekanX, system-ui"; ctx.fillText(m.label.slice(0, 1), x, y + 0.5); ctx.font = "11px IRANYekanX, system-ui, sans-serif";
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 9px IRANYekanX, system-ui"; ctx.fillText(m.label.slice(0, 1), x, y + 0.5); ctx.font = this.font;
         continue;
       }
       if (m.kind === "pattern") {
         const y = m.above ? this.pToY(k.h) - 14 : this.pToY(k.l) + 14;
         ctx.font = "10px IRANYekanX, system-ui"; const w = ctx.measureText(m.label).width + 8;
         ctx.fillStyle = m.color ?? "#787b86"; ctx.globalAlpha = 0.85; ctx.fillRect(x - w / 2, y - 8, w, 16); ctx.globalAlpha = 1;
-        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(m.label, x, y); ctx.font = "11px IRANYekanX, system-ui, sans-serif";
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(m.label, x, y); ctx.font = this.font;
         continue;
       }
       ctx.fillStyle = m.kind === "buy" ? T.up : m.kind === "sell" ? T.down : "#787b86"; ctx.beginPath();
@@ -648,7 +657,7 @@ export class ChartEngine {
         label(`${dp >= 0 ? "+" : ""}${this.opts.formatPrice(dp)} (${((dp / d.a.p) * 100).toFixed(2)}%) · ${bars} کندل`, Math.min(p1.x, p2.x), Math.min(p1.y, p2.y) - 12, dp >= 0 ? this.theme.up : this.theme.down);
         break;
       }
-      case "text": ctx.font = "13px IRANYekanX, system-ui"; ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(d.text ?? "", p1.x, p1.y); ctx.font = "11px IRANYekanX, system-ui, sans-serif"; break;
+      case "text": ctx.font = "13px IRANYekanX, system-ui"; ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(d.text ?? "", p1.x, p1.y); ctx.font = this.font; break;
       case "label": { const t = d.text || this.opts.formatPrice(d.a.p); label(t, p1.x, p1.y, col); break; }
       case "pricerange": case "daterange": {
         const up = d.b.p >= d.a.p; const c2 = d.tool === "pricerange" ? (up ? this.theme.up : this.theme.down) : col;
@@ -666,7 +675,7 @@ export class ChartEngine {
         const t = d.text || (d.tool === "note" ? "یادداشت" : "متن"); ctx.font = "12px IRANYekanX, system-ui"; const w = ctx.measureText(t).width + 16;
         const bx = d.tool === "note" ? p1.x + 10 : p2.x, by = d.tool === "note" ? p1.y - 30 : p2.y - 12;
         if (d.tool === "callout") { seg(p1, { x: bx + w / 2, y: by + 12 }); ctx.stroke(); } else { ctx.arc(p1.x, p1.y, 3, 0, Math.PI * 2); ctx.fill(); }
-        ctx.beginPath(); ctx.fillStyle = col; ctx.roundRect?.(bx, by, w, 24, 8); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(t, bx + 8, by + 12); ctx.font = "11px IRANYekanX, system-ui, sans-serif"; break;
+        ctx.beginPath(); ctx.fillStyle = col; ctx.roundRect?.(bx, by, w, 24, 8); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(t, bx + 8, by + 12); ctx.font = this.font; break;
       }
       case "highlighter": ctx.globalAlpha = 0.3; ctx.lineWidth = 12; ctx.lineCap = "round"; ctx.lineJoin = "round"; P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineCap = "butt"; ctx.lineJoin = "miter"; break;
       case "avwap": { // volume-weighted average price from the anchor bar onwards
@@ -785,7 +794,7 @@ export class ChartEngine {
     ctx.stroke(); ctx.setLineDash([]);
     if (y != null && y < this.mainH) this.axisLabel(y, this.fmtAxis(this.yToP(y)), T.labelBg, "#fff");
     const lbl = this.opts.formatTime(this.view[i].t, this.interval < 86400);
-    ctx.font = "11px IRANYekanX, system-ui, sans-serif"; const tw = ctx.measureText(lbl).width + 14;
+    ctx.font = this.font; const tw = ctx.measureText(lbl).width + 14;
     ctx.fillStyle = T.labelBg; ctx.fillRect(sx - tw / 2, this.h - TIME_H + 1, tw, TIME_H - 2);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(lbl, sx, this.h - TIME_H / 2);
     this.emitHover(i, lines);
