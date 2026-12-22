@@ -37,7 +37,8 @@ export type Marker = { t: number; kind: "buy" | "sell" | "exit" | "event" | "pat
 export type Compare = { symbol: string; color: string; candles: Candle[] };
 export type Level = { p: number; color: string; label: string; dash?: boolean };
 
-export type Tool = "cursor" | "trend" | "ray" | "extended" | "hline" | "hray" | "vline" | "rect" | "ellipse" | "arrow" | "channel" | "fib" | "fibext" | "fibfan" | "gannfan" | "gannbox" | "pitchfork" | "long" | "short" | "measure" | "text" | "label" | "xabcd" | "abcd" | "elliott" | "elliottabc" | "path" | "pricerange" | "daterange" | "triangle" | "circle" | "callout" | "highlighter" | "avwap" | "regression" | "fixedvp" | "note";
+export type Tool = "cursor" | "trend" | "ray" | "extended" | "hline" | "hray" | "vline" | "rect" | "ellipse" | "arrow" | "channel" | "fib" | "fibext" | "fibfan" | "gannfan" | "gannbox" | "pitchfork" | "long" | "short" | "measure" | "text" | "label" | "xabcd" | "abcd" | "elliott" | "elliottabc" | "path" | "pricerange" | "daterange" | "triangle" | "circle" | "callout" | "highlighter" | "avwap" | "regression" | "fixedvp" | "note"
+  | "headshoulders" | "threedrives" | "fibtime" | "fibcircle" | "fibchannel" | "cycles" | "gannsquare" | "sine";
 export type TP = { t: number; p: number };
 export type Drawing = { id: string; tool: Exclude<Tool, "cursor">; a: TP; b: TP; more?: TP[]; text?: string; color?: string; dash?: boolean; locked?: boolean; hidden?: boolean; width?: number };
 export type HoverInfo = { candle: Candle; index: number; values: { label: string; color: string; value: number; owner?: string }[] } | null;
@@ -46,6 +47,7 @@ export const TOOL_POINTS: Record<Exclude<Tool, "cursor">, number> = {
   trend: 2, ray: 2, extended: 2, hline: 1, hray: 1, vline: 1, rect: 2, ellipse: 2, arrow: 2, channel: 3, fib: 2, fibext: 3, fibfan: 2, gannfan: 2, gannbox: 2, pitchfork: 3,
   long: 3, short: 3, measure: 2, text: 1, label: 1, xabcd: 5, abcd: 4, elliott: 6, elliottabc: 4, path: 99,
   pricerange: 2, daterange: 2, triangle: 3, circle: 2, callout: 2, highlighter: 99, avwap: 1, regression: 2, fixedvp: 2, note: 1,
+  headshoulders: 7, threedrives: 7, fibtime: 2, fibcircle: 2, fibchannel: 3, cycles: 2, gannsquare: 2, sine: 2,
 };
 
 const TIME_H = 26, STUDY_H = 110, PAD_TOP = 8;
@@ -62,6 +64,8 @@ type Opts = {
   onDrawingsChange?: (d: Drawing[]) => void;
   /** Crosshair time for syncing several charts (null when the pointer leaves). */
   onCrosshair?: (t: number | null) => void;
+  /** Visible time span changed (scroll or zoom), for syncing other charts. */
+  onRange?: (from: number, to: number) => void;
   /** Ask the host for text (text/label tools); return null to cancel. */
   askText?: (initial: string) => string | null;
   onSelect?: (d: Drawing | null) => void;
@@ -139,6 +143,21 @@ export class ChartEngine {
   /** Select a drawing from outside (object tree). */
   select(id: string | null) { this.sel = id; this.request(); this.opts.onSelect?.(this.selected()); }
   setCrosshairTime(t: number | null) { this.extCross = t; this.request(); }
+  /** Style new drawings of each tool start with (drawing templates set as default). */
+  toolStyle: Partial<Record<string, { color?: string; dash?: boolean; width?: number }>> = {};
+  /** Copy of the selected drawing, shifted a few bars right, selected afterwards. */
+  cloneSelected() {
+    const d = this.selected(); if (!d) return null; const dt = this.interval * 5; const sh = (p: TP) => ({ t: p.t + dt, p: p.p });
+    const c: Drawing = { ...d, id: Math.random().toString(36).slice(2), a: sh(d.a), b: sh(d.b), more: d.more?.map(sh), locked: false };
+    this.drawings = [...this.drawings, c]; this.sel = c.id; this.opts.onDrawingsChange?.(this.drawings); this.opts.onSelect?.(c); this.request(); return c;
+  }
+  private lastRange = ""; private quietRange = false;
+  /** Show the span between two times (from another chart). */
+  setTimeRange(from: number, to: number) {
+    const n = this.view.length; if (!n || to <= from) return;
+    const i0 = this.tToIdx(from), i1 = this.tToIdx(to); if (!(i1 > i0)) return;
+    this.spacing = Math.max(1.5, Math.min(60, this.plotW / (i1 - i0 + 1))); this.offset = n - 1 - i1; this.quietRange = true; this.request();
+  }
   fit() { this.spacing = NON_TIME.includes(this.type) ? 14 : 8; this.offset = 8; this.priceLock = null; this.request(); }
   /** Scroll so time t is at the right edge (replay, go-to-date). */
   /** Fit the bars from time `t` (or all bars) into the plot width. */
@@ -262,6 +281,10 @@ export class ChartEngine {
     ctx.fillStyle = T.bg; ctx.fillRect(0, 0, this.w, this.h);
     ctx.font = "11px IRANYekanX, system-ui, sans-serif"; ctx.textBaseline = "middle";
     if (!this.view.length) return;
+    if (this.opts.onRange) { // report the visible span when it changes (not when it was set from outside)
+      const f = this.idxToT(Math.max(0, this.xToIdx(0))), t = this.idxToT(this.xToIdx(this.plotW)); const key = `${Math.round(f)}:${Math.round(t)}`;
+      if (key !== this.lastRange) { this.lastRange = key; if (!this.quietRange) this.opts.onRange(f, t); } this.quietRange = false;
+    }
 
     const [a, b] = this.visibleRange();
     let lines = this.computed();
@@ -564,7 +587,7 @@ export class ChartEngine {
   }
   private drawOne(d: Drawing, selected: boolean) {
     const { ctx } = this; const P = this.pts(d).map((p) => this.xy(p)); const [p1, p2] = P;
-    const col = d.color ?? this.theme.draw; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash(d.dash ? [6, 4] : []); ctx.textAlign = "left";
+    const col = d.color ?? this.theme.draw; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = d.width ?? 1.5; ctx.setLineDash(d.dash ? [6, 4] : []); ctx.textAlign = "left";
     const seg = (a: { x: number; y: number }, b: { x: number; y: number }) => { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); };
     const extend = (a: { x: number; y: number }, b: { x: number; y: number }, both: boolean) => {
       const k = b.x === a.x ? 0 : (b.y - a.y) / (b.x - a.x); const xe = b.x >= a.x ? this.plotW : 0; const xs = both ? (b.x >= a.x ? 0 : this.plotW) : a.x;
@@ -667,6 +690,52 @@ export class ChartEngine {
         for (let j = 0; j < N; j++) { const y0 = this.pToY(lo + step * (j + 1)), y1 = this.pToY(lo + step * j); ctx.globalAlpha = j === poc ? 0.55 : 0.25; ctx.fillStyle = j === poc ? this.theme.down : col; ctx.fillRect(x0, y0 + 1, (bins[j] / mx) * wmax, Math.max(1, y1 - y0 - 2)); }
         ctx.globalAlpha = 0.6; ctx.strokeStyle = col; ctx.strokeRect(x0, this.pToY(hi), this.idxToX(i1) - x0, this.pToY(lo) - this.pToY(hi)); ctx.globalAlpha = 1; break;
       }
+      case "fibtime": { // vertical lines at Fibonacci bar counts from the first point
+        const i0 = this.tToIdx(d.a.t), span = this.tToIdx(d.b.t) - i0; if (!span) { seg(p1, p2); ctx.stroke(); break; }
+        for (const k of [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]) { const x = this.idxToX(i0 + span * k); if (x > this.plotW) break; ctx.moveTo(x, 0); ctx.lineTo(x, this.mainH); label(String(k), x + 2, 12); }
+        ctx.stroke(); break;
+      }
+      case "fibcircle": { const r = Math.hypot(p2.x - p1.x, p2.y - p1.y); seg(p1, p2);
+        for (const k of [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618]) { ctx.moveTo(p1.x + r * k, p1.y); ctx.arc(p1.x, p1.y, r * k, 0, Math.PI * 2); }
+        ctx.stroke(); for (const k of [0.382, 0.618, 1, 1.618]) label(String(k), p1.x + r * k + 2, p1.y - 8); break; }
+      case "fibchannel": { if (!P[2]) { seg(p1, p2); ctx.stroke(); break; }
+        const dy = P[2].y - p1.y - ((p2.y - p1.y) * (P[2].x - p1.x)) / (p2.x - p1.x || 1);
+        for (const k of [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618]) { extend({ x: p1.x, y: p1.y + dy * k }, { x: p2.x, y: p2.y + dy * k }, false); label(String(k), p1.x - 30, p1.y + dy * k); }
+        ctx.stroke(); break; }
+      case "cycles": { // the gap between the two points repeated across the chart
+        const i0 = this.tToIdx(d.a.t), gap = Math.abs(this.tToIdx(d.b.t) - i0); if (gap < 1) { seg(p1, p2); ctx.stroke(); break; }
+        for (let k = 0; k < 200; k++) { const x = this.idxToX(i0 + gap * k); if (x > this.plotW) break; if (x < 0) continue; ctx.moveTo(x, 0); ctx.lineTo(x, this.mainH); }
+        ctx.stroke(); ctx.globalAlpha = 0.5; ctx.beginPath(); for (let k = 0; k < 200; k++) { const xa = this.idxToX(i0 + gap * k), xb = this.idxToX(i0 + gap * (k + 1)); if (xa > this.plotW) break; ctx.moveTo(xb, this.mainH - 2); ctx.arc((xa + xb) / 2, this.mainH - 2, (xb - xa) / 2, 0, Math.PI, true); } ctx.stroke(); ctx.globalAlpha = 1; break;
+      }
+      case "sine": { // a sine wave whose half period and amplitude are set by the two points
+        const half = p2.x - p1.x || 1, amp = (p2.y - p1.y) / 2, mid = (p1.y + p2.y) / 2; let first = true;
+        for (let x = Math.min(p1.x, 0); x <= this.plotW; x += 2) { const y = mid - amp * Math.cos(((x - p1.x) / half) * Math.PI); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+        ctx.stroke(); break;
+      }
+      case "gannsquare": { // grid of the box with both diagonals and 1/3 · 2/3 fans from each corner
+        const w = p2.x - p1.x, h = p2.y - p1.y; ctx.rect(p1.x, p1.y, w, h);
+        for (const k of [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4]) { ctx.moveTo(p1.x + w * k, p1.y); ctx.lineTo(p1.x + w * k, p2.y); ctx.moveTo(p1.x, p1.y + h * k); ctx.lineTo(p2.x, p1.y + h * k); }
+        ctx.stroke(); ctx.beginPath(); ctx.globalAlpha = 0.7; seg(p1, p2); seg({ x: p1.x, y: p2.y }, { x: p2.x, y: p1.y });
+        for (const k of [1 / 3, 2 / 3]) { seg(p1, { x: p2.x, y: p1.y + h * k }); seg(p1, { x: p1.x + w * k, y: p2.y }); seg({ x: p1.x, y: p2.y }, { x: p2.x, y: p2.y - h * k }); seg({ x: p1.x, y: p2.y }, { x: p1.x + w * k, y: p1.y }); }
+        ctx.stroke(); ctx.globalAlpha = 1; break;
+      }
+      case "headshoulders": case "threedrives": {
+        P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+        const pp = this.pts(d);
+        if (d.tool === "headshoulders") {
+          // neckline through the two troughs (points 2 and 4), extended right
+          if (P[4]) { ctx.beginPath(); ctx.setLineDash([6, 4]); extend(P[2], P[4], false); ctx.stroke(); ctx.setLineDash(d.dash ? [6, 4] : []); }
+          if (P[3] && P[2]) { ctx.globalAlpha = 0.1; ctx.beginPath(); ctx.moveTo(P[1].x, P[1].y); for (let i = 2; i <= Math.min(5, P.length - 1); i++) ctx.lineTo(P[i].x, P[i].y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+          const names = ["", "شانه‌ی چپ", "", "سر", "", "شانه‌ی راست", ""];
+          pp.forEach((p, i) => { if (names[i]) label(names[i], P[i].x - 20, P[i].y + (i > 0 && p.p > pp[i - 1].p ? -14 : 14), col); });
+          if (P[6] && P[4]) { const at = (t: number) => pp[4].t === pp[2].t ? pp[2].p : pp[2].p + ((pp[4].p - pp[2].p) * (t - pp[2].t)) / (pp[4].t - pp[2].t);
+            const tgt = at(pp[6].t) - (pp[3].p - at(pp[3].t)); const y = this.pToY(tgt); // measured move: head height off the neckline, from the breakout
+            ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.moveTo(P[6].x - 30, y); ctx.lineTo(P[6].x + 30, y); ctx.stroke(); ctx.setLineDash([]); label(`هدف ${this.opts.formatPrice(tgt)}`, P[6].x + 32, y, col); }
+        } else {
+          const names = ["0", "1", "A", "2", "B", "3", ""]; pp.forEach((p, i) => { if (names[i]) label(names[i], P[i].x - 4, P[i].y + (i > 0 && p.p > pp[i - 1].p ? -14 : 14), col); });
+        }
+        break;
+      }
       case "xabcd": case "abcd": case "elliott": case "elliottabc": case "path": {
         const names = d.tool === "xabcd" ? ["X", "A", "B", "C", "D"] : d.tool === "abcd" ? ["A", "B", "C", "D"] : d.tool === "elliott" ? ["0", "1", "2", "3", "4", "5"] : d.tool === "elliottabc" ? ["0", "A", "B", "C"] : [];
         P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
@@ -693,8 +762,10 @@ export class ChartEngine {
     if (d.tool === "hline" || d.tool === "hray") return Math.abs(y - P[0].y) < 6 && (d.tool === "hline" || x >= P[0].x) ? -1 : null;
     if (d.tool === "vline") return Math.abs(x - P[0].x) < 6 ? -1 : null;
     if (d.tool === "avwap" || d.tool === "note") return Math.hypot(P[0].x - x, P[0].y - y) < 10 ? -1 : null;
+    if (d.tool === "fibtime" || d.tool === "cycles") return P.some((p) => Math.abs(x - p.x) < 6) ? -1 : null;
+    if (d.tool === "fibcircle") { const r = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y), q = Math.hypot(x - P[0].x, y - P[0].y); return [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618].some((k) => Math.abs(q - r * k) < 5) ? -1 : null; }
     if (d.tool === "circle") return Math.abs(Math.hypot(x - P[0].x, y - P[0].y) - Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y)) < 6 ? -1 : null;
-    if (["rect", "ellipse", "fib", "gannbox", "measure", "long", "short", "pricerange", "daterange", "regression", "fixedvp"].includes(d.tool)) { const xs = P.map((p) => p.x), ys = P.map((p) => p.y); return x >= Math.min(...xs) - 4 && x <= Math.max(...xs, d.tool === "long" || d.tool === "short" ? P[0].x + 60 : -Infinity) + 4 && y >= Math.min(...ys) - 4 && y <= Math.max(...ys) + 4 ? -1 : null; }
+    if (["rect", "ellipse", "fib", "gannbox", "gannsquare", "measure", "long", "short", "pricerange", "daterange", "regression", "fixedvp"].includes(d.tool)) { const xs = P.map((p) => p.x), ys = P.map((p) => p.y); return x >= Math.min(...xs) - 4 && x <= Math.max(...xs, d.tool === "long" || d.tool === "short" ? P[0].x + 60 : -Infinity) + 4 && y >= Math.min(...ys) - 4 && y <= Math.max(...ys) + 4 ? -1 : null; }
     if (d.tool === "text" || d.tool === "label") return Math.abs(y - P[0].y) < 10 && x >= P[0].x - 4 && x <= P[0].x + 120 ? -1 : null;
     for (let i = 1; i < P.length; i++) if (near(P[i - 1], P[i])) return -1;
     return null;
@@ -790,7 +861,7 @@ export class ChartEngine {
   private addPoint(tp: TP) {
     const tool = this.tool as Exclude<Tool, "cursor">; const need = TOOL_POINTS[tool];
     if (!this.pending) {
-      const d: Drawing = { id: Math.random().toString(36).slice(2), tool, a: tp, b: { ...tp } };
+      const d: Drawing = { id: Math.random().toString(36).slice(2), tool, a: tp, b: { ...tp }, ...(this.toolStyle[tool] ?? {}) };
       if (tool === "text" || tool === "label") { const t = this.opts.askText?.(tool === "label" ? "" : "متن") ?? (tool === "label" ? "" : null); if (t == null) return; d.text = t.slice(0, 200); }
       if (need === 1) { this.pending = d; this.commit(); return; }
       this.pending = d; this.pendingN = 1; return;
@@ -824,6 +895,7 @@ export class ChartEngine {
   private onKey = (e: KeyboardEvent) => {
     const el = document.activeElement; if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
     if (e.key === "Escape") { if (this.pending) { this.pending = null; this.pendingN = 0; } else if (this.sel) { this.sel = null; this.opts.onSelect?.(null); } this.request(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && this.sel) { e.preventDefault(); this.cloneSelected(); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && this.sel) { e.preventDefault(); this.deleteSelected(); }
   };
   private onWheel = (e: WheelEvent) => {

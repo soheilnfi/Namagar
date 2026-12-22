@@ -8,7 +8,7 @@ import { scan } from "@/lib/social/moderation";
 import { levelsError } from "@/lib/social/outcome";
 import { findInstrument, tseCode } from "@/lib/market/instruments";
 import { getSeries } from "@/lib/market/registry";
-import { TIMEFRAMES, type Timeframe } from "@/lib/market/types";
+import { tfAvailable, TIMEFRAMES, type Timeframe } from "@/lib/market/types";
 import { watch } from "@/lib/tse/server";
 
 export async function GET(req: NextRequest) {
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر: " + p.error.issues[0]?.path.join(".") );
   const b = p.data;
   const inst = findInstrument(b.symbol); if (!inst) return bad("نماد پیدا نشد");
-  if (inst.timeframes && !inst.timeframes.includes(b.tf)) return bad("این تایم‌فریم برای نماد در دسترس نیست");
+  if (!tfAvailable(inst, b.tf as never)) return bad("این تایم‌فریم برای نماد در دسترس نیست");
   const v = scan(`${b.title}\n${b.body}`); if (v.action === "block") return bad(v.message!, 422);
   // entry is the server's price now, so nobody can back-date an idea
   const s = await getSeries(inst.symbol, b.tf, 120).catch(() => null); if (!s?.candles.length) return bad("قیمت فعلی نماد در دسترس نیست", 502);

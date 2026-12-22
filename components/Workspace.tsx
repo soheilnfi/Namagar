@@ -22,8 +22,8 @@ const TYPE_ICON: Partial<Record<ChartType, string>> = { bars: "bars", line: "lin
 type TT = Exclude<Tool, "cursor">;
 const TOOL_GROUPS: { fa: string; tools: { id: TT; fa: string; key?: string }[] }[] = [
   { fa: "خطوط", tools: [{ id: "trend", fa: "خط روند", key: "T" }, { id: "ray", fa: "پرتو" }, { id: "extended", fa: "خط ممتد" }, { id: "hline", fa: "خط افقی", key: "H" }, { id: "hray", fa: "پرتو افقی" }, { id: "regression", fa: "کانال رگرسیون" }, { id: "avwap", fa: "VWAP لنگری" }, { id: "vline", fa: "خط عمودی", key: "V" }, { id: "arrow", fa: "پیکان" }, { id: "channel", fa: "کانال موازی" }] },
-  { fa: "فیبوناچی و گن", tools: [{ id: "fib", fa: "فیبوناچی اصلاحی", key: "F" }, { id: "fibext", fa: "فیبوناچی گسترشی" }, { id: "fibfan", fa: "بادبزن فیبوناچی" }, { id: "pitchfork", fa: "چنگال اندروز" }, { id: "gannfan", fa: "بادبزن گن" }, { id: "gannbox", fa: "جعبه‌ی گن" }] },
-  { fa: "الگوها", tools: [{ id: "xabcd", fa: "الگوی هارمونیک XABCD" }, { id: "abcd", fa: "الگوی ABCD" }, { id: "elliott", fa: "امواج الیوت ۰ تا ۵" }, { id: "elliottabc", fa: "موج اصلاحی ABC" }] },
+  { fa: "فیبوناچی و گن", tools: [{ id: "fib", fa: "فیبوناچی اصلاحی", key: "F" }, { id: "fibext", fa: "فیبوناچی گسترشی" }, { id: "fibfan", fa: "بادبزن فیبوناچی" }, { id: "pitchfork", fa: "چنگال اندروز" }, { id: "fibchannel", fa: "کانال فیبوناچی" }, { id: "fibtime", fa: "مناطق زمانی فیبوناچی" }, { id: "fibcircle", fa: "دایره‌های فیبوناچی" }, { id: "gannfan", fa: "بادبزن گن" }, { id: "gannbox", fa: "جعبه‌ی گن" }, { id: "gannsquare", fa: "مربع گن" }, { id: "cycles", fa: "خطوط چرخه‌ای" }, { id: "sine", fa: "موج سینوسی" }] },
+  { fa: "الگوها", tools: [{ id: "xabcd", fa: "الگوی هارمونیک XABCD" }, { id: "abcd", fa: "الگوی ABCD" }, { id: "elliott", fa: "امواج الیوت ۰ تا ۵" }, { id: "elliottabc", fa: "موج اصلاحی ABC" }, { id: "headshoulders", fa: "سر و شانه" }, { id: "threedrives", fa: "الگوی سه حرکت" }] },
   { fa: "پیش‌بینی و اندازه", tools: [{ id: "long", fa: "موقعیت خرید (ریسک به بازده)" }, { id: "short", fa: "موقعیت فروش (ریسک به بازده)" }, { id: "measure", fa: "خط‌کش (قیمت و زمان)" }, { id: "pricerange", fa: "بازه‌ی قیمت" }, { id: "daterange", fa: "بازه‌ی زمان" }, { id: "fixedvp", fa: "پروفایل حجم بازه" }] },
   { fa: "اشکال و متن", tools: [{ id: "rect", fa: "مستطیل", key: "R" }, { id: "ellipse", fa: "بیضی" }, { id: "circle", fa: "دایره" }, { id: "triangle", fa: "مثلث" }, { id: "path", fa: "مسیر آزاد" }, { id: "highlighter", fa: "ماژیک" }, { id: "callout", fa: "حباب متن" }, { id: "note", fa: "یادداشت" }, { id: "text", fa: "متن" }, { id: "label", fa: "برچسب قیمت" }] },
 ];
@@ -77,6 +77,11 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const [showEvents, setShowEvents] = useLocal("ng.events", true);
   const [magnet, setMagnet] = useLocal("ng.magnet", false);
   const [lastTool, setLastTool] = useLocal<Record<number, TT>>("ng.lasttools", {});
+  const [favTools, setFavTools] = useLocal<TT[]>("ng.favtools", []);
+  // named layouts and drawing style templates (account)
+  type DS = { tool: string; color?: string; dash?: boolean; width?: number; def?: boolean };
+  const [layouts, setLayouts] = useState<{ name: string; data: { symbol: string; settings: Record<string, unknown> } }[]>([]);
+  const [styles, setStyles] = useState<{ name: string; data: DS }[]>([]);
   const [tool, setTool] = useState<Tool>("cursor");
   const [series, setSeries] = useState<SeriesResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -238,6 +243,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       loaded.current = inst.symbol;
     }).catch(() => {});
     fetch("/api/chart/templates").then((r) => (r.ok ? r.json() : [])).then(setTemplates).catch(() => {});
+    fetch("/api/chart/saved?kind=layout").then((r) => (r.ok ? r.json() : [])).then(setLayouts).catch(() => {});
+    fetch("/api/chart/saved?kind=drawstyle").then((r) => (r.ok ? r.json() : [])).then(setStyles).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, inst.symbol]);
   useEffect(() => {
@@ -332,6 +339,28 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const undo = () => { const prev = undoRef.current.pop(); if (prev) { redoRef.current.push(drawingsRef.current); setDrawings(prev); } };
   const redo = () => { const nx = redoRef.current.pop(); if (nx) { undoRef.current.push(drawingsRef.current); setDrawings(nx); } };
   // edits from the object tree go through the same history
+  const curSettings = () => ({ tf: tfPref, type, overlays: ovs, studies: sts.filter((s) => s.kind !== "script"), logScale, scaleMode, volumeProfile: vp, box });
+  const saveLayout = async () => {
+    const name = prompt("نام این چیدمان:", layouts[0]?.name ?? ""); if (!name?.trim()) return;
+    const r = await send("/api/chart/saved", { kind: "layout", name: name.trim().slice(0, 40), data: { symbol: inst.symbol, settings: curSettings() } });
+    if (r.ok) { setLayouts(await r.json()); flash("چیدمان ذخیره شد"); } else flash((await r.json().catch(() => ({}))).error ?? "ذخیره نشد");
+  };
+  const loadLayout = async (l: (typeof layouts)[number]) => {
+    const st = l.data.settings as ReturnType<typeof curSettings>; setMenu(null);
+    // save as the account settings first, so the chart of the other symbol opens with them
+    await send("/api/layout", { settings: st }).catch(() => null);
+    setTf(st.tf); setType(st.type); setOverlays(st.overlays); setStudies(st.studies); setLog(st.logScale); if (st.scaleMode) setScaleMode(st.scaleMode); if (st.volumeProfile != null) setVp(st.volumeProfile); if (st.box != null) setBox(st.box);
+    if (l.data.symbol !== inst.symbol) router.push(`/chart/${encodeURIComponent(l.data.symbol)}`); else flash(`چیدمان «${l.name}» باز شد`);
+  };
+  const deleteLayout = async (name: string) => { const r = await fetch(`/api/chart/saved?kind=layout&name=${encodeURIComponent(name)}`, { method: "DELETE" }); if (r.ok) setLayouts(await r.json()); };
+  const saveStyle = async (def: boolean) => {
+    if (!sel) return; const name = prompt("نام قالب:", `${ALL_TOOLS.find((t) => t.id === sel.tool)?.fa ?? sel.tool} ${styles.filter((x) => x.data.tool === sel.tool).length + 1}`); if (!name?.trim()) return;
+    const r = await send("/api/chart/saved", { kind: "drawstyle", name: name.trim().slice(0, 40), data: { tool: sel.tool, color: sel.color, dash: sel.dash, width: sel.width, def: def || undefined } });
+    if (r.ok) { setStyles(await r.json()); flash("قالب ذخیره شد"); } else flash((await r.json().catch(() => ({}))).error ?? "ذخیره نشد");
+  };
+  const deleteStyle = async (name: string) => { const r = await fetch(`/api/chart/saved?kind=drawstyle&name=${encodeURIComponent(name)}`, { method: "DELETE" }); if (r.ok) setStyles(await r.json()); };
+  const applyStyle = (d: DS) => { const patch = { color: d.color, dash: d.dash, width: d.width }; engine.current?.updateSelected(patch); if (sel) setSel({ ...sel, ...patch }); setMenu(null); };
+  useEffect(() => { if (engine.current) engine.current.toolStyle = Object.fromEntries(styles.filter((x) => x.data.def).map((x) => [x.data.tool, { color: x.data.color, dash: x.data.dash, width: x.data.width }])); }, [styles]);
   const editDrawings = (d: Drawing[]) => { redoRef.current = []; undoRef.current.push(drawingsRef.current); setDrawings(d); };
   const goToDate = () => { const v = prompt("رفتن به تاریخ (میلادی، مثل 2025-03-21):", ""); if (!v) return; const t = Date.parse(v.trim()); if (Number.isNaN(t)) return flash("تاریخ نامعتبر است"); engine.current?.goTo(t / 1000); };
 
@@ -402,6 +431,15 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <a className="tb-btn" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}`} title="هشدار برای این نماد">⏰<span className="hide-sm">هشدار</span></a>
         <button className="tb-btn hide-sm" title="انتشار تحلیل با همین چارت و رسم‌ها" onClick={() => { localStorage.setItem("ng.idea.draft", JSON.stringify({ symbol: inst.symbol, tf, type, overlays: ovs, studies: sts.filter((x) => byId.has(x.kind)), drawings })); location.href = `/ideas/new?symbol=${inst.symbol}`; }}>💡<span className="hide-sm">انتشار تحلیل</span></button>
         <span style={{ flex: 1 }} />
+        {user && <div style={{ position: "relative" }}>
+          <button className="tb-btn" title="چیدمان‌های ذخیره‌شده" onClick={() => setMenu(menu === "layouts" ? null : "layouts")}><Icon n="savelayout" /><span className="hide-sm">چیدمان</span></button>
+          {menu === "layouts" && <div className="menu lay-menu">
+            <button onClick={() => { setMenu(null); saveLayout(); }}><span>ذخیره‌ی چیدمان فعلی…</span></button>
+            <h4>چیدمان‌های من</h4>
+            {layouts.length === 0 && <p className="muted" style={{ padding: "4px 12px", fontSize: 11 }}>نماد، تایم‌فریم، نوع چارت و اندیکاتورها را با یک نام ذخیره کنید و بعداً با یک کلیک برگردید.</p>}
+            {layouts.map((l) => <div key={l.name} className="ds-row"><button onClick={() => loadLayout(l)}><span>{l.name}</span><span className="muted ltr">{l.data.symbol} · {String(l.data.settings.tf)}</span></button><button className="ds-x" title="حذف چیدمان" onClick={() => deleteLayout(l.name)}>×</button></div>)}
+          </div>}
+        </div>}
         <a className="tb-btn hide-sm" href="/charts" title="چند چارت کنار هم"><Icon n="layout" /></a>
         <button className="tb-btn hide-sm" title="لینک اشتراک این چارت" onClick={share}><Icon n="share" /></button>
         <button className="tb-btn hide-sm" title="ذخیره‌ی تصویر چارت" onClick={snapshot}><Icon n="camera" /></button>
@@ -448,7 +486,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               <div key={gi} className="toolgrp" onClick={(e) => e.stopPropagation()}>
                 <button className={`tool ${g.tools.some((t) => t.id === tool) ? "on" : ""}`} title={cur.fa + (cur.key ? ` (Alt+${cur.key})` : "")} onClick={() => { if (tool === cur.id) setMenu(menu === `tools${gi}` ? null : `tools${gi}`); else { setTool(cur.id); setMenu(null); } setMTools(false); }}><Icon n={cur.id} /></button>
                 <button className="tool-more" title={g.fa} onClick={() => setMenu(menu === `tools${gi}` ? null : `tools${gi}`)}>›</button>
-                {menu === `tools${gi}` && <div className="menu toolmenu" dir="rtl"><h4>{g.fa}</h4>{g.tools.map((t) => <button key={t.id} onClick={() => { setTool(t.id); setLastTool({ ...lastTool, [gi]: t.id }); setMenu(null); setMTools(false); }}><span><Icon n={t.id} /> {t.fa}</span><span className="muted ltr">{t.key ? `Alt+${t.key}` : ""}</span></button>)}</div>}
+                {menu === `tools${gi}` && <div className="menu toolmenu" dir="rtl"><h4>{g.fa}</h4>{g.tools.map((t) => <div key={t.id} className="tm-row"><span role="button" tabIndex={0} className={`tm-star ${favTools.includes(t.id) ? "on" : ""}`} title={favTools.includes(t.id) ? "حذف از نوار علاقه‌مندی‌ها" : "افزودن به نوار علاقه‌مندی‌ها"} onClick={(e) => { e.stopPropagation(); setFavTools(favTools.includes(t.id) ? favTools.filter((x) => x !== t.id) : [...favTools, t.id].slice(0, 12)); }}>{favTools.includes(t.id) ? "★" : "☆"}</span><button onClick={() => { setTool(t.id); setLastTool({ ...lastTool, [gi]: t.id }); setMenu(null); setMTools(false); }}><span><Icon n={t.id} /> {t.fa}</span><span className="muted ltr">{t.key ? `Alt+${t.key}` : ""}</span></button></div>)}</div>}
               </div>
             );
           })}
@@ -463,6 +501,9 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
 
         <main className="chartwrap">
           <canvas ref={canvasRef} />
+          {favTools.length > 0 && !sel && <div className="favbar" onClick={(e) => e.stopPropagation()}>
+            {favTools.map((id) => <button key={id} className={tool === id ? "on" : ""} title={ALL_TOOLS.find((t) => t.id === id)?.fa} onClick={() => setTool(tool === id ? "cursor" : id)}><Icon n={id} size={16} /></button>)}
+          </div>}
           <div className="legend">
             <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]} · {series?.source ?? "…"}</span>
               {h && <span className={chg >= 0 ? "up" : "down"} style={{ fontSize: 12 }}>{fmtPct(chg, prefs)}</span>}</div>
@@ -507,6 +548,20 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               {(sel.tool === "hline" || sel.tool === "hray") && user && <a className="tb-btn" title="سفارش محدود در قیمت این خط" href={`/trade?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>سفارش</a>}
               {(sel.tool === "hline" || sel.tool === "hray") && <a className="tb-btn" title="هشدار روی این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>⏰</a>}
               {(sel.tool === "trend" || sel.tool === "ray" || sel.tool === "extended") && <a className="tb-btn" title="هشدار برخورد قیمت با این خط" href={`/alerts?symbol=${encodeURIComponent(inst.symbol)}&line=${[sel.a.t, sel.a.p, sel.b.t, sel.b.p].join(",")}`}>⏰</a>}
+              <span className="sep" />
+              {[1, 2, 3, 4].map((w) => <button key={w} className={`tb-btn lw ${(sel.width ?? 1.5) === w || (w === 1 && !sel.width) ? "on" : ""}`} title={`ضخامت ${w}`} onClick={() => { engine.current?.updateSelected({ width: w }); setSel({ ...sel, width: w }); }}><i style={{ height: w }} /></button>)}
+              <span className="sep" />
+              <button className="tb-btn" title="کپی رسم (Ctrl+D)" onClick={() => { const c = engine.current?.cloneSelected(); if (c) setSel(c); }}><Icon n="clone" size={14} /></button>
+              {user && <span style={{ position: "relative" }}>
+                <button className="tb-btn" title="قالب‌های سبک" onClick={() => setMenu(menu === "dstyle" ? null : "dstyle")}><Icon n="star" size={14} /></button>
+                {menu === "dstyle" && <div className="menu dstyle-menu">
+                  <h4>قالب‌های {ALL_TOOLS.find((t) => t.id === sel.tool)?.fa}</h4>
+                  {styles.filter((x) => x.data.tool === sel.tool).map((x) => <div key={x.name} className="ds-row"><button onClick={() => applyStyle(x.data)}><i className="ds-sw" style={{ background: x.data.color ?? "var(--muted)", height: Math.max(2, x.data.width ?? 1.5), borderStyle: x.data.dash ? "dashed" : "solid" }} />{x.name}{x.data.def && <em className="leg-tag">پیش‌فرض</em>}</button><button className="ds-x" title="حذف قالب" onClick={() => deleteStyle(x.name)}>×</button></div>)}
+                  {!styles.some((x) => x.data.tool === sel.tool) && <p className="muted" style={{ padding: "4px 10px", fontSize: 11 }}>هنوز قالبی برای این ابزار ندارید.</p>}
+                  <button onClick={() => saveStyle(false)}>ذخیره‌ی این سبک به‌عنوان قالب…</button>
+                  <button onClick={() => saveStyle(true)}>ذخیره و پیش‌فرض برای رسم‌های بعدی…</button>
+                </div>}
+              </span>}
               <button className="tb-btn" title="حذف (Delete)" onClick={() => engine.current?.deleteSelected()}><Icon n="trash" size={14} /></button>
             </div>
           )}

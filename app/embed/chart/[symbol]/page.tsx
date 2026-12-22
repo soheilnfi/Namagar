@@ -1,3 +1,4 @@
+import { tfAvailable } from "@/lib/market/types";
 import SymbolIcon from "@/components/SymbolIcon";
 import { getSeries } from "@/lib/market/registry";
 import { findInstrument } from "@/lib/market/instruments";
@@ -14,7 +15,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const tf = (TFS.includes(q.tf as Timeframe) ? q.tf : "1D") as Timeframe;
   const bars = Math.min(300, Math.max(20, Number(q.bars) || 120));
   const type = q.type === "line" || q.type === "area" ? q.type : "candle";
-  const s = await getSeries(inst.symbol, inst.timeframes && !inst.timeframes.includes(tf) ? "1D" : tf, bars).catch(() => null);
+  const s = await getSeries(inst.symbol, !tfAvailable(inst, tf) ? "1D" : tf, bars).catch(() => null);
   const c = s?.candles ?? []; const last = c[c.length - 1]; const first = c[0];
   const ch = last && first ? ((last.c - first.c) / first.c) * 100 : 0;
   return <Frame t={t} refresh={tf === "1D" || tf === "1W" ? 300 : 60}>

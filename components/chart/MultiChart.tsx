@@ -2,14 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, type ChartType } from "@/lib/chart/engine";
 import { TYPE_FA } from "@/lib/chart/transforms";
-import { TIMEFRAMES, TF_SECONDS, type Timeframe } from "@/lib/market/types";
+import { TIMEFRAMES, TF_SECONDS, tfAvailable, type Timeframe } from "@/lib/market/types";
 import { DEFAULT_PREFS, fmtNum, fmtPct, fmtTime, normalizeFa, type Prefs } from "@/lib/fmt";
 import { Icon } from "../icons";
 
 type Inst = { symbol: string; nameFa: string; timeframes?: Timeframe[] };
 type Cell = { symbol: string; tf: Timeframe; type?: ChartType };
 type Grid = "1" | "2" | "2v" | "3" | "4" | "6" | "8" | "9" | "12" | "16";
-type Layout = { grid: Grid; sync: { symbol: boolean; tf: boolean; cross: boolean }; cells: Cell[] };
+type Layout = { grid: Grid; sync: { symbol: boolean; tf: boolean; cross: boolean; time?: boolean }; cells: Cell[] };
 const GRIDS: { g: Grid; n: number; cols: string; rows: string }[] = [
   { g: "1", n: 1, cols: "1fr", rows: "1fr" }, { g: "2", n: 2, cols: "1fr 1fr", rows: "1fr" }, { g: "2v", n: 2, cols: "1fr", rows: "1fr 1fr" },
   { g: "3", n: 3, cols: "2fr 1fr", rows: "1fr 1fr" }, { g: "4", n: 4, cols: "1fr 1fr", rows: "1fr 1fr" }, { g: "6", n: 6, cols: "repeat(3,1fr)", rows: "1fr 1fr" },
@@ -35,6 +35,9 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
     const next = cells.map((x, k) => (k === i ? { ...x, ...c } : { ...x, ...(c.symbol && L.sync.symbol ? { symbol: c.symbol } : {}), ...(c.tf && L.sync.tf ? { tf: c.tf } : {}) }));
     update({ ...L, cells: [...next, ...L.cells.slice(grid.n)] });
   };
+  // date range sync: the chart being scrolled or zoomed moves the others to the same span
+  const activeRef = useRef(active); activeRef.current = active;
+  const onRange = useCallback((from: number, a: number, b: number) => { if (!L.sync.time || from !== activeRef.current) return; engines.current.forEach((e, k) => { if (k !== from) e?.setTimeRange(a, b); }); }, [L.sync.time]);
   const onCross = useCallback((from: number, t: number | null) => { if (!L.sync.cross) return; engines.current.forEach((e, k) => { if (k !== from) e?.setCrosshairTime(t); }); }, [L.sync.cross]);
   const saveAs = async () => { const name = prompt("نام این چیدمان:"); if (!name?.trim()) return; const r = await fetch("/api/chart/multi", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim(), data: { ...L, cells } }) }); if (r.ok) setSaved(await fetch("/api/chart/multi").then((x) => x.json())); };
 
@@ -47,6 +50,7 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
         <span className="sep" />
         <label className="tb-btn"><input type="checkbox" checked={L.sync.symbol} onChange={(e) => update({ ...L, sync: { ...L.sync, symbol: e.target.checked } })} /> هم‌نماد</label>
         <label className="tb-btn"><input type="checkbox" checked={L.sync.tf} onChange={(e) => update({ ...L, sync: { ...L.sync, tf: e.target.checked } })} /> هم‌تایم‌فریم</label>
+        <label className="tb-btn" title="جابه‌جایی و بزرگ‌نمایی یک چارت، بقیه را هم به همان بازه‌ی زمانی می‌برد"><input type="checkbox" checked={!!L.sync.time} onChange={(e) => update({ ...L, sync: { ...L.sync, time: e.target.checked } })} /> هم‌بازه</label>
         <label className="tb-btn"><input type="checkbox" checked={L.sync.cross} onChange={(e) => update({ ...L, sync: { ...L.sync, cross: e.target.checked } })} /> نشانگر هم‌زمان</label>
         <span style={{ flex: 1 }} />
         {loggedIn && <>
@@ -60,10 +64,10 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
           <div key={i} className={`mcell ${active === i ? "act" : ""}`} style={L.grid === "3" && i === 0 ? { gridRow: "1 / span 2" } : undefined} onMouseDown={() => setActive(i)}>
             <div className="mbar" dir="rtl">
               <button className="tb-btn ltr" onClick={() => setPick(i)}><Icon n="search" size={13} />{c.symbol}</button>
-              <select value={c.tf} onChange={(e) => setCell(i, { tf: e.target.value as Timeframe })}>{TIMEFRAMES.map((t) => <option key={t} disabled={!!instruments.find((x) => x.symbol === c.symbol)?.timeframes && !instruments.find((x) => x.symbol === c.symbol)!.timeframes!.includes(t)}>{t}</option>)}</select>
+              <select value={c.tf} onChange={(e) => setCell(i, { tf: e.target.value as Timeframe })}>{TIMEFRAMES.map((t) => <option key={t} disabled={!tfAvailable(instruments.find((x) => x.symbol === c.symbol) ?? {}, t)}>{t}</option>)}</select>
               <select value={c.type ?? "candles"} onChange={(e) => setCell(i, { type: e.target.value as ChartType })}>{(["candles", "hollow", "bars", "line", "area", "heikin"] as ChartType[]).map((t) => <option key={t} value={t}>{TYPE_FA[t]}</option>)}</select>
             </div>
-            <MiniPane cell={c} prefs={prefs} instruments={instruments} register={(e) => (engines.current[i] = e)} onCross={(t) => onCross(i, t)} />
+            <MiniPane cell={c} prefs={prefs} instruments={instruments} register={(e) => (engines.current[i] = e)} onCross={(t) => onCross(i, t)} onRange={(a, b) => onRange(i, a, b)} />
           </div>
         ))}
       </div>
@@ -73,12 +77,12 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
   );
 }
 
-function MiniPane({ cell, prefs, instruments, register, onCross }: { cell: Cell; prefs: Prefs; instruments: Inst[]; register: (e: ChartEngine | null) => void; onCross: (t: number | null) => void }) {
+function MiniPane({ cell, prefs, instruments, register, onCross, onRange }: { cell: Cell; prefs: Prefs; instruments: Inst[]; register: (e: ChartEngine | null) => void; onCross: (t: number | null) => void; onRange: (a: number, b: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null); const eng = useRef<ChartEngine | null>(null); const [info, setInfo] = useState<{ last: number; chg: number } | null>(null); const [err, setErr] = useState<string | null>(null);
-  const crossRef = useRef(onCross); crossRef.current = onCross;
-  const inst = instruments.find((i) => i.symbol === cell.symbol); const tf = inst?.timeframes && !inst.timeframes.includes(cell.tf) ? inst.timeframes[0] : cell.tf;
+  const crossRef = useRef(onCross); crossRef.current = onCross; const rangeRef = useRef(onRange); rangeRef.current = onRange;
+  const inst = instruments.find((i) => i.symbol === cell.symbol); const tf = inst && !tfAvailable(inst, cell.tf) ? inst.timeframes![0] : cell.tf;
   useEffect(() => {
-    const e = new ChartEngine(ref.current!, { theme: prefs.theme === "light" ? LIGHT : DARK, formatPrice: (x) => fmtNum(x, prefs, Math.abs(x) >= 1000 ? 0 : undefined), formatTime: (t, w) => fmtTime(t, prefs, w), onCrosshair: (t) => crossRef.current(t) });
+    const e = new ChartEngine(ref.current!, { theme: prefs.theme === "light" ? LIGHT : DARK, formatPrice: (x) => fmtNum(x, prefs, Math.abs(x) >= 1000 ? 0 : undefined), formatTime: (t, w) => fmtTime(t, prefs, w), onCrosshair: (t) => crossRef.current(t), onRange: (a, b) => rangeRef.current(a, b) });
     e.overlays = [{ id: "ema20", kind: "ema", params: { length: 20 }, color: OVERLAY_COLORS[1] }]; eng.current = e; register(e);
     return () => { register(null); e.destroy(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

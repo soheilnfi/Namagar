@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/server/auth";
 import { bad, sameOrigin } from "@/lib/server/http";
 
 const Cell = z.object({ symbol: z.string().max(60), tf: z.string().max(4), type: z.string().max(20).optional() });
-const Body = z.object({ name: z.string().trim().min(1).max(40), data: z.object({ grid: z.enum(["1", "2", "2v", "3", "4", "6", "8", "9", "12", "16"]), sync: z.object({ symbol: z.boolean(), tf: z.boolean(), cross: z.boolean() }), cells: z.array(Cell).max(16) }) });
+const Body = z.object({ name: z.string().trim().min(1).max(40), data: z.object({ grid: z.enum(["1", "2", "2v", "3", "4", "6", "8", "9", "12", "16"]), sync: z.object({ symbol: z.boolean(), tf: z.boolean(), cross: z.boolean(), time: z.boolean().optional() }), cells: z.array(Cell).max(16) }) });
 export async function GET() {
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
   const r = await db.query("SELECT name, data FROM chart_multi WHERE user_id=$1 ORDER BY updated_at DESC", [u.id]);

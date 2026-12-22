@@ -8,7 +8,7 @@ import { getScript } from "@/lib/server/scripts";
 import { canRun, runCode } from "@/lib/server/listings";
 import { compile } from "@/lib/script/lang";
 import { findInstrument } from "@/lib/market/instruments";
-import { TIMEFRAMES } from "@/lib/market/types";
+import { tfAvailable, TIMEFRAMES } from "@/lib/market/types";
 
 // A bot runs one of the user's saved scripts on a symbol and trades the paper account on its signals.
 const Body = z.object({ scriptId: z.string().uuid().optional(), listingId: z.number().int().optional(), symbol: z.string().max(30), tf: z.enum(TIMEFRAMES as [string, ...string[]]), size: z.number().min(0.01).max(1), inputs: z.record(z.string().max(80), z.union([z.number().finite(), z.boolean()])).default({}) });
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!(await own(id, u.id))) return bad("پیدا نشد", 404);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
   const inst = findInstrument(p.data.symbol); if (!inst) return bad("نماد ناشناخته");
-  if (inst.timeframes && !inst.timeframes.includes(p.data.tf as never)) return bad("این تایم‌فریم برای این نماد نیست");
+  if (!tfAvailable(inst, p.data.tf as never)) return bad("این تایم‌فریم برای این نماد نیست");
   let code: string | null = null;
   if (p.data.listingId) { if (await canRun(p.data.listingId, u.id)) code = await runCode(p.data.listingId); }
   else if (p.data.scriptId) code = (await getScript(u.id, p.data.scriptId))?.code ?? null;

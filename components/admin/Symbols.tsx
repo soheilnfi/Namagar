@@ -1,4 +1,5 @@
 "use client";
+import { TIMEFRAMES } from "@/lib/market/types";
 import { useState } from "react";
 import { act, ago, Err, fa, Num, Section, Switch, toast, useApi, api } from "./ui";
 
@@ -6,7 +7,7 @@ type Src = { provider: string; ticker: string };
 type Inst = { nameFa: string; market: string; quote: string; decimals: number; tradingHours: string; timeframes?: string[]; sources: Src[] };
 type Row = { symbol: string; builtin: boolean; enabled: boolean; overridden: boolean; inst: Inst; position: number | null; lastCandle: { tf: string; last: number }[] };
 const MARKETS: Record<string, string> = { crypto: "رمزارز", gold: "طلا", fx: "ارز", metal: "فلزات", stock: "بورس" };
-const TFS = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
+const TFS = TIMEFRAMES;
 
 export default function Symbols() {
   const { data, error, reload } = useApi<{ rows: Row[]; providers: string[] }>("/api/admin/symbols");

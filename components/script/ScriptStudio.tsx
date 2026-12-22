@@ -4,7 +4,7 @@ import { ChartEngine, CARD_DARK, LIGHT, type CustomLine, type Marker } from "@/l
 import { compile, run, check, BUILTIN_NAMES, ScriptError, type RunResult, type InputDef } from "@/lib/script/lang";
 import { fromPine } from "@/lib/script/pine";
 import { EXAMPLES, DOCS } from "@/lib/script/library";
-import { TF_SECONDS, type Candle, type Timeframe } from "@/lib/market/types";
+import { tfAvailable, TF_SECONDS, type Candle, type Timeframe } from "@/lib/market/types";
 import { usePrefs } from "@/lib/client/usePrefs";
 import { fmtNum, fmtTime, fmtDateTime } from "@/lib/fmt";
 import BacktestPanel from "./BacktestPanel";
@@ -40,7 +40,7 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
   const [symbol, setSymbol] = useState("BTCUSDT");
   const inst = instruments.find((i) => i.symbol === symbol) ?? instruments[0];
   const [tfPref, setTf] = useState<Timeframe>("1D");
-  const tf: Timeframe = inst.timeframes && !inst.timeframes.includes(tfPref) ? inst.timeframes[0] : tfPref;
+  const tf: Timeframe = !tfAvailable(inst, tfPref) ? inst.timeframes![0] : tfPref;
   const [candles, setCandles] = useState<Candle[] | null>(null);
   const [others, setOthers] = useState<Record<string, Candle[]>>({});
   const [overrides, setOverrides] = useState<Record<string, number | boolean>>({});
@@ -125,7 +125,7 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
         <div className="studio-right">
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
             <select className="inp" value={inst.symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</select>
-            {(["15m", "1h", "4h", "1D", "1W"] as Timeframe[]).filter((t) => !inst.timeframes || inst.timeframes.includes(t)).map((t) => <button key={t} className="pill ltr" style={t === tf ? on : undefined} onClick={() => setTf(t)}>{t}</button>)}
+            {(["15m", "1h", "4h", "1D", "1W"] as Timeframe[]).filter((t) => tfAvailable(inst, t)).map((t) => <button key={t} className="pill ltr" style={t === tf ? on : undefined} onClick={() => setTf(t)}>{t}</button>)}
           </div>
           <Preview candles={candles} result={result.r} tf={tf} />
           <div style={{ display: "flex", gap: 6, margin: "10px 0 6px" }}>

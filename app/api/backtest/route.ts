@@ -8,7 +8,7 @@ import { bad, sameOrigin, limited } from "@/lib/server/http";
 import { seal } from "@/lib/server/crypto";
 import { userPlan } from "@/lib/billing/server";
 import { findInstrument, ruleMarket } from "@/lib/market/instruments";
-import { TIMEFRAMES } from "@/lib/market/types";
+import { tfAvailable, TIMEFRAMES } from "@/lib/market/types";
 import { compile, ScriptError, LIMITS } from "@/lib/script/lang";
 
 // Enqueue only. The job runs in scripts/backtest-worker (separate process, worker thread with memory
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   // a run-only marketplace script: the code is loaded here and only travels inside the sealed job
   if (b.listingId) { if (!(await canRun(b.listingId, u.id))) return bad("دسترسی به این اسکریپت ندارید", 403); b.code = (await runCode(b.listingId)) ?? undefined; }
   if (!b.code) return bad("کد اسکریپت خالی است");
-  if (inst.timeframes && !inst.timeframes.includes(b.tf as never)) return bad("این تایم‌فریم برای این نماد نیست");
+  if (!tfAvailable(inst, b.tf as never)) return bad("این تایم‌فریم برای این نماد نیست");
   try { compile(b.code!); } catch (e) { if (e instanceof ScriptError) return bad(`${e.where}: ${e.message}`); throw e; }
   const { limits } = await userPlan(u.id);
   if (b.bars > limits.backtestBars) return bad(`اشتراک شما بک‌تست تا ${limits.backtestBars.toLocaleString("fa-IR")} کندل دارد`, 402);

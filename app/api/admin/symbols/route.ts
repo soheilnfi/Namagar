@@ -1,4 +1,5 @@
 // Symbols: built-in list plus overrides (rename, decimals, source order, hide) and new symbols on any supported provider.
+import { TIMEFRAMES } from "@/lib/market/types";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ rows, providers: PROVIDERS });
 }
 const Inst = z.object({ nameFa: z.string().trim().min(1).max(80), market: z.enum(["crypto", "gold", "fx", "metal", "stock"]), quote: z.enum(["USDT", "IRT", "USD"]),
-  decimals: z.number().int().min(0).max(8), tradingHours: z.enum(["24x7", "tse"]), timeframes: z.array(z.enum(["1m", "5m", "15m", "1h", "4h", "1D", "1W"])).optional(),
+  decimals: z.number().int().min(0).max(8), tradingHours: z.enum(["24x7", "tse"]), timeframes: z.array(z.enum(TIMEFRAMES as unknown as [string, ...string[]])).optional(),
   sources: z.array(z.object({ provider: z.enum(PROVIDERS), ticker: z.string().trim().min(1).max(40).regex(/^[\w:.-]+$/) })).min(1).max(4) });
 const Body = z.discriminatedUnion("act", [
   z.object({ act: z.literal("save"), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,24}$/), data: Inst, enabled: z.boolean(), position: z.number().int().min(0).max(10000) }),
