@@ -33,7 +33,7 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
       </div>)}<Link href="/#pricing" className="st-nav-a">قیمت‌ها</Link></nav>
       <span style={{ flex: 1 }} />
       {user ? <Link className="st-btn solid" href="/market">ورود به پنل</Link> : <><Link className="st-link" href="/login">ورود</Link><Link className="st-btn solid" href="/register">شروع رایگان</Link></>}
-      <button className="st-burger" onClick={() => setMob(!mob)} aria-label="منو">☰</button>
+      <button className="st-burger" onClick={() => setMob(!mob)} aria-label={mob ? "بستن منو" : "منو"} aria-expanded={mob}>{mob ? "✕" : "☰"}</button>
     </header>
     {mob && <div className="st-mob">{SITE_MENU.map((m) => <div key={m.fa}><div className="st-eyebrow">{m.fa}</div>{m.cols.flatMap((c) => c.items).map((it) => <Link key={it.href} href={it.href}>{it.fa}</Link>)}</div>)}</div>}
     <main>{children}</main>

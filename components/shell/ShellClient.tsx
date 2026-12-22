@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import NotificationBell from "./NotificationBell";
 import SearchOverlay from "./SearchOverlay";
 
@@ -66,13 +67,14 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
       <button className="icon-btn burger" aria-label="منو" onClick={(e) => { e.stopPropagation(); setDrawer(true); }}>
         <svg width="20" height="20" viewBox="0 0 20 20"><path fill="currentColor" d="M2 4h16v2H2zm0 5h16v2H2zm0 5h16v2H2z" /></svg>
       </button>
-      {drawer && (
+      {/* rendered into <body>: the header's backdrop-filter would otherwise trap position: fixed inside the header strip */}
+      {drawer && createPortal(
         <div className="drawer-bg" onClick={() => setDrawer(false)}>
           <aside className="drawer" onClick={(e) => e.stopPropagation()}>
             {nav.map((g) => <div key={g.fa}><h4>{g.fa}</h4>{g.items.map((i) => <Link key={i.href} href={i.href} className={isOn(i.href) ? "on" : ""}>{i.fa}</Link>)}</div>)}
             <button className="btn theme-row" onClick={toggle}>{theme === "dark" ? "پوسته‌ی روشن" : "پوسته‌ی تیره"}</button>
           </aside>
-        </div>
+        </div>, document.body
       )}
     </>
   );
