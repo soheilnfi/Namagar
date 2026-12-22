@@ -1,6 +1,8 @@
 "use client";
 // Full-width search (Ctrl+K or /): tabs for symbols, ideas, scripts and people; market chips for symbols.
+// The overlay is rendered into <body>: the header's backdrop-filter would otherwise trap its position: fixed.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import SymbolIcon from "@/components/SymbolIcon";
 
@@ -35,10 +37,10 @@ export default function SearchOverlay() {
   };
   return <>
     <button className="hsearch" onClick={() => setOpen(true)} aria-label="جست‌وجو"><Glass /><span className="hsearch-ph">جست‌وجو</span><kbd className="hsearch-kbd" dir="ltr">Ctrl K</kbd></button>
-    {open && <div className="so-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+    {open && createPortal(<div className="so-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="so-bar">
         <Glass />
-        <input ref={inp} value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی نماد، نام شرکت، تحلیل یا کاربر"
+        <input ref={inp} className="so-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی نماد، نام شرکت، تحلیل یا کاربر"
           onKeyDown={(e) => {
             if (!items) return;
             if (e.key === "ArrowDown") { e.preventDefault(); setAct((a) => Math.min(items.length - 1, a + 1)); }
@@ -62,6 +64,6 @@ export default function SearchOverlay() {
             </button>)}
         </div>
       </div>
-    </div>}
+    </div>, document.body)}
   </>;
 }
