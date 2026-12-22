@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RichText from "@/components/social/RichText";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import { db } from "@/lib/server/db";
 import HelpSearch from "@/components/site/HelpSearch";
@@ -18,7 +19,7 @@ export default async function Page() {
       { t: "امنیت حساب", d: "ورود دومرحله‌ای، نشست‌ها و رمز عبور.", href: "/account" }]} /></Band>
     {faqs.length > 0 && <Band alt title={<span>همه‌ی پرسش‌ها</span>}>
       {[...new Set(faqs.map((f) => f.category))].map((c) => <div key={c} style={{ marginBottom: 30 }}><div className="st-eyebrow" style={{ padding: "0 0 6px" }}>{c}</div>
-        <div className="st-faq">{faqs.filter((f) => f.category === c).map((f) => <details key={f.q} id={encodeURIComponent(f.q)}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div></div>)}</Band>}
+        <div className="st-faq">{faqs.filter((f) => f.category === c).map((f) => <details key={f.q} id={encodeURIComponent(f.q)}><summary>{f.q}</summary><RichText text={f.a} /></details>)}</div></div>)}</Band>}
     {arts.length > 0 && <Band title={<span>مقاله‌های آموزشی</span>}><Cards items={arts.map((a) => ({ t: a.title, d: a.summary, href: `/learn/${a.slug}` }))} /></Band>}
     <Band tone="dark" title={<span>جوابتان را پیدا نکردید؟</span>} sub="تیکت پشتیبانی بفرستید؛ معمولاً همان روز پاسخ می‌دهیم."><Link className="st-btn solid" href="/support">ارسال تیکت</Link></Band>
   </>;

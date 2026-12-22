@@ -1,6 +1,7 @@
 // Public website home: hero, data sources, product bento, markets, security, pricing, FAQ, final call to action.
 // Prices and plans come from the platform itself (admin panel); nothing here is hard-coded marketing data.
 import Link from "next/link";
+import RichText from "@/components/social/RichText";
 import { brand } from "@/lib/brand";
 import SymbolIcon from "@/components/SymbolIcon";
 import HeroCanvas from "@/components/site/HeroCanvas";
@@ -138,7 +139,7 @@ export default async function Home() {
     {faqs.length > 0 && <section className="st-band light alt" data-tone="light" id="faq">
       <div className="st-wrap st-narrow">
         <h2 className="st-h2 st-center" data-reveal><span>پرسش‌های پرتکرار</span></h2>
-        <div className="st-faq">{faqs.map((x) => <details key={x.q} data-reveal><summary>{x.q}</summary><p>{x.a}</p></details>)}</div>
+        <div className="st-faq">{faqs.map((x) => <details key={x.q} data-reveal><summary>{x.q}</summary><RichText text={x.a} /></details>)}</div>
         <p className="st-center"><Link href="/help" className="st-link-d">مرکز راهنما ←</Link></p>
       </div>
     </section>}
