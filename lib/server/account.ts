@@ -42,6 +42,17 @@ export async function sendSms(phone: string, text: string): Promise<boolean> {
   if (process.env.NODE_ENV !== "production") { console.log(`[sms:dev] to ${phone}: ${text}`); return true; }
   return false;
 }
+/** Development only: a fixed SMS code (DEV_SMS_CODE in .env.local, e.g. 1111) that signs in with any mobile number,
+ *  creating the account if needed, without sending an SMS. Never active in a production build, whatever the env says. */
+export const devSmsCode = () => (process.env.NODE_ENV !== "production" && /^\d{4,6}$/.test(process.env.DEV_SMS_CODE ?? "") ? process.env.DEV_SMS_CODE! : null);
+/** The account for a mobile number signing in with the development code; made on first use (verified number, unusable password). */
+export async function devPhoneUser(phone: string) {
+  const u = (await db.query("SELECT id, totp_enabled_at FROM users WHERE phone=$1 AND deleted_at IS NULL ORDER BY id LIMIT 1", [phone])).rows[0];
+  if (u) { await db.query("UPDATE users SET phone_verified_at=coalesce(phone_verified_at, now()) WHERE id=$1", [u.id]); return u as { id: string; totp_enabled_at: Date | null }; }
+  const r = await db.query("INSERT INTO users(email,display_name,password_hash,phone,phone_verified_at) VALUES($1,$2,$3,$4,now()) RETURNING id, totp_enabled_at",
+    [`${phone}@phone.namagar.test`, `کاربر ${phone.slice(-4)}`, `!dev-${randomBytes(16).toString("hex")}`, phone]);
+  return r.rows[0] as { id: string; totp_enabled_at: Date | null };
+}
 export const smsAvailable = () => !!process.env.KAVENEGAR_API_KEY || process.env.NODE_ENV !== "production";
 /** Issue a 6-digit code (2 min). One live code per phone+purpose; resend after 60 s. */
 export async function issueOtp(phone: string, purpose: "login" | "verify", userId: number | null): Promise<string | null> {
