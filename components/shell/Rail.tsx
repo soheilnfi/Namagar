@@ -90,7 +90,7 @@ function Chat({ user }: { user: boolean }) {
   </>;
 }
 function Apps({ nav }: { nav: NavGroup[] }) {
-  return <>{nav.map((g) => <div key={g.fa}><div className="rw-group">{g.fa}</div><div className="rp-apps">{g.items.map((i) => <Link key={i.href} href={i.href}><b>{i.fa}</b>{i.sub && <span className="muted">{i.sub}</span>}</Link>)}</div></div>)}</>;
+  return <>{nav.map((g) => <div key={g.fa}><div className="rw-group">{g.fa}</div><div className="rp-apps">{g.items.map((i) => <Link key={i.href} href={i.href} className="nv"><Icon n={i.ic} size={18} /><b>{i.fa}</b>{i.sub && <span className="muted">{i.sub}</span>}</Link>)}</div></div>)}</>;
 }
 
 export default function Rail({ nav, user, onChart = false }: { nav: NavGroup[]; user: boolean; onChart?: boolean }) {

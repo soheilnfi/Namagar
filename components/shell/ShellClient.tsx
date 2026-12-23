@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import NotificationBell from "./NotificationBell";
 import SearchOverlay from "./SearchOverlay";
 
-export type NavGroup = { fa: string; items: { href: string; fa: string; sub?: string }[] };
+export type NavGroup = { fa: string; items: { href: string; ic: string; fa: string; sub?: string }[] };
 
 function setTheme(t: "dark" | "light") {
   document.documentElement.dataset.theme = t;
@@ -31,7 +31,7 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
             <button aria-expanded={open === g.fa} onClick={() => setOpen(open === g.fa ? null : g.fa)}>{g.fa}</button>
             {open === g.fa && (
               <div className={`hnav-pop ${g.items.length > 10 ? "wide" : ""}`}>
-                {g.items.map((i) => <Link key={i.href} href={i.href} className={isOn(i.href) ? "on" : ""}><b>{i.fa}</b>{i.sub && <span>{i.sub}</span>}</Link>)}
+                {g.items.map((i) => <Link key={i.href} href={i.href} className={`nv ${isOn(i.href) ? "on" : ""}`}><Icon n={i.ic} size={18} /><b>{i.fa}</b>{i.sub && <span>{i.sub}</span>}</Link>)}
               </div>
             )}
           </div>
@@ -71,7 +71,7 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
       {drawer && createPortal(
         <div className="drawer-bg" onClick={() => setDrawer(false)}>
           <aside className="drawer" onClick={(e) => e.stopPropagation()}>
-            {nav.map((g) => <div key={g.fa}><h4>{g.fa}</h4>{g.items.map((i) => <Link key={i.href} href={i.href} className={isOn(i.href) ? "on" : ""}>{i.fa}</Link>)}</div>)}
+            {nav.map((g) => <div key={g.fa}><h4>{g.fa}</h4>{g.items.map((i) => <Link key={i.href} href={i.href} className={`nv ${isOn(i.href) ? "on" : ""}`}><Icon n={i.ic} size={18} /><b>{i.fa}</b></Link>)}</div>)}
             <button className="btn theme-row" onClick={toggle}>{theme === "dark" ? "پوسته‌ی روشن" : "پوسته‌ی تیره"}</button>
           </aside>
         </div>, document.body

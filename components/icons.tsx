@@ -97,6 +97,8 @@ const P: Record<string, string> = {
   pattern: "M2 13l3-7 3 5 3-8 3 6 2-3M2 16h14",
   template: "M3 2h12v14H3zM6 6h6M6 9h6M6 12h3",
 };
+/** Closest own drawing for names that only the licensed set has. */
+const ALIAS: Record<string, string> = { code: "fx", game: "replay", swap: "compare", ai: "bulb", wallet: "coins", board: "bars", pie: "circle", flow: "pattern", gold: "circle", btc: "circle", cart: "layers", mail: "callout", book: "note", shield: "lock", download: "savelayout", building: "template", plan: "star", key: "lock", link: "share", users: "user", study: "edit", speaker: "callout", compass: "help", work: "template", image: "camera" };
 const LICENSED: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_ICONS || "{}");
 export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   // drawn on a 24 grid with a margin, so slightly larger for the same visual size
@@ -104,7 +106,7 @@ export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   const big = n === "trend" || n === "ray";
   return (
     <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={big ? 1.4 : 1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={P[n] ?? ""} />
+      <path d={P[n] ?? P[ALIAS[n]] ?? ""} />
       {big && <><circle cx="3" cy={n === "ray" ? 13 : 15} r="1.6" fill="currentColor" /><circle cx={n === "ray" ? 9.5 : 15} cy={n === "ray" ? 8.5 : 3} r="1.6" fill="currentColor" /></>}
     </svg>
   );
