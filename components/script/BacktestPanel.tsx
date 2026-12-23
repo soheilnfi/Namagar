@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import MiniChart from "@/components/MiniChart";
 import { RULES, type Rules, type Stats } from "@/lib/backtest/engine";
@@ -138,7 +139,7 @@ function Report({ r, market }: { r: BtOutput; market: Rules["market"] }) {
   const pts = (eq: number[], t: number[]) => eq.map((v, i) => ({ t: t[i], v })).filter((x) => Number.isFinite(x.v));
   return (
     <div style={{ marginTop: 16 }}>
-      {r.warnings.length > 0 && <div className="warn-box">{r.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
+      {r.warnings.length > 0 && <div className="warn-box">{r.warnings.map((w, i) => <div key={i}><Icon n="warn" size={15} /> {w}</div>)}</div>}
       {r.portfolio ? <>
         <h3>پرتفوی</h3><StatGrid s={r.portfolio.stats} p={p} />
         <MiniChart points={pts(r.portfolio.equity, r.portfolio.t)} />

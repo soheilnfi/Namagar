@@ -1,6 +1,7 @@
 "use client";
 // Public website chrome: header with mega menus that adapts to the dark or light band under it, footer,
 // a floating call-to-action pill after the hero, and scroll reveal for [data-reveal] blocks.
+import { Icon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ScrambleHover from "./ScrambleHover";
@@ -34,7 +35,7 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
       </div>)}<Link href="/#pricing" className="st-nav-a">قیمت‌ها</Link></nav>
       <span style={{ flex: 1 }} />
       {user ? <Link className="st-btn solid" href="/market">ورود به پنل</Link> : <><Link className="st-link" href="/login">ورود</Link><Link className="st-btn solid" href="/register">شروع رایگان</Link></>}
-      <button className="st-burger" onClick={() => setMob(!mob)} aria-label={mob ? "بستن منو" : "منو"} aria-expanded={mob}>{mob ? "✕" : "☰"}</button>
+      <button className="st-burger" onClick={() => setMob(!mob)} aria-label={mob ? "بستن منو" : "منو"} aria-expanded={mob}><Icon n={mob ? "close" : "menu"} size={22} /></button>
     </header>
     {mob && <div className="st-mob">{SITE_MENU.map((m) => <div key={m.fa}><div className="st-eyebrow">{m.fa}</div>{m.cols.flatMap((c) => c.items).map((it) => <Link key={it.href} href={it.href}>{it.fa}</Link>)}</div>)}</div>}
     <main>{children}</main>
@@ -42,7 +43,7 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
     <div className={`st-float ${cta ? "on" : ""}`} aria-hidden={!cta}>
       <span className="st-float-ic"><svg width="22" height="22" viewBox="0 0 32 32"><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
       <Link href="/chart/BTCUSDT" className="st-float-a">دیدن چارت</Link>
-      <Link href={user ? "/market" : "/register"} className="st-float-b">{user ? "ورود به پنل" : "شروع رایگان"} ←</Link>
+      <Link href={user ? "/market" : "/register"} className="st-float-b">{user ? "ورود به پنل" : "شروع رایگان"} <Icon n="left" size={15} /></Link>
     </div>
   </div>;
 }

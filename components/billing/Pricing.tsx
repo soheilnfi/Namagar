@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 type PlanId = string;
@@ -55,7 +56,7 @@ export default function Pricing({ signedIn }: { signedIn: boolean }) {
               <h2 style={{ fontSize: 18 }}>{pl.fa} {pl.id === top && <span className="pill" style={{ background: "var(--accent)", color: "#fff" }}>پیشنهادی</span>}</h2>
               <div style={{ fontSize: 24, fontWeight: 800, margin: "4px 0 2px" }}>{price ? fmtNum(price, p, 0) : "رایگان"}</div>
               <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>{price ? `تومان برای ${fmtNum(months, p, 0)} ماه${cat.data?.vatPct ? ` + ${fmtNum(cat.data.vatPct, p, 0)}٪ مالیات` : ""}` : pl.monthlyToman ? "فعلاً فروخته نمی‌شود" : "برای همیشه"}</div>
-              <ul style={{ padding: 0, margin: "0 0 16px", listStyle: "none", fontSize: 13, lineHeight: 2, flex: 1 }}>{pl.perks.map((x) => <li key={x}>✓ {x}</li>)}</ul>
+              <ul style={{ padding: 0, margin: "0 0 16px", listStyle: "none", fontSize: 13, lineHeight: 2, flex: 1 }}>{pl.perks.map((x) => <li key={x}><Icon n="check" size={14} /> {x}</li>)}</ul>
               {!pl.buyable ? <button className="btn" disabled>{current ? "اشتراک فعلی" : "پیش‌فرض"}</button>
                 : <button className="btn primary-b" disabled={!!busy || cat.data?.open === false} onClick={() => buy(pl.id)}>{busy === pl.id ? "…" : current ? "تمدید" : "خرید"}</button>}
             </div>);

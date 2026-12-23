@@ -38,7 +38,7 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
       <div className="scd-price"><b className="ltr">{price != null ? fmt(price) : "…"}</b><span>{inst.quote === "IRT" ? "تومان" : inst.quote}</span></div>
       {changePct != null && <div className={`scd-chg ${up ? "up" : "down"}`}><span className="ltr">{change != null ? `${up ? "+" : ""}${fmt(change)}` : ""}</span> ({fmtPct(changePct, prefs)})</div>}
       {asOf && <div className="scd-meta">آخرین به‌روزرسانی {fmtDateTime(asOf, prefs)}</div>}
-      {news && <a className="scd-news" href={news.link} target="_blank" rel="noopener nofollow"><span className="scd-bolt">⚡</span><span><em>{ago(news.published_at)}</em> · {news.title}</span><span className="scd-arr">‹</span></a>}
+      {news && <a className="scd-news" href={news.link} target="_blank" rel="noopener nofollow"><span className="scd-bolt">⚡</span><span><em>{ago(news.published_at)}</em> · {news.title}</span><span className="scd-arr"><Icon n="left" size={14} /></span></a>}
     </section>
     {tiles && <section className="scd">
       <h3>عملکرد</h3>

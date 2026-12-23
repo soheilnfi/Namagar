@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { LIBRARY, GROUP_FA, byId, type Group } from "@/lib/chart/library";
 import { normalizeFa } from "@/lib/fmt";
@@ -22,7 +23,7 @@ export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal ind-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="ind-head"><b>اندیکاتورها</b><button className="x" onClick={onClose}>×</button></div>
+        <div className="ind-head"><b>اندیکاتورها</b><button className="x" onClick={onClose}><Icon n="close" size={13} /></button></div>
         <input autoFocus placeholder="جست‌وجو (نام فارسی یا انگلیسی)…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter" && list[0]) onAdd(list[0].id); }} />
         <div className="ind-body">
           <nav className="ind-groups">
@@ -41,7 +42,7 @@ export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate
                 {templates.map((t) => (
                   <div key={t.id} className="tpl-row">
                     <button onClick={() => onApplyTemplate(t)}><span>{t.name}</span><span className="muted">{t.data.overlays.length + t.data.studies.length} اندیکاتور</span></button>
-                    <button className="x" title="حذف قالب" onClick={() => onDeleteTemplate(t.id)}>×</button>
+                    <button className="x" title="حذف قالب" onClick={() => onDeleteTemplate(t.id)}><Icon n="close" size={13} /></button>
                   </div>
                 ))}
               </>
@@ -67,7 +68,7 @@ export function ParamsEditor({ kind, params, color, onSave, onClose, src, tf, so
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal" style={{ maxWidth: 360 }} onClick={(e) => e.stopPropagation()}>
-        <div className="ind-head"><b>{ind.fa} <span className="ltr muted">{ind.en}</span></b><button className="x" onClick={onClose}>×</button></div>
+        <div className="ind-head"><b>{ind.fa} <span className="ltr muted">{ind.en}</span></b><button className="x" onClick={onClose}><Icon n="close" size={13} /></button></div>
         <div style={{ padding: 14, display: "grid", gap: 10 }}>
           {ind.params.map((p) => (
             <label key={p.key} className="param-row"><span>{p.fa}</span>

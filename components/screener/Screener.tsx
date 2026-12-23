@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -31,7 +32,7 @@ function GroupEditor({ g, onChange, onRemove, depth }: { g: Group; onChange: (g:
           <select className="inp" value={x.op} onChange={(e) => set(i, { ...x, op: e.target.value as Cond["op"] })}><option value=">">بیشتر از</option><option value="<">کمتر از</option></select>
           <input className="inp" dir="ltr" style={{ width: 110 }} type="number" step="any" value={x.value} onChange={(e) => set(i, { ...x, value: Number(e.target.value) })} />
           <span className="muted" style={{ alignSelf: "center", minWidth: 14 }}>{METRICS[x.metric].unit}</span>
-          <button className="muted" onClick={() => del(i)} aria-label="حذف شرط">×</button>
+          <button className="muted" onClick={() => del(i)} aria-label="حذف شرط"><Icon n="close" size={13} /></button>
         </div>))}
       <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
         <button className="btn" onClick={() => onChange({ ...g, items: [...g.items, newCond()] })}>+ شرط</button>
@@ -142,7 +143,7 @@ export default function Screener() {
           <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
             <button className="btn primary-b" disabled={busy} onClick={() => run()}>{busy ? "…" : "اجرای فیلتر"}</button>
             <button className="btn" onClick={save}>ذخیره</button>
-            {current && <Link className="btn" href={`/alerts?screener=${current}`} title="وقتی نمادی وارد یا خارج نتیجه شد خبرتان می‌کنیم">⏰ هشدار ورود و خروج</Link>}
+            {current && <Link className="btn" href={`/alerts?screener=${current}`} title="وقتی نمادی وارد یا خارج نتیجه شد خبرتان می‌کنیم"><Icon n="bell" size={15} /> هشدار ورود و خروج</Link>}
           </div>
           {err && <div className="err" style={{ marginTop: 10 }}>{err} {err.includes("اشتراک") && <Link href="/pricing">ارتقا</Link>}</div>}
           {info && <div className="up" style={{ marginTop: 10, fontSize: 13, wordBreak: "break-all" }}>{info}</div>}
@@ -151,14 +152,14 @@ export default function Screener() {
           <div className="segbar" style={{ marginBottom: 10 }}>{([["presets", "آماده"], ["saved", "ذخیره‌شده"], ["library", "کتابخانه"]] as const).map(([k, v]) => <button key={k} className={side === k ? "on" : ""} onClick={() => setSide(k)}>{v}</button>)}</div>
           {side === "presets" && Object.entries(CATEGORIES).map(([c, fa]) => { const xs = PRESETS.filter((x) => x.cat === c); if (!xs.length && c !== "options") return null; return <div key={c}>
             <div className="muted" style={{ fontSize: 12, margin: "8px 0 4px" }}>{fa}</div>
-            {c === "options" && <Link className="btn" style={{ display: "block", textAlign: "start", marginBottom: 6, fontWeight: 400 }} href="/options">اسکرینر آپشن (کاورد کال، برابری، اسپرد) ←</Link>}
+            {c === "options" && <Link className="btn" style={{ display: "block", textAlign: "start", marginBottom: 6, fontWeight: 400 }} href="/options">اسکرینر آپشن (کاورد کال، برابری، اسپرد) <Icon n="left" size={14} /></Link>}
             {xs.map((x) => <button key={x.id} className="btn" style={{ display: "block", width: "100%", textAlign: "start", marginBottom: 6, fontWeight: 400, height: "auto", minHeight: 34, whiteSpace: "normal", padding: "6px 12px" }} onClick={() => load({ group: x.group, markets: [], code: x.code })}>{x.fa}</button>)}
           </div>; })}
           {side === "saved" && (saved.data?.length ? saved.data.map((s) => (
             <div key={s.id} style={{ borderBottom: "1px solid var(--border)", padding: "6px 0" }}>
               <div style={{ display: "flex", gap: 6 }}>
                 <button className="btn" style={{ flex: 1, textAlign: "start", fontWeight: current === s.id ? 700 : 400 }} onClick={() => load(s.definition, s.id)}>{s.name}</button>
-                <button className="muted" onClick={async () => { if (!confirm("حذف شود؟")) return; await fetch(`/api/screener/saved?id=${s.id}`, { method: "DELETE" }); if (current === s.id) setCurrent(null); saved.reload(); }}>×</button>
+                <button className="muted" onClick={async () => { if (!confirm("حذف شود؟")) return; await fetch(`/api/screener/saved?id=${s.id}`, { method: "DELETE" }); if (current === s.id) setCurrent(null); saved.reload(); }}><Icon n="close" size={13} /></button>
               </div>
               <div style={{ display: "flex", gap: 4, fontSize: 12, marginTop: 4, alignItems: "center", flexWrap: "wrap" }}>
                 <span className="muted">اشتراک:</span>
@@ -227,9 +228,9 @@ function SharedBox({ s, p, onCopy, onRate, onComment, onClose }: { s: Shared; p:
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{s.name}</h2><span className="muted" style={{ fontSize: 12 }}>از {s.handle ? <Link href={`/u/${s.handle}`}>{s.author}</Link> : s.author}{s.category ? ` · ${CATEGORIES[s.category] ?? ""}` : ""} · {fmtNum(s.copies, p, 0)} کپی</span>
         <span style={{ flex: 1 }} />
-        <span title="امتیاز شما">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => onRate(n)} style={{ color: n <= (s.myStars ?? 0) ? "var(--accent)" : "var(--muted)", fontSize: 18 }} aria-label={`${n} ستاره`}>★</button>)}</span>
+        <span title="امتیاز شما">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => onRate(n)} style={{ color: n <= (s.myStars ?? 0) ? "var(--accent)" : "var(--muted)", fontSize: 18 }} aria-label={`${n} ستاره`}><Icon n="star" size={18} /></button>)}</span>
         <span className="muted" style={{ fontSize: 12 }}>{s.rating ? `${fmtNum(s.rating, p, 1)} از ${fmtNum(s.votes, p, 0)} رأی` : "بدون رأی"}</span>
-        <button className="btn primary-b" onClick={onCopy}>کپی در فیلترهای من</button><button className="muted" onClick={onClose}>×</button>
+        <button className="btn primary-b" onClick={onCopy}>کپی در فیلترهای من</button><button className="muted" onClick={onClose}><Icon n="close" size={13} /></button>
       </div>
       {s.description && <p style={{ whiteSpace: "pre-wrap", fontSize: 13 }}>{s.description}</p>}
       <details style={{ marginTop: 8 }}><summary style={{ cursor: "pointer", fontSize: 13 }}>نظرها ({fmtNum(list.length, p, 0)})</summary>

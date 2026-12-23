@@ -50,16 +50,16 @@ export default function SearchOverlay() {
           }} />
         {q && <button className="so-clear" onClick={() => { setQ(""); inp.current?.focus(); }}>پاک کردن</button>}
         <span className="so-sep" />
-        <button className="so-x" onClick={() => setOpen(false)} aria-label="بستن">✕</button>
+        <button className="so-x" onClick={() => setOpen(false)} aria-label="بستن"><Icon n="close" size={16} /></button>
       </div>
       <div className="so-panel">
         <div className="so-tabs" role="tablist">{TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>{t.fa}</button>)}</div>
-        {tab === "symbols" && <div className="so-chips">{MARKETS.map((m) => <button key={m.id} className={market === m.id ? "on" : ""} onClick={() => setMarket(m.id)}>{m.fa}{market === m.id && m.id !== "all" && <span onClick={(e) => { e.stopPropagation(); setMarket("all"); }}> ✕</span>}</button>)}</div>}
+        {tab === "symbols" && <div className="so-chips">{MARKETS.map((m) => <button key={m.id} className={market === m.id ? "on" : ""} onClick={() => setMarket(m.id)}>{m.fa}{market === m.id && m.id !== "all" && <span onClick={(e) => { e.stopPropagation(); setMarket("all"); }}> <Icon n="close" size={11} /></span>}</button>)}</div>}
         <div className="so-list">
           {items === null ? <p className="muted so-empty">…</p> : !items.length ? <p className="muted so-empty">چیزی پیدا نشد.</p>
             : items.map((h, i) => <button key={h.key} className={`so-row ${i === act ? "act" : ""}`} onMouseEnter={() => setAct(i)} onClick={() => go(h)}>
               {h.symbol && tab === "symbols" ? <SymbolIcon symbol={h.symbol} name={h.sub} market={h.market} size={40} />
-                : <span className="so-ic">{tab === "people" ? h.title.slice(0, 1) : tab === "scripts" ? "ƒ" : "✎"}</span>}
+                : <span className="so-ic">{tab === "people" ? h.title.slice(0, 1) : <Icon n={tab === "scripts" ? "code" : "edit"} size={18} />}</span>}
               <span className="so-main"><b dir={tab === "symbols" ? "ltr" : undefined}>{h.title}</b><span><span className="so-sub">{h.sub}</span>{h.badge && <span className="so-badge">{h.badge}</span>}</span></span>
               <span className="so-src">{h.source ?? h.extra ?? ""}</span>
             </button>)}

@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Verified } from "./IdeaParts";
@@ -32,7 +33,7 @@ export default function Messages({ initialThread, to }: { initialThread: number 
       {cur && conv ? <>
         <div className="dm-head"><Link href={`/u/${conv.other.handle}`}><b>{conv.other.name}</b></Link><span className="muted">@{conv.other.handle}</span></div>
         <div className="dm-msgs" ref={box}>{conv.messages.map((m) => <div key={m.id} className={`dm-msg ${m.mine ? "mine" : ""}`}><div>{m.body}</div>
-          <span className="muted">{new Date(m.at).toLocaleString("fa-IR", { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })}{m.mine && (m.read ? " ✓✓" : " ✓")}</span></div>)}</div>
+          <span className="muted">{new Date(m.at).toLocaleString("fa-IR", { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })}{m.mine && <span className={m.read ? "tick read" : "tick"} title={m.read ? "خوانده شد" : "ارسال شد"}><Icon n="check" size={11} />{m.read && <Icon n="check" size={11} />}</span>}</span></div>)}</div>
         {conv.blocked ? <p className="muted">امکان پیام دادن در این گفت‌وگو نیست.</p> : <div className="room-in"><textarea className="inp" rows={2} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="پیام…" />
           <button className="btn primary-b" disabled={!text.trim()} onClick={() => send({ thread: cur, body: text })}>ارسال</button></div>}
       </> : newTo ? <>

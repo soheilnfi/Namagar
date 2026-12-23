@@ -1,7 +1,9 @@
 "use client";
 // Side rail (TradingView-style): icon buttons that open panels for the watchlist, alerts, calendar, news,
 // notifications and messages, plus the products grid and help. On the inline-end side; hidden on phones.
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { normalizeFa } from "@/lib/fmt";
 import Link from "next/link";
 import SymbolIcon from "@/components/SymbolIcon";
 import { Icon } from "@/components/icons";
@@ -85,18 +87,31 @@ function Chat({ user }: { user: boolean }) {
     {user ? !d ? <p className="muted rp-empty">…</p> : d.threads.length ? d.threads.map((t) => <Link key={t.id} href={`/messages?t=${t.id}`} className="rp-item col"><b>{t.other.name}{t.unread > 0 && <span className="dm-badge" style={{ marginInlineStart: 6 }}>{t.unread.toLocaleString("fa-IR")}</span>}</b><span className="muted">{t.last}</span></Link>)
       : <p className="muted rp-empty">گفت‌وگوی خصوصی ندارید.</p> : <p className="muted rp-empty"><Link href="/login?next=/messages">وارد شوید</Link> تا پیام بدهید.</p>}
     <div className="rw-group">اتاق‌های گفت‌وگو</div>
-    {["BTCUSDT", "USDTIRT", "GERAM18", "SEKKEH", "FOOLAD"].map((s) => <Link key={s} href={`/symbols/${s}/chat`} className="rp-item"><span className="rw-sym"><SymbolIcon symbol={s} size={22} /><b>{s}</b></span><span className="muted">ورود ›</span></Link>)}
+    {["BTCUSDT", "USDTIRT", "GERAM18", "SEKKEH", "FOOLAD"].map((s) => <Link key={s} href={`/symbols/${s}/chat`} className="rp-item"><span className="rw-sym"><SymbolIcon symbol={s} size={22} /><b>{s}</b></span><span className="muted">ورود <Icon n="left" size={12} /></span></Link>)}
     {user && <div className="rp-foot"><Link href="/messages">همه‌ی پیام‌ها</Link></div>}
   </>;
 }
-function Apps({ nav }: { nav: NavGroup[] }) {
-  return <>{nav.map((g) => <div key={g.fa}><div className="rw-group">{g.fa}</div><div className="rp-apps">{g.items.map((i) => <Link key={i.href} href={i.href} className="nv"><Icon n={i.ic} size={18} /><b>{i.fa}</b>{i.sub && <span className="muted">{i.sub}</span>}</Link>)}</div></div>)}</>;
+function Apps({ nav, focus }: { nav: NavGroup[]; focus: boolean }) {
+  const [q, setQ] = useState(""); const router = useRouter(); const inp = useRef<HTMLInputElement>(null);
+  // only when the visitor just opened the panel: one left open from last time must not take the keyboard
+  useEffect(() => { if (focus && matchMedia("(hover: hover)").matches) inp.current?.focus(); }, [focus]);
+  // every typed word must start a word of the name, description, group or address («طلا» is not «اطلاعیه»)
+  const words = normalizeFa(q).split(/\s+/).filter(Boolean);
+  const found = nav.map((g) => ({ ...g, items: g.items.filter((i) => { const raw = `${i.fa} ${i.sub ?? ""} ${g.fa} ${i.href}`.replace(/[،/()-]/g, " "); const t = ` ${normalizeFa(raw.replace(/\u200c/g, " "))} ${normalizeFa(raw)}`; return words.every((w) => t.includes(` ${w}`)); }) })).filter((g) => g.items.length);
+  return <>
+    <div className="rp-search"><Icon n="search" size={16} /><input ref={inp} value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی محصول…" aria-label="جست‌وجو در محصولات"
+      onKeyDown={(e) => { if (e.key === "Enter" && words.length && found[0]) router.push(found[0].items[0].href); if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />
+      {q && <button onClick={() => { setQ(""); inp.current?.focus(); }} aria-label="پاک کردن"><Icon n="close" size={12} /></button>}</div>
+    {found.map((g) => <div key={g.fa}><div className="rw-group">{g.fa}</div><div className="rp-apps">{g.items.map((i) => <Link key={i.href} href={i.href} className="nv"><Icon n={i.ic} size={18} /><b>{i.fa}</b>{i.sub && <span className="muted">{i.sub}</span>}</Link>)}</div></div>)}
+    {!found.length && <p className="muted rp-empty" role="status">محصولی با «{q.trim()}» پیدا نشد.</p>}
+  </>;
 }
 
 export default function Rail({ nav, user, onChart = false }: { nav: NavGroup[]; user: boolean; onChart?: boolean }) {
   const [open, setOpen] = useState<P | null>(null);
   useEffect(() => { try { const v = localStorage.getItem("ng.rail") as P | null; if (v && v in TITLE && innerWidth > 1300) setOpen(v); } catch {} }, []);
-  const pick = (p: P) => { const v = open === p ? null : p; setOpen(v); try { v ? localStorage.setItem("ng.rail", v) : localStorage.removeItem("ng.rail"); } catch {} };
+  const byHand = useRef(false);
+  const pick = (p: P) => { byHand.current = true; const v = open === p ? null : p; setOpen(v); try { v ? localStorage.setItem("ng.rail", v) : localStorage.removeItem("ng.rail"); } catch {} };
   useEffect(() => { document.documentElement.classList.toggle("rail-open", !!open); return () => document.documentElement.classList.remove("rail-open"); }, [open]);
   const Btn = ({ p }: { p: P }) => <button className={`rail-b ${open === p ? "on" : ""}`} onClick={() => pick(p)} title={TITLE[p]} aria-label={TITLE[p]} aria-pressed={open === p}><Icon n={ICONS[p]} size={21} /></button>;
   return <OnChart.Provider value={onChart}>
@@ -109,9 +124,9 @@ export default function Rail({ nav, user, onChart = false }: { nav: NavGroup[]; 
       <Link className="rail-b" href="/help" title="راهنما" aria-label="راهنما"><Icon n={ICONS.help} size={21} /></Link>
     </nav>
     {open && <aside className={`rail-panel ${onChart ? "on-chart" : ""}`} aria-label={TITLE[open]}>
-      <div className="rp-head"><b>{TITLE[open]}</b><button onClick={() => pick(open)} aria-label="بستن">✕</button></div>
+      <div className="rp-head"><b>{TITLE[open]}</b><button onClick={() => pick(open)} aria-label="بستن"><Icon n="close" size={15} /></button></div>
       <div className="rp-body">
-        {open === "watch" ? <Watch /> : open === "alerts" ? <Alerts user={user} /> : open === "hot" ? <Hot /> : open === "calendar" ? <Calendar /> : open === "news" ? <News /> : open === "notes" ? <Notes user={user} /> : open === "chat" ? <Chat user={user} /> : <Apps nav={nav} />}
+        {open === "watch" ? <Watch /> : open === "alerts" ? <Alerts user={user} /> : open === "hot" ? <Hot /> : open === "calendar" ? <Calendar /> : open === "news" ? <News /> : open === "notes" ? <Notes user={user} /> : open === "chat" ? <Chat user={user} /> : <Apps nav={nav} focus={byHand.current} />}
       </div>
     </aside>}
   </OnChart.Provider>;

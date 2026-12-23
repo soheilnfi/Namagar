@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -38,7 +39,7 @@ export function MarketList({ loggedIn }: { loggedIn: boolean }) {
           <Link key={l.id} href={`/market-scripts/${l.id}`} className="idea-card"><div className="idea-body">
             <div className="idea-meta"><span className="chip">{l.is_strategy ? "استراتژی" : "اندیکاتور"}</span><span className="chip">{MODE_FA[l.mode]}</span>{l.price_toman > 0 && <span className="chip">{fmtNum(l.price_toman, p, 0)} تومان</span>}</div>
             <h3>{l.name}</h3><p className="muted" style={{ margin: 0, fontSize: 13, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{l.description}</p>
-            <div className="idea-foot"><span>{l.author.name}{l.author.verified && <Verified />}</span><span className="grow" /><span className="muted">⬇ {fmtNum(l.installs, p, 0)}</span><span className="muted">♥ {fmtNum(l.likes, p, 0)}</span></div>
+            <div className="idea-foot"><span>{l.author.name}{l.author.verified && <Verified />}</span><span className="grow" /><span className="muted">⬇ {fmtNum(l.installs, p, 0)}</span><span className="muted"><Icon n="heart" size={13} /> {fmtNum(l.likes, p, 0)}</span></div>
           </div></Link>
         ))}</div>
       ) : <div className="panel muted">اسکریپتی پیدا نشد.</div>}
@@ -72,8 +73,8 @@ export function ListingPage({ id, loggedIn, instruments }: { id: number; loggedI
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 18, fontSize: 14 }}>
         {l.author.handle ? <Link href={`/u/${l.author.handle}`}><b>{l.author.name}</b></Link> : <b>{l.author.name}</b>}{l.author.verified && <Verified />}
         <span className="muted">⬇ {fmtNum(l.installs, p, 0)} نصب</span><span className="grow" />
-        <button className={`btn ${(liked ?? l.liked) ? "primary-b" : ""}`} disabled={!loggedIn} onClick={async () => { const r = await fetch(`/api/listings/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "like" }) }); setLiked((await r.json()).liked); }}>♥ پسند</button>
-        {!l.mine && <button className="btn primary-b" onClick={install}>{l.mode === "open" ? "کپی در اسکریپت‌های من" : l.access && loggedIn ? "نصب‌شده ✓" : l.price_toman > 0 ? `خرید (${fmtNum(l.price_toman, p, 0)} تومان)` : "نصب"}</button>}
+        <button className={`btn ${(liked ?? l.liked) ? "primary-b" : ""}`} disabled={!loggedIn} onClick={async () => { const r = await fetch(`/api/listings/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "like" }) }); setLiked((await r.json()).liked); }}><Icon n="heart" size={15} /> پسند</button>
+        {!l.mine && <button className="btn primary-b" onClick={install}>{l.mode === "open" ? "کپی در اسکریپت‌های من" : l.access && loggedIn ? <>نصب‌شده <Icon n="check" size={14} /></> : l.price_toman > 0 ? `خرید (${fmtNum(l.price_toman, p, 0)} تومان)` : "نصب"}</button>}
         {l.mine && <button className="btn" onClick={async () => { if (confirm("از بازارچه برداشته شود؟")) { await fetch(`/api/listings/${id}`, { method: "DELETE" }); router.push("/market-scripts"); } }}>برداشتن از بازارچه</button>}
         {loggedIn && !l.mine && <span className="cmt-acts"><ReportBtn kind="listing" refId={String(id)} /></span>}
       </div>

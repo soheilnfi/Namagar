@@ -1,4 +1,5 @@
 // Building blocks for company pages: dark hero band, light content band, feature cards.
+import { Icon } from "@/components/icons";
 import HeroArt, { type ArtName } from "./HeroArt";
 
 export function Hero({ art, eyebrow, a, b, lead, children }: { art?: ArtName; eyebrow?: string; a: string; b?: string; lead?: React.ReactNode; children?: React.ReactNode }) {
@@ -15,7 +16,7 @@ export function Band({ tone = "light", alt, title, sub, children, id }: { tone?:
 }
 export function Cards({ items, cols = 3 }: { items: { t: string; d: React.ReactNode; chip?: string; href?: string }[]; cols?: 2 | 3 }) {
   return <div className={cols === 2 ? "st-grid2" : "st-grid3"}>{items.map((x) => {
-    const inner = <>{x.chip && <span className="st-chip">{x.chip}</span>}<h3>{x.t}</h3><p>{x.d}</p>{x.href && <span className="st-more">بیشتر ←</span>}</>;
+    const inner = <>{x.chip && <span className="st-chip">{x.chip}</span>}<h3>{x.t}</h3><p>{x.d}</p>{x.href && <span className="st-more">بیشتر <Icon n="left" size={15} /></span>}</>;
     return x.href ? <a key={x.t} href={x.href} className="st-card" data-reveal>{inner}</a> : <div key={x.t} className="st-card" data-reveal>{inner}</div>;
   })}</div>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useJson, usePrefs } from "@/lib/client/usePrefs";
@@ -42,9 +43,9 @@ export default function IdeaPage({ id, loggedIn }: { id: number; loggedIn: boole
           <Link href={`/u/${i.author.handle}`}><b>{i.author.name}</b></Link>{i.author.verified && <Verified />}<span className="muted">@{i.author.handle}</span>
           <span className="muted">· {fmtDateTime(pub, p)}</span>{i.edits > 0 && <span className="muted">· ویرایش‌شده</span>}
           <span className="grow" />
-          <button className={`btn ${isLiked ? "primary-b" : ""}`} onClick={() => act("like")}>♥ {fmtNum(likes ?? i.likes, p, 0)}</button>
-          {!i.mine && <button className={`btn ${(reshared ?? i.reshared) ? "primary-b" : ""}`} title="نمایش در خوراک دنبال‌کنندگان شما" onClick={() => act("reshare")}>⟳ بازنشر {fmtNum(reshares ?? i.reshares ?? 0, p, 0)}</button>}
-          <button className="btn" onClick={() => act("save")}>{isSaved ? "ذخیره شد ✓" : "ذخیره"}</button>
+          <button className={`btn ${isLiked ? "primary-b" : ""}`} onClick={() => act("like")}><Icon n="heart" size={15} /> {fmtNum(likes ?? i.likes, p, 0)}</button>
+          {!i.mine && <button className={`btn ${(reshared ?? i.reshared) ? "primary-b" : ""}`} title="نمایش در خوراک دنبال‌کنندگان شما" onClick={() => act("reshare")}><Icon n="replay" size={15} /> بازنشر {fmtNum(reshares ?? i.reshares ?? 0, p, 0)}</button>}
+          <button className="btn" onClick={() => act("save")}>{isSaved ? <>ذخیره شد <Icon n="check" size={14} /></> : "ذخیره"}</button>
           <button className="btn" onClick={() => navigator.share ? navigator.share({ title: i.title, url: location.href }).catch(() => 0) : navigator.clipboard?.writeText(location.href)}>اشتراک</button>
           {loggedIn && !i.mine && <span className="cmt-acts"><ReportBtn kind="idea" refId={String(i.id)} /></span>}
         </div>

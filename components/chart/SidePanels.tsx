@@ -49,7 +49,7 @@ export function ObjectTree({ drawings, setDrawings, toolFa, onSelect, selId, ove
       : <p className="muted spn-tip">هنوز چیزی رسم نشده.</p>}
     <div className="spn-sub">اندیکاتورها <span className="muted">{(overlays.length + studies.length).toLocaleString("fa-IR")}</span></div>
     {overlays.map((o) => <Row key={o.id} name={indName(o)} color={o.color} hidden={o.hidden} onEye={() => setOverlays(overlays.map((x) => (x.id === o.id ? { ...x, hidden: !x.hidden } : x)))} onGear={() => onEdit(o.id)} onDel={() => setOverlays(overlays.filter((x) => x.id !== o.id))} />)}
-    {studies.map((s) => <Row key={s.id} name={"▭ " + indName(s)} hidden={s.hidden} onEye={() => setStudies(studies.map((x) => (x.id === s.id ? { ...x, hidden: !x.hidden } : x)))} onGear={s.kind === "script" ? undefined : () => onEdit(s.id)} onDel={() => setStudies(studies.filter((x) => x.id !== s.id))} />)}
+    {studies.map((s) => <Row key={s.id} name={indName(s)} hidden={s.hidden} onEye={() => setStudies(studies.map((x) => (x.id === s.id ? { ...x, hidden: !x.hidden } : x)))} onGear={s.kind === "script" ? undefined : () => onEdit(s.id)} onDel={() => setStudies(studies.filter((x) => x.id !== s.id))} />)}
     {!overlays.length && !studies.length && <p className="muted spn-tip">اندیکاتوری اضافه نشده.</p>}
     {compares.length > 0 && <><div className="spn-sub">مقایسه‌ها</div>{compares.map((c) => <Row key={c.symbol} name={c.symbol} color={c.color} onDel={() => removeCompare(c.symbol)} />)}</>}
   </div>;

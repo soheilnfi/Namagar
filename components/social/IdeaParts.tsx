@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChartEngine, CARD_DARK, LIGHT, type ChartType, type Drawing, type Overlay, type Study } from "@/lib/chart/engine";
@@ -16,7 +17,7 @@ export { ago };
 
 export function DirBadge({ d }: { d: string }) { return <span className={`dir-badge ${d}`}>{d === "long" ? "▲" : d === "short" ? "▼" : "◆"} {DIR_FA[d]}</span>; }
 export function StatusBadge({ s }: { s: string }) { return <span className={`st-badge ${s}`}>{STATUS_FA[s] ?? s}</span>; }
-export function Verified() { return <span className="verified" title="حساب تأییدشده">✓</span>; }
+export function Verified() { return <span className="verified" title="حساب تأییدشده"><Icon n="check" size={10} /></span>; }
 
 function Thumb({ v, dir }: { v: number[]; dir: string }) {
   if (v.length < 2) return <div className="idea-thumb" />;
@@ -39,7 +40,7 @@ export function IdeaCard({ i }: { i: IdeaRow }) {
         <div className="idea-meta"><b className="ltr">{i.symbol_name || i.symbol}</b><span className="muted">{TF_FA[i.tf]}</span><DirBadge d={i.direction} />{i.status !== "open" && <StatusBadge s={i.status} />}</div>
         <h3>{i.title}</h3>
         {i.direction !== "neutral" && <div className="idea-levels muted">ورود {fmtNum(i.entry, p, dec)} · هدف {fmtNum(i.target!, p, dec)} · حد ضرر {fmtNum(i.stop!, p, dec)}</div>}
-        <div className="idea-foot"><span>{i.author.name}{i.author.verified && <Verified />}</span><span className="muted">{ago(i.created_at)}</span><span className="grow" /><span className="muted">♥ {fmtNum(i.likes, p, 0)}</span><span className="muted">💬 {fmtNum(i.comments, p, 0)}</span></div>
+        <div className="idea-foot"><span>{i.author.name}{i.author.verified && <Verified />}</span><span className="muted">{ago(i.created_at)}</span><span className="grow" /><span className="muted"><Icon n="heart" size={13} /> {fmtNum(i.likes, p, 0)}</span><span className="muted"><Icon n="chat" size={13} /> {fmtNum(i.comments, p, 0)}</span></div>
       </div>
     </Link>
   );
@@ -86,7 +87,7 @@ export function Comments({ kind, refId, loggedIn, canModerate = false, title = "
       <div className="cmt-head">{c.author.handle ? <Link href={`/u/${c.author.handle}`}><b>{c.author.name}</b></Link> : <b>{c.author.name}</b>}{c.author.verified && <Verified />}<span className="muted">{ago(c.at)}</span></div>
       {c.deleted ? <div className="muted">این نظر حذف شده است.</div> : <RichText text={c.body} />}
       {!c.deleted && <div className="cmt-acts">
-        <button className={c.liked ? "on" : ""} disabled={!loggedIn} onClick={() => fetch(`/api/comments?like=${c.id}`, { method: "PUT" }).then(load)}>♥ {c.likes || ""}</button>
+        <button className={c.liked ? "on" : ""} disabled={!loggedIn} onClick={() => fetch(`/api/comments?like=${c.id}`, { method: "PUT" }).then(load)}><Icon n="heart" size={13} /> {c.likes || ""}</button>
         {loggedIn && !nested && <button onClick={() => setReply(c)}>پاسخ</button>}
         {(c.mine || canModerate) && <button onClick={() => confirm("نظر حذف شود؟") && fetch(`/api/comments?id=${c.id}`, { method: "DELETE" }).then(load)}>حذف</button>}
         {loggedIn && !c.mine && <ReportBtn kind="comment" refId={String(c.id)} />}
@@ -136,7 +137,7 @@ export function ReportBtn({ kind, refId, label = "گزارش" }: { kind: string;
 export function FollowBtn({ kind, target, initial, loggedIn }: { kind: "user" | "symbol"; target: string; initial: boolean; loggedIn: boolean }) {
   const [on, setOn] = useState(initial); useEffect(() => setOn(initial), [initial]);
   if (!loggedIn) return <a className="btn" href="/login">دنبال کردن</a>;
-  return <button className={`btn ${on ? "" : "primary-b"}`} onClick={async () => { const r = await fetch("/api/social", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "follow", kind, target }) }); const j = await r.json(); if (r.ok) setOn(j.following); }}>{on ? "دنبال می‌کنید ✓" : "دنبال کردن"}</button>;
+  return <button className={`btn ${on ? "" : "primary-b"}`} onClick={async () => { const r = await fetch("/api/social", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "follow", kind, target }) }); const j = await r.json(); if (r.ok) setOn(j.following); }}>{on ? <>دنبال می‌کنید <Icon n="check" size={14} /></> : "دنبال کردن"}</button>;
 }
 
 export function Revisions({ revs }: { revs: { n: number; title: string; body: string; created_at: string }[] }) {

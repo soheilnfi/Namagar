@@ -70,7 +70,7 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
         </span>
         {menu && (
           <div className="menu" style={{ right: 0, left: "auto", top: 34 }}>
-            {user && <><h4>واچ‌لیست‌های من</h4>{lists.map((l) => <button key={l.id} onClick={() => choose(l.id)}><span>{l.name} <span className="muted">{l.items.length}</span></span>{l.id === list?.id && "✓"}</button>)}
+            {user && <><h4>واچ‌لیست‌های من</h4>{lists.map((l) => <button key={l.id} onClick={() => choose(l.id)}><span>{l.name} <span className="muted">{l.items.length}</span></span>{l.id === list?.id && <Icon n="check" size={14} />}</button>)}
               <button onClick={create}>+ واچ‌لیست جدید</button><button onClick={rename}>تغییر نام</button><button onClick={remove}>حذف این واچ‌لیست</button></>}
             <h4>فایل</h4>
             <button onClick={importCsv}>وارد کردن از CSV</button><button onClick={exportCsv}>خروجی CSV</button>
@@ -78,16 +78,16 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
           </div>
         )}
       </div>
-      <div className="wl-cols"><button onClick={() => setSort(sort === "sym" ? null : "sym")}>نماد{sort === "sym" && " ↓"}</button><span style={{ textAlign: "left" }}>آخرین</span><button style={{ textAlign: "left" }} onClick={() => setSort(sort === "chg" ? null : "chg")}>تغییر{sort === "chg" && " ↓"}</button></div>
+      <div className="wl-cols"><button onClick={() => setSort(sort === "sym" ? null : "sym")}>نماد{sort === "sym" && <Icon n="down" size={11} />}</button><span style={{ textAlign: "left" }}>آخرین</span><button style={{ textAlign: "left" }} onClick={() => setSort(sort === "chg" ? null : "chg")}>تغییر{sort === "chg" && <Icon n="down" size={11} />}</button></div>
       <div className="wl-list">
         {sorted.map((it) => { const s = it.symbol; const qq = quotes[s]; const ins = instruments.find((i) => i.symbol === s); return (
           <div key={s} className={`wl-row ${s === current ? "sel" : ""}`} onClick={() => onPick(s)} style={it.color ? { boxShadow: `inset 3px 0 0 ${it.color}` } : undefined} title={it.note}>
-            <span className="sym-cell"><SymbolIcon symbol={s} name={ins?.nameFa} market={ins?.market} size={22} /><span style={{ minWidth: 0 }}><span className="ltr" style={{ fontWeight: 600 }}>{s.replace(/^TSE_/, "")}</span>{it.note && <span className="muted" title={it.note}> ✎</span>}<br /><span className="muted" style={{ fontSize: 10 }}>{ins ? (ins.market === "stock" ? ins.nameFa.split(" — ")[0] : MARKET_FA[ins.market]) : ""}</span></span></span>
+            <span className="sym-cell"><SymbolIcon symbol={s} name={ins?.nameFa} market={ins?.market} size={22} /><span style={{ minWidth: 0 }}><span className="ltr" style={{ fontWeight: 600 }}>{s.replace(/^TSE_/, "")}</span>{it.note && <span className="muted" title={it.note}> <Icon n="edit" size={11} /></span>}<br /><span className="muted" style={{ fontSize: 10 }}>{ins ? (ins.market === "stock" ? ins.nameFa.split(" — ")[0] : MARKET_FA[ins.market]) : ""}</span></span></span>
             <span className="ltr" style={{ textAlign: "left" }}>{qq ? fmtNum(qq.last, prefs, ins && qq.last >= 1000 ? Math.min(ins.decimals, 2) : undefined) : "…"}</span>
             <span style={{ textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span className="wl-act">
-                <button className="x" title="حذف" onClick={(e) => { e.stopPropagation(); del(s); }}>×</button>
-                {user && <button className="x" title="یادداشت" onClick={(e) => { e.stopPropagation(); const n = prompt(`یادداشت برای ${s}:`, it.note ?? ""); if (n != null) edit(s, { note: n.slice(0, 300) || undefined }); }}>✎</button>}
+                <button className="x" title="حذف" onClick={(e) => { e.stopPropagation(); del(s); }}><Icon n="close" size={13} /></button>
+                {user && <button className="x" title="یادداشت" onClick={(e) => { e.stopPropagation(); const n = prompt(`یادداشت برای ${s}:`, it.note ?? ""); if (n != null) edit(s, { note: n.slice(0, 300) || undefined }); }}><Icon n="edit" size={13} /></button>}
                 {user && <button className="x" title="پرچم رنگی" onClick={(e) => { e.stopPropagation(); const k = it.color ? FLAGS.indexOf(it.color) : -1; edit(s, { color: k + 1 < FLAGS.length ? FLAGS[k + 1] : undefined }); }}>⚑</button>}
               </span>
               <span className={qq && qq.changePct >= 0 ? "up" : "down"}>{qq ? fmtPct(qq.changePct, prefs) : ""}</span></span>

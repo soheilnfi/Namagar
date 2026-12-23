@@ -292,7 +292,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const startReplay = () => {
     const n = fullRef.current.length; if (n < 60) return flash("برای بازپخش دیتای کافی نیست");
     const start = Math.floor(n * 0.6); replayTo({ start, idx: start, playing: false, speed: 1, pos: null, trades: [] });
-    setTool("cursor"); flash("بازپخش: ▶ یا کلید → برای جلو رفتن؛ نقطه‌ی شروع را با اسلایدر عوض کنید.");
+    setTool("cursor"); flash("بازپخش: دکمه‌ی پخش یا کلید → برای جلو رفتن؛ نقطه‌ی شروع را با اسلایدر عوض کنید.");
   };
   const stopReplay = async () => {
     const r = replayRef.current; setReplay(null);
@@ -440,7 +440,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <div style={{ position: "relative" }}>
           <button className="tb-btn" title="نوع نمودار" onClick={() => setMenu(menu === "type" ? null : "type")}><Icon n={TYPE_ICON[type] ?? "candles"} /></button>
           {menu === "type" && <div className="menu" style={{ maxHeight: "70vh", overflow: "auto" }}>
-            {(Object.keys(TYPE_FA) as ChartType[]).map((t) => <button key={t} onClick={() => { setType(t); setMenu(null); }}><span><Icon n={TYPE_ICON[t] ?? "candles"} /> {TYPE_FA[t]}</span>{t === type && "✓"}</button>)}
+            {(Object.keys(TYPE_FA) as ChartType[]).map((t) => <button key={t} onClick={() => { setType(t); setMenu(null); }}><span><Icon n={TYPE_ICON[t] ?? "candles"} /> {TYPE_FA[t]}</span>{t === type && <Icon n="check" size={14} />}</button>)}
             {NON_TIME.includes(type) && <label className="param-row" style={{ padding: "6px 12px" }} onClick={(e) => e.stopPropagation()}><span>اندازه‌ی جعبه (۰ = خودکار)</span><input type="number" min={0} step="any" className="num" style={{ width: 90 }} value={box} onChange={(e) => setBox(Math.max(0, Number(e.target.value) || 0))} /></label>}
           </div>}
         </div>
@@ -456,7 +456,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             <button onClick={() => { setMenu(null); saveLayout(); }}><span>ذخیره‌ی چیدمان فعلی…</span></button>
             <h4>چیدمان‌های من</h4>
             {layouts.length === 0 && <p className="muted" style={{ padding: "4px 12px", fontSize: 11 }}>نماد، تایم‌فریم، نوع چارت و اندیکاتورها را با یک نام ذخیره کنید و بعداً با یک کلیک برگردید.</p>}
-            {layouts.map((l) => <div key={l.name} className="ds-row"><button onClick={() => loadLayout(l)}><span>{l.name}</span><span className="muted ltr">{l.data.symbol} · {String(l.data.settings.tf)}</span></button><button className="ds-x" title="حذف چیدمان" onClick={() => deleteLayout(l.name)}>×</button></div>)}
+            {layouts.map((l) => <div key={l.name} className="ds-row"><button onClick={() => loadLayout(l)}><span>{l.name}</span><span className="muted ltr">{l.data.symbol} · {String(l.data.settings.tf)}</span></button><button className="ds-x" title="حذف چیدمان" onClick={() => deleteLayout(l.name)}><Icon n="close" size={13} /></button></div>)}
           </div>}
         </div>}
         <a className="tb-btn hide-sm" href="/charts" title="چند چارت کنار هم"><Icon n="layout" /></a>
@@ -468,27 +468,27 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           {menu === "settings" && (
             <div className="menu" style={{ left: 0 }} onClick={(e) => e.stopPropagation()}>
               <h4>تقویم</h4>
-              <button onClick={() => setPrefs({ ...prefs, calendar: "jalali" })}>جلالی {prefs.calendar === "jalali" && "✓"}</button>
-              <button onClick={() => setPrefs({ ...prefs, calendar: "gregorian" })}>میلادی {prefs.calendar === "gregorian" && "✓"}</button>
+              <button onClick={() => setPrefs({ ...prefs, calendar: "jalali" })}>جلالی {prefs.calendar === "jalali" && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setPrefs({ ...prefs, calendar: "gregorian" })}>میلادی {prefs.calendar === "gregorian" && <Icon n="check" size={14} />}</button>
               <h4>ارقام</h4>
-              <button onClick={() => setPrefs({ ...prefs, digits: "fa" })}>فارسی ۱۲۳ {prefs.digits === "fa" && "✓"}</button>
-              <button onClick={() => setPrefs({ ...prefs, digits: "latn" })}>لاتین 123 {prefs.digits === "latn" && "✓"}</button>
+              <button onClick={() => setPrefs({ ...prefs, digits: "fa" })}>فارسی ۱۲۳ {prefs.digits === "fa" && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setPrefs({ ...prefs, digits: "latn" })}>لاتین 123 {prefs.digits === "latn" && <Icon n="check" size={14} />}</button>
               <h4>چارت</h4>
-              <button onClick={() => setVo({ ...vo, countdown: !vo.countdown })}>شمارش معکوس بسته شدن کندل {vo.countdown && "✓"}</button>
-              <button onClick={() => setVo({ ...vo, sessions: !vo.sessions })}>خط شروع هر روز {vo.sessions && "✓"}</button>
-              <button onClick={() => setVo({ ...vo, grid: !vo.grid })}>خطوط شبکه {vo.grid && "✓"}</button>
-              <button onClick={() => setVo({ ...vo, priceLine: !vo.priceLine })}>خط آخرین قیمت {vo.priceLine && "✓"}</button>
+              <button onClick={() => setVo({ ...vo, countdown: !vo.countdown })}>شمارش معکوس بسته شدن کندل {vo.countdown && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setVo({ ...vo, sessions: !vo.sessions })}>خط شروع هر روز {vo.sessions && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setVo({ ...vo, grid: !vo.grid })}>خطوط شبکه {vo.grid && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setVo({ ...vo, priceLine: !vo.priceLine })}>خط آخرین قیمت {vo.priceLine && <Icon n="check" size={14} />}</button>
               <div className="clr-row"><span>رنگ صعودی</span>{["#089981", "#26a69a", "#2962ff", "#22c55e", "#111111"].map((c) => <button key={c} className={`sw ${vo.up === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, up: c })} />)}</div>
               <div className="clr-row"><span>رنگ نزولی</span>{["#f23645", "#ef5350", "#ff9800", "#e91e63", "#9e9e9e"].map((c) => <button key={c} className={`sw ${vo.down === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, down: c })} />)}</div>
-              <button onClick={() => setVo({ ...vo, watermark: !vo.watermark })}>نام نماد در پس‌زمینه {vo.watermark && "✓"}</button>
+              <button onClick={() => setVo({ ...vo, watermark: !vo.watermark })}>نام نماد در پس‌زمینه {vo.watermark && <Icon n="check" size={14} />}</button>
               <div className="clr-row"><span>پس‌زمینه</span>{(prefs.theme === "dark" ? ["", "#0b0e14", "#131722", "#1b1b1f", "#0f1a17"] : ["", "#f7f8fa", "#f3f6fb", "#fbf8f1", "#f4f9f6"]).map((c) => {
                 const cur = prefs.theme === "dark" ? vo.bgDark : vo.bgLight; const shown = c || (prefs.theme === "dark" ? DARK.bg : LIGHT.bg);
                 return <button key={c || "def"} className={`sw ${(cur ?? "") === c ? "on" : ""}`} style={{ background: shown }} title={c ? c : "پیش‌فرض"} onClick={() => setVo(prefs.theme === "dark" ? { ...vo, bgDark: c } : { ...vo, bgLight: c })} />; })}</div>
               <div className="clr-row"><span>اندازه‌ی متن</span>{[10, 11, 12, 13].map((n) => <button key={n} className={`fs ${(vo.fontPx ?? 11) === n ? "on" : ""}`} onClick={() => setVo({ ...vo, fontPx: n })} title={`${n} پیکسل`}>{n.toLocaleString("fa-IR")}</button>)}</div>
               <h4>نمایش</h4>
-              <button onClick={() => setVp(!vp)}>پروفایل حجم {vp && "✓"}</button>
-              <button onClick={() => setShowEvents(!showEvents)}>رویدادها (سود، افزایش سرمایه، کدال، معامله‌های من) {showEvents && "✓"}</button>
-              <button onClick={() => setMagnet(!magnet)}>آهنربا {magnet && "✓"}</button>
+              <button onClick={() => setVp(!vp)}>پروفایل حجم {vp && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setShowEvents(!showEvents)}>رویدادها (سود، افزایش سرمایه، کدال، معامله‌های من) {showEvents && <Icon n="check" size={14} />}</button>
+              <button onClick={() => setMagnet(!magnet)}>آهنربا {magnet && <Icon n="check" size={14} />}</button>
               <h4>میانبرها</h4>
               <div className="muted" style={{ padding: "4px 12px", fontSize: 11, lineHeight: 1.9 }}>Alt+T خط روند · Alt+H افقی · Alt+V عمودی · Alt+F فیبوناچی · Alt+R مستطیل<br />/ اندیکاتورها · + و − بزرگ‌نمایی · ← → جابه‌جایی · Delete حذف رسم · Ctrl+Z برگشت</div>
             </div>
@@ -509,8 +509,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             return (
               <div key={gi} className="toolgrp" onClick={(e) => e.stopPropagation()}>
                 <button className={`tool ${g.tools.some((t) => t.id === tool) ? "on" : ""}`} title={cur.fa + (cur.key ? ` (Alt+${cur.key})` : "")} onClick={() => { if (tool === cur.id) setMenu(menu === `tools${gi}` ? null : `tools${gi}`); else { setTool(cur.id); setMenu(null); } setMTools(false); }}><Icon n={cur.id} /></button>
-                <button className="tool-more" title={g.fa} onClick={() => setMenu(menu === `tools${gi}` ? null : `tools${gi}`)}>›</button>
-                {menu === `tools${gi}` && <div className="menu toolmenu" dir="rtl"><h4>{g.fa}</h4>{g.tools.map((t) => <div key={t.id} className="tm-row"><span role="button" tabIndex={0} className={`tm-star ${favTools.includes(t.id) ? "on" : ""}`} title={favTools.includes(t.id) ? "حذف از نوار علاقه‌مندی‌ها" : "افزودن به نوار علاقه‌مندی‌ها"} onClick={(e) => { e.stopPropagation(); setFavTools(favTools.includes(t.id) ? favTools.filter((x) => x !== t.id) : [...favTools, t.id].slice(0, 12)); }}>{favTools.includes(t.id) ? "★" : "☆"}</span><button onClick={() => { setTool(t.id); setLastTool({ ...lastTool, [gi]: t.id }); setMenu(null); setMTools(false); }}><span><Icon n={t.id} /> {t.fa}</span><span className="muted ltr">{t.key ? `Alt+${t.key}` : ""}</span></button></div>)}</div>}
+                <button className="tool-more" title={g.fa} onClick={() => setMenu(menu === `tools${gi}` ? null : `tools${gi}`)} />
+                {menu === `tools${gi}` && <div className="menu toolmenu" dir="rtl"><h4>{g.fa}</h4>{g.tools.map((t) => <div key={t.id} className="tm-row"><span role="button" tabIndex={0} className={`tm-star ${favTools.includes(t.id) ? "on" : ""}`} title={favTools.includes(t.id) ? "حذف از نوار علاقه‌مندی‌ها" : "افزودن به نوار علاقه‌مندی‌ها"} onClick={(e) => { e.stopPropagation(); setFavTools(favTools.includes(t.id) ? favTools.filter((x) => x !== t.id) : [...favTools, t.id].slice(0, 12)); }}><Icon n="star" size={14} /></span><button onClick={() => { setTool(t.id); setLastTool({ ...lastTool, [gi]: t.id }); setMenu(null); setMTools(false); }}><span><Icon n={t.id} /> {t.fa}</span><span className="muted ltr">{t.key ? `Alt+${t.key}` : ""}</span></button></div>)}</div>}
               </div>
             );
           })}
@@ -543,26 +543,26 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
                   <button title="اندیکاتور روی این" onClick={() => { setSrcFor(o.id); setModal("ind"); flash(`اندیکاتوری انتخاب کنید تا روی ${indName(o)} محاسبه شود`); }}><Icon n="plus" size={13} /></button>
                   {!o.src && <button title="هشدار روی این اندیکاتور" onClick={() => indAlert(o)}><Icon n="bell" size={13} /></button>}
                   <button title="تنظیمات" onClick={() => setModal({ edit: o.id })}><Icon n="gear" size={13} /></button>
-                  <button title="حذف" onClick={() => setOverlays(ovs.filter((x) => x.id !== o.id && x.src !== o.id))}>×</button>
+                  <button title="حذف" onClick={() => setOverlays(ovs.filter((x) => x.id !== o.id && x.src !== o.id))}><Icon n="close" size={13} /></button>
                 </span>
               </div>
             ))}
             {sts.filter((s) => s.kind !== "script").map((s) => (
               <div key={s.id} className="leg-row" style={{ opacity: s.hidden ? 0.45 : 1 }}>
-                <span className="muted">▭ {indName(s)}{s.tf && <em className="leg-tag">{s.tf}</em>}{s.src && <em className="leg-tag">روی {indName([...ovs, ...sts].find((x) => x.id === s.src) ?? { id: "", kind: "?" })}</em>}</span>
+                <span className="muted"><Icon n="pattern" size={12} /> {indName(s)}{s.tf && <em className="leg-tag">{s.tf}</em>}{s.src && <em className="leg-tag">روی {indName([...ovs, ...sts].find((x) => x.id === s.src) ?? { id: "", kind: "?" })}</em>}</span>
                 <span className="leg-act">
                   <button title="نمایش/پنهان" onClick={() => setStudies(sts.map((x) => (x.id === s.id ? { ...x, hidden: !x.hidden } : x)))}><Icon n="eye" size={13} /></button>
                   {byId.has(s.kind) && !s.src && <button title="هشدار روی این اندیکاتور" onClick={() => indAlert(s)}><Icon n="bell" size={13} /></button>}
                   {byId.has(s.kind) && <button title="اندیکاتور روی این (مثلاً میانگین)" onClick={() => { setSrcFor(s.id); setModal("ind"); flash(`اندیکاتوری انتخاب کنید تا روی ${indName(s)} محاسبه شود`); }}><Icon n="plus" size={13} /></button>}
                   {byId.has(s.kind) && <button title="تنظیمات" onClick={() => setModal({ edit: s.id })}><Icon n="gear" size={13} /></button>}
-                  <button title="حذف" onClick={() => { setStudies(sts.filter((x) => x.id !== s.id)); setOverlays(ovs.filter((x) => x.src !== s.id)); }}>×</button>
+                  <button title="حذف" onClick={() => { setStudies(sts.filter((x) => x.id !== s.id)); setOverlays(ovs.filter((x) => x.src !== s.id)); }}><Icon n="close" size={13} /></button>
                 </span>
               </div>
             ))}
             {shownCompares.map((c) => { const st = cmpState[c.symbol]; const pct = st && st !== "error" ? engine.current?.comparePct(c.symbol, hover?.index) : null; const ci = instruments.find((x) => x.symbol === c.symbol);
               return <div key={c.symbol} className="leg-row" style={{ color: c.color }}><span>{ci?.market === "stock" ? ci.nameFa.split(" — ")[0] : <span className="ltr">{c.symbol}</span>}{st === "daily" && <em className="leg-tag" title="این نماد در این تایم‌فریم دیتا ندارد؛ قیمت پایانی روزانه‌اش کشیده شده است.">روزانه</em>}</span>
                 {!st ? <span className="muted">در حال بارگذاری…</span> : st === "error" ? <span className="down" dir="rtl">دیتا دریافت نشد</span> : pct != null && <span className="ltr">{fmtPct(pct, prefs)}</span>}
-                <span className="leg-act"><button title="حذف مقایسه" onClick={() => removeCompare(c.symbol)}>×</button></span></div>; })}
+                <span className="leg-act"><button title="حذف مقایسه" onClick={() => removeCompare(c.symbol)}><Icon n="close" size={13} /></button></span></div>; })}
             {err && <div className="down" dir="rtl">دیتای این نماد الان در دسترس نیست. {series ? "آخرین دیتای دریافتی نمایش داده می‌شود." : ""} <span className="muted">({err})</span></div>}
           </div>
 
@@ -583,7 +583,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
                 <button className="tb-btn" title="قالب‌های سبک" onClick={() => setMenu(menu === "dstyle" ? null : "dstyle")}><Icon n="star" size={14} /></button>
                 {menu === "dstyle" && <div className="menu dstyle-menu">
                   <h4>قالب‌های {ALL_TOOLS.find((t) => t.id === sel.tool)?.fa}</h4>
-                  {styles.filter((x) => x.data.tool === sel.tool).map((x) => <div key={x.name} className="ds-row"><button onClick={() => applyStyle(x.data)}><i className="ds-sw" style={{ background: x.data.color ?? "var(--muted)", height: Math.max(2, x.data.width ?? 1.5), borderStyle: x.data.dash ? "dashed" : "solid" }} />{x.name}{x.data.def && <em className="leg-tag">پیش‌فرض</em>}</button><button className="ds-x" title="حذف قالب" onClick={() => deleteStyle(x.name)}>×</button></div>)}
+                  {styles.filter((x) => x.data.tool === sel.tool).map((x) => <div key={x.name} className="ds-row"><button onClick={() => applyStyle(x.data)}><i className="ds-sw" style={{ background: x.data.color ?? "var(--muted)", height: Math.max(2, x.data.width ?? 1.5), borderStyle: x.data.dash ? "dashed" : "solid" }} />{x.name}{x.data.def && <em className="leg-tag">پیش‌فرض</em>}</button><button className="ds-x" title="حذف قالب" onClick={() => deleteStyle(x.name)}><Icon n="close" size={13} /></button></div>)}
                   {!styles.some((x) => x.data.tool === sel.tool) && <p className="muted" style={{ padding: "4px 10px", fontSize: 11 }}>هنوز قالبی برای این ابزار ندارید.</p>}
                   <button onClick={() => saveStyle(false)}>ذخیره‌ی این سبک به‌عنوان قالب…</button>
                   <button onClick={() => saveStyle(true)}>ذخیره و پیش‌فرض برای رسم‌های بعدی…</button>
@@ -622,7 +622,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
 
           {hits && hits.list.length > 0 && (
             <div className="patpanel" dir="rtl" onClick={(e) => e.stopPropagation()}>
-              <div className="ind-head"><b>الگوهای اخیر</b><button className="x" onClick={() => setShowPatterns(false)}>×</button></div>
+              <div className="ind-head"><b>الگوهای اخیر</b><button className="x" onClick={() => setShowPatterns(false)}><Icon n="close" size={13} /></button></div>
               <div className="muted" style={{ fontSize: 11, padding: "0 10px 6px" }}>قواعد مکانیکی. «سابقه» یعنی چند بار در همین نماد، ۵ کندل بعد در جهت الگو بوده. توصیه نیست.</div>
               <div style={{ maxHeight: 170, overflow: "auto" }}>
                 {hits.list.map((x, k) => { const r = hits.rates.get(x.kind); const c = shown[x.i]; return (

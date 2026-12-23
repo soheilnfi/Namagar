@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Payoff from "./Payoff";
@@ -132,7 +133,7 @@ export default function OptionsPage() {
               <input className="inp num" type="number" min={1} max={100} value={l.qty} style={{ width: 52, padding: 4 }} onChange={(e) => setLegs(legs.map((x, j) => j === i ? { ...x, qty: Math.max(1, Math.min(100, Math.floor(+e.target.value) || 1)) } : x))} />
               <span style={{ flex: 1 }}>{l.label}{l.type !== "stock" && <span className="muted"> · {N(l.strike)}</span>}</span>
               <span className="num">{N(l.premium)}</span>
-              <button aria-label="حذف" onClick={() => setLegs(legs.filter((_, j) => j !== i))} className="muted">×</button>
+              <button aria-label="حذف" onClick={() => setLegs(legs.filter((_, j) => j !== i))} className="muted"><Icon n="close" size={13} /></button>
             </div>))}
           {an && <div style={{ display: "grid", gap: 6, marginTop: 12, fontSize: 13 }}>
             <div>{net >= 0 ? "دریافتی" : "پرداختی"} اولیه: <b className="num">{N(Math.abs(net))}</b></div>
@@ -150,7 +151,7 @@ export default function OptionsPage() {
           {!!saved.data?.length && <><h2 style={{ marginTop: 14 }}>ذخیره‌شده‌ها</h2>{saved.data.map((x) => (
             <div key={x.id} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
               <button className="btn" style={{ flex: 1, textAlign: "start", fontWeight: 400 }} onClick={() => load(x)}>{x.name} <span className="muted" style={{ fontSize: 11 }}>{x.underlying} · {digits(x.expiry, p)}</span></button>
-              <button className="muted" aria-label="حذف" onClick={async () => { await fetch(`/api/options/strategies?id=${x.id}`, { method: "DELETE" }); saved.reload(); }}>×</button>
+              <button className="muted" aria-label="حذف" onClick={async () => { await fetch(`/api/options/strategies?id=${x.id}`, { method: "DELETE" }); saved.reload(); }}><Icon n="close" size={13} /></button>
             </div>))}</>}
         </div>
       </div>

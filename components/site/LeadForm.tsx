@@ -1,9 +1,10 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useState } from "react";
 
 export default function LeadForm({ kind, cta = "ارسال", placeholder = "" }: { kind: string; cta?: string; placeholder?: string }) {
   const [f, setF] = useState({ name: "", company: "", contact: "", message: "", website: "" }); const [st, setSt] = useState<"" | "busy" | "ok">(""); const [err, setErr] = useState("");
-  if (st === "ok") return <div className="st-card" style={{ textAlign: "center" }}><h3>پیام شما رسید ✓</h3><p>همکاران ما به‌زودی با شما تماس می‌گیرند.</p></div>;
+  if (st === "ok") return <div className="st-card" style={{ textAlign: "center" }}><h3>پیام شما رسید <Icon n="check" size={18} /></h3><p>همکاران ما به‌زودی با شما تماس می‌گیرند.</p></div>;
   const send = async () => {
     setErr(""); setSt("busy");
     const r = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, ...f }) }); const j = await r.json().catch(() => ({}));

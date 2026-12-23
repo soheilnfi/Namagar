@@ -1,5 +1,6 @@
 // Symbol page for every instrument (crypto, gold, coins, currencies, Tehran stocks): overview, ideas, news,
 // technicals, seasonals and the live room, each tab at its own address (/symbols/BTCUSDT/technicals).
+import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSeries } from "@/lib/market/registry";
@@ -64,7 +65,7 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
       {peers.length > 0 && <PeerCards peers={peers} />}
       {hasVol && <VolumeCard candles={c.slice(-400)} />}
       <SnapshotCard st={st} price={lastC?.c ?? null} decimals={inst.decimals} />
-      <div className="dk dk-gauge"><h3><span className="dk-ic">◔</span>تکنیکال روزانه</h3><Gauge score={all.score} label={all.label} size={230} /><Link href={`${base}/technicals`} className="muted" style={{ fontSize: 12 }}>جزئیات تکنیکال ›</Link></div>
+      <div className="dk dk-gauge"><h3><span className="dk-ic"><Icon n="pie" size={14} /></span>تکنیکال روزانه</h3><Gauge score={all.score} label={all.label} size={230} /><Link href={`${base}/technicals`} className="muted" style={{ fontSize: 12 }}>جزئیات تکنیکال <Icon n="left" size={12} /></Link></div>
     </div>
     <div className="sp-grid">
       <div>
@@ -77,7 +78,7 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
             ["نوسان سالانه‌شده (۳۰ روز)", `${nf(st.vol30, 1)}٪`], ["بازار", MARKET_FA[inst.market]]].map(([k, v]) => <div key={k}><span className="muted">{k}</span><b>{v}</b></div>)}
         </div>
         <h2 className="sp-h">درباره</h2><p className="sp-about">{ABOUT[inst.market] ?? ""}</p>
-        <h2 className="sp-h"><Link href={`${base}/ideas`}>تحلیل‌ها ›</Link></h2>
+        <h2 className="sp-h"><Link href={`${base}/ideas`}>تحلیل‌ها <Icon n="left" size={15} /></Link></h2>
         {ideas.length ? <div className="idea-grid">{ideas.map((i) => <IdeaCard key={i.id} i={i} />)}</div> : <p className="muted">هنوز تحلیلی برای این نماد منتشر نشده. <Link href={`/ideas/new?symbol=${sym}`}>اولین تحلیل را بنویسید</Link></p>}
       </div>
       <aside className="sp-side">
@@ -127,7 +128,7 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
         {s && <div className="muted" style={{ fontSize: 12 }}>{s.freshness === "live" ? "● لحظه‌ای" : s.freshness === "eod" ? "پایان روز" : "با تأخیر"} · به‌روزرسانی {new Date(s.asOf * 1000).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tehran" })}</div>}
       </div>
       <span style={{ flex: 1 }} />
-      <div className="sp-acts"><Link className="btn primary-b" href={`/chart/${sym}`}>چارت کامل</Link><WatchBtn symbol={sym} /><FollowBtn kind="symbol" target={sym} initial={following} loggedIn={!!u} /><Link className="btn" href={`/alerts?symbol=${sym}`}>⏰ هشدار</Link></div>
+      <div className="sp-acts"><Link className="btn primary-b" href={`/chart/${sym}`}>چارت کامل</Link><WatchBtn symbol={sym} /><FollowBtn kind="symbol" target={sym} initial={following} loggedIn={!!u} /><Link className="btn" href={`/alerts?symbol=${sym}`}><Icon n="bell" size={15} /> هشدار</Link></div>
     </div>
     <nav className="sp-tabs">{TABS.map(([k, fa]) => <Link key={k} href={k ? `${base}/${k}` : base} className={tab === k ? "on" : ""}>{fa}</Link>)}
       {code && <Link href={`/symbol/${code}`}>تابلو و بنیادی</Link>}</nav>

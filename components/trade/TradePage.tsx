@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -358,7 +359,7 @@ function BasketForm({ conn, adapter, session, flash, done }: { conn: ConnRow; ad
       <select value={l.side} onChange={(e) => set(i, "side", e.target.value)} className={l.side}><option value="buy">خرید</option><option value="sell">فروش</option></select>
       <select value={l.symbol} onChange={(e) => set(i, "symbol", e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select>
       <input value={l.qty} onChange={(e) => set(i, "qty", e.target.value)} placeholder="مقدار" inputMode="decimal" dir="ltr" required />
-      {legs.length > 2 && <button type="button" className="btn sm" onClick={() => setLegs(legs.filter((_, j) => j !== i))} aria-label="حذف ردیف">×</button>}
+      {legs.length > 2 && <button type="button" className="btn sm" onClick={() => setLegs(legs.filter((_, j) => j !== i))} aria-label="حذف ردیف"><Icon n="close" size={13} /></button>}
     </div>)}
     {legs.length < 10 && <button type="button" className="btn sm" onClick={() => setLegs([...legs, blank()])}>+ ردیف</button>}
     <label className="field">کد دومرحله‌ای (برای ردیف‌های بزرگ‌تر از آستانه‌ی تأیید)<input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" dir="ltr" maxLength={6} placeholder="اختیاری" /></label>

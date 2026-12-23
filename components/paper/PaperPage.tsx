@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtPct, fmtDateTime } from "@/lib/fmt";
@@ -36,7 +37,7 @@ export default function PaperPage({ instruments, loggedIn }: { instruments: Inst
         <div className="acc-strip">
           {accounts.map((a) => (
             <button key={a.id} className="acc-card" style={sel === a.id ? { borderColor: "var(--accent)" } : undefined} onClick={() => setSel(a.id)}>
-              <span>{a.name}{a.contest ? " 🏆" : ""}</span>
+              <span>{a.name}{a.contest && <> <Icon n="plan" size={14} /></>}</span>
               <b>{fmtNum(a.equity, p, a.currency === "IRT" ? 0 : 2)} <small className="muted">{a.currency === "IRT" ? "تومان" : "تتر"}</small></b>
               <span className={a.returnPct >= 0 ? "up" : "down"}>{fmtPct(a.returnPct, p)}</span>
             </button>

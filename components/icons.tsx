@@ -27,6 +27,16 @@ const P: Record<string, string> = {
   chat: "M3 3h12v9H8l-4 3.2V12H3z",
   apps: "M3 3h4.5v4.5H3zM10.5 3H15v4.5h-4.5zM3 10.5h4.5V15H3zM10.5 10.5H15V15h-4.5z",
   help: "M9 16.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM7.2 7a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.8.7-.8 1.4M9 12.6v.1",
+  close: "M4.5 4.5l9 9M13.5 4.5l-9 9",
+  check: "M3.5 9.5l3.6 3.6L14.5 5.6",
+  heart: "M9 15.2C2.5 10.8 2 7.6 3.2 5.5 4.6 3.200 7.700 3.300 9 5.700c1.300-2.400 4.400-2.500 5.800-.2C16 7.600 15.500 10.800 9 15.200z",
+  warn: "M9 2.500l7 12.500H2zM9 7.300v3.700M9 12.900v.1",
+  target: "M9 16a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  menu: "M3 4.500h12M3 9h12M3 13.500h12",
+  left: "M15 9H3M7.500 4.500L3 9l4.500 4.500",
+  right: "M3 9h12M10.500 4.500L15 9l-4.500 4.500",
+  down: "M9 3v12M4.500 10.500L9 15l4.500-4.500",
+  volume: "M4 15V9M9 15V4M14 15v-7",
   clone: "M6 6h10v10H6zM2 12V2h10",
   star: "M9 2l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.4 4.5 15.8l.9-5L1.8 7.3l5-.7z",
   savelayout: "M4.5 2.5h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM11 2.5v13M2.5 10.5H11",
@@ -102,10 +112,10 @@ const ALIAS: Record<string, string> = { code: "fx", game: "replay", swap: "compa
 const LICENSED: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_ICONS || "{}");
 export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   // drawn on a 24 grid with a margin, so slightly larger for the same visual size
-  if (LICENSED[n]) return <svg className="ic-l" width={Math.round(size * 1.12)} height={Math.round(size * 1.12)} viewBox="0 0 24 24" fill="none" aria-hidden dangerouslySetInnerHTML={{ __html: LICENSED[n] }} />;
+  if (LICENSED[n]) return <svg className="ic ic-l" width={Math.round(size * 1.12)} height={Math.round(size * 1.12)} viewBox="0 0 24 24" fill="none" aria-hidden dangerouslySetInnerHTML={{ __html: LICENSED[n] }} />;
   const big = n === "trend" || n === "ray";
   return (
-    <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={big ? 1.4 : 1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg className="ic" width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={big ? 1.4 : 1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={P[n] ?? P[ALIAS[n]] ?? ""} />
       {big && <><circle cx="3" cy={n === "ray" ? 13 : 15} r="1.6" fill="currentColor" /><circle cx={n === "ray" ? 9.5 : 15} cy={n === "ray" ? 8.5 : 3} r="1.6" fill="currentColor" /></>}
     </svg>

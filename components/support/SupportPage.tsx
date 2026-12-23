@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import RichText from "@/components/social/RichText";
@@ -61,7 +62,7 @@ function ThreadView({ id, post, statusFa, onBack, err }: { id: number; post: (b:
   if (!t) return <p className="muted">…</p>;
   return (
     <section className="panel sec">
-      <div className="panel-head"><button className="btn sm" onClick={onBack}>→ بازگشت</button><h3>#{t.ticket.id} — {t.ticket.subject}</h3><span className="muted">{statusFa[t.ticket.status]}</span></div>
+      <div className="panel-head"><button className="btn sm" onClick={onBack}><Icon n="right" size={14} /> بازگشت</button><h3>#{t.ticket.id} — {t.ticket.subject}</h3><span className="muted">{statusFa[t.ticket.status]}</span></div>
       <div className="thread">{t.messages.map((m) => <div key={m.id} className={`msg ${m.staff ? "staff" : "me"}`}><div className="muted" style={{ fontSize: 12 }}>{m.author} · {when(m.created_at)}</div><RichText text={m.body} /></div>)}</div>
       {t.ticket.status !== "closed" ? <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (await post({ act: "reply", id, body })) { setBody(""); load(); } }}>
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} required maxLength={5000} placeholder="پاسخ شما…" />
@@ -69,7 +70,7 @@ function ThreadView({ id, post, statusFa, onBack, err }: { id: number; post: (b:
         <div className="row"><button className="btn primary">ارسال</button><button type="button" className="btn" onClick={async () => { if (await post({ act: "close", id })) load(); }}>مشکل حل شد؛ بستن تیکت</button></div>
       </form> : <p className="muted">این تیکت بسته است. برای موضوع تازه، تیکت تازه بفرستید.</p>}
       {(t.ticket.status === "closed" || t.ticket.status === "answered") && <div className="row" style={{ marginTop: 10 }}><span>از پاسخ راضی بودید؟</span>
-        {[1, 2, 3, 4, 5].map((n) => <button key={n} className={`btn sm ${t.ticket.rating === n ? "primary" : ""}`} onClick={async () => { if (await post({ act: "rate", id, rating: n })) load(); }}>{"★".repeat(n)}</button>)}</div>}
+        {[1, 2, 3, 4, 5].map((n) => <button key={n} className={`btn sm ${t.ticket.rating === n ? "primary" : ""}`} onClick={async () => { if (await post({ act: "rate", id, rating: n })) load(); }}>{Array.from({ length: n }, (_, k) => <Icon key={k} n="star" size={13} />)}</button>)}</div>}
     </section>
   );
 }

@@ -1,5 +1,6 @@
 // Public website home: hero, data sources, product bento, markets, security, pricing, FAQ, final call to action.
 // Prices and plans come from the platform itself (admin panel); nothing here is hard-coded marketing data.
+import { Icon } from "@/components/icons";
 import Link from "next/link";
 import RichText from "@/components/social/RichText";
 import { brand } from "@/lib/brand";
@@ -56,7 +57,7 @@ export default async function Home() {
       <div className="st-marquee" aria-label="بازارها"><div>{[...COVERED, ...COVERED].map((s, i) => <span key={i}>{s}</span>)}</div></div>
       {qs.length > 0 && <div className="st-wrap st-ticker" data-reveal>{qs.map((q) => <Link key={q.s} href={`/symbols/${q.s}`} className="st-tick">
         <SymbolIcon symbol={q.s} name={q.fa} market={q.market} size={28} /><span><b>{q.fa}</b><span dir="ltr">{f(q.last, q.last < 100 ? 2 : q.dec)} <i className={q.ch >= 0 ? "up" : "down"}>{q.ch >= 0 ? "+" : ""}{f(q.ch, 2)}٪</i></span></span></Link>)}</div>}
-      <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/market">دیده‌بان بازار ←</Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
+      <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/market">دیده‌بان بازار <Icon n="left" size={15} /></Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
     </section>
 
     {/* product bento */}
@@ -68,26 +69,26 @@ export default async function Home() {
           <Link href="/chart/BTCUSDT" className="st-card span2" data-reveal>
             <span className="st-chip">چارت</span><h3>صدها اندیکاتور، ابزار رسم کامل</h3><p>چند چارت هم‌زمان، تایم‌فریم دلخواه، الگوهای کندلی و ذخیره‌ی چیدمان.</p>
             <div className="st-mock chart"><div className="st-mock-bar"><SymbolIcon symbol="BTCUSDT" size={18} /><b>BTCUSDT</b><span className="st-muted">۱ روز</span></div><Spark c={btc} w={520} h={120} /></div>
-            <span className="st-more">ورود به چارت ←</span></Link>
+            <span className="st-more">ورود به چارت <Icon n="left" size={15} /></span></Link>
           <Link href="/alerts" className="st-card" data-reveal>
             <span className="st-chip">هشدار</span><h3>لحظه‌ای که مهم است</h3><p>قیمت، اندیکاتور، خط روی چارت، کدال و پرتفوی.</p>
             <div className="st-mock list">{[["SEKKEH", "سکه امامی از ۹۰ میلیون عبور کرد", "پیامک"], ["FOOLAD", "اطلاعیه‌ی تازه در کدال", "بله"], ["BTCUSDT", "RSI زیر ۳۰ رفت", "تلگرام"]].map(([s, t, c]) =>
               <div key={s}><SymbolIcon symbol={s} size={20} /><span>{t}</span><i>{c}</i></div>)}</div>
-            <span className="st-more">ساخت هشدار ←</span></Link>
+            <span className="st-more">ساخت هشدار <Icon n="left" size={15} /></span></Link>
           <Link href="/screener" className="st-card" data-reveal>
             <span className="st-chip">فیلتر</span><h3>بازار را غربال کنید</h3><p>بصری یا با کد، با اجرای تاریخی و کتابخانه‌ی فیلترهای آماده.</p>
             <div className="st-mock code" dir="ltr"><span className="k">pl</span> &gt; <span className="k">py</span> * 1.03 <span className="k">and</span><br /><span className="k">ct.Buy_I_Volume</span> / <span className="k">ct.Buy_CountI</span> &gt; 2 * …</div>
-            <span className="st-more">اجرای فیلتر ←</span></Link>
+            <span className="st-more">اجرای فیلتر <Icon n="left" size={15} /></span></Link>
           <Link href="/portfolio" className="st-card" data-reveal>
             <span className="st-chip">پرتفوی</span><h3>بازده واقعی، نه تخمینی</h3><p>بازده وزنی زمانی و پولی، ریسک، مقایسه با دلار، طلا و تورم.</p>
             <div className="st-mock donut"><svg viewBox="0 0 42 42" width="96" height="96"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#e7e4dd" strokeWidth="6" />
               {[[40, "#2962ff", 0], [25, "#d4a72c", 40], [20, "#089981", 65], [15, "#f7931a", 85]].map(([p, c, o]) => <circle key={String(c)} cx="21" cy="21" r="15.9" fill="none" stroke={String(c)} strokeWidth="6" strokeDasharray={`${p} ${100 - Number(p)}`} strokeDashoffset={25 - Number(o)} />)}</svg>
               <ul><li><i style={{ background: "#2962ff" }} />سهام ۴۰٪</li><li><i style={{ background: "#d4a72c" }} />طلا ۲۵٪</li><li><i style={{ background: "#089981" }} />درآمد ثابت ۲۰٪</li><li><i style={{ background: "#f7931a" }} />رمزارز ۱۵٪</li></ul></div>
-            <span className="st-more">ساخت پرتفوی ←</span></Link>
+            <span className="st-more">ساخت پرتفوی <Icon n="left" size={15} /></span></Link>
           <Link href="/script" className="st-card" data-reveal>
             <span className="st-chip">بک‌تست</span><h3>استراتژی را قبل از پول واقعی بیازمایید</h3><p>زبان اسکریپت ساده، بک‌تست با کارمزد واقعی بازار ایران، بهینه‌سازی و آزمون پیش‌رونده، و معامله‌ی کاغذی بدون ریسک.</p>
             <div className="st-mock stats">{[["بازده", "+۴۲٫۸٪", "up"], ["بیشترین افت", "−۱۱٫۲٪", "down"], ["نرخ برد", "۵۸٪", ""], ["ضریب سود", "۱٫۹", ""]].map(([k, v, c]) => <div key={k}><span>{k}</span><b className={c}>{v}</b></div>)}</div>
-            <span className="st-more">نوشتن استراتژی ←</span></Link>
+            <span className="st-more">نوشتن استراتژی <Icon n="left" size={15} /></span></Link>
         </div>
       </div>
     </section>
@@ -131,7 +132,7 @@ export default async function Home() {
           <ul>{p.perks.slice(0, 7).map((x) => <li key={x}>{x}</li>)}</ul>
           <Link className={`st-btn ${p.monthlyToman ? "dark" : "ghost-d"}`} href={u ? "/pricing" : `/register?next=${encodeURIComponent("/pricing")}`}>{p.monthlyToman ? "انتخاب" : "شروع رایگان"}</Link>
         </div>)}</div>
-        <p className="st-center" style={{ marginTop: 18 }}><Link href="/pricing" className="st-link-d">مقایسه‌ی کامل اشتراک‌ها ←</Link></p>
+        <p className="st-center" style={{ marginTop: 18 }}><Link href="/pricing" className="st-link-d">مقایسه‌ی کامل اشتراک‌ها <Icon n="left" size={15} /></Link></p>
       </div>
     </section>
 
@@ -139,7 +140,7 @@ export default async function Home() {
       <div className="st-wrap st-narrow">
         <h2 className="st-h2 st-center" data-reveal><span>پرسش‌های پرتکرار</span></h2>
         <div className="st-faq">{faqs.map((x) => <details key={x.q} data-reveal><summary>{x.q}</summary><RichText text={x.a} /></details>)}</div>
-        <p className="st-center"><Link href="/help" className="st-link-d">مرکز راهنما ←</Link></p>
+        <p className="st-center"><Link href="/help" className="st-link-d">مرکز راهنما <Icon n="left" size={15} /></Link></p>
       </div>
     </section>}
 

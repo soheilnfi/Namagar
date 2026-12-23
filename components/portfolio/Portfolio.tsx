@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -181,7 +182,7 @@ function Txs({ d, N, p, pid, instruments, reload, setMsg }: { d: Detail; N: NF; 
         <tr key={x.id}><td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(x.at, p).split("،")[0]}</td><td className={x.side === "buy" ? "up" : x.side === "sell" ? "down" : ""} style={{ fontSize: 12 }}>{SIDE_FA[x.side]}{x.side === "dividend" && x.paid === false ? " (در انتظار)" : ""}</td><td>{x.nameFa}</td>
           <td className="num">{N(x.qty)}{x.side !== "bonus" ? ` × ${N(x.price)}` : ""}</td>
           <td style={{ maxWidth: 200, fontSize: 12 }}>{x.strategy && <span className="pill">{x.strategy}</span>}{(x.tags ?? []).map((t) => <span key={t} className="pill muted">#{t}</span>)} <span className="muted">{x.reason || x.note}</span>{x.chart && <> <Link href={x.chart}>چارت</Link></>}</td>
-          <td style={{ whiteSpace: "nowrap" }}><button className="muted" onClick={() => setEdit(x)}>ژورنال</button> · <button className="muted" onClick={() => del(x.id)}>×</button></td></tr>))}
+          <td style={{ whiteSpace: "nowrap" }}><button className="muted" onClick={() => setEdit(x)}>ژورنال</button> · <button className="muted" onClick={() => del(x.id)}><Icon n="close" size={13} /></button></td></tr>))}
         {!shown.length && <tr><td className="muted">معامله‌ای نیست.</td></tr>}</tbody></table>
       {edit && <div style={{ borderTop: "1px solid var(--border)", marginTop: 10, paddingTop: 10 }}>
         <h3 style={{ margin: "0 0 8px" }}>ژورنال: {edit.nameFa} · {SIDE_FA[edit.side]}</h3>

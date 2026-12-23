@@ -1152,9 +1152,15 @@ body.dragging { cursor: grabbing; user-select: none; }
 /* uploaded symbol logos cover the drawn badge (/api/logos fills in the ones that exist) */
 .sym-logo { display: none; position: absolute; inset: 0; border-radius: 50%; background: #fff center / cover no-repeat; }
 /* licensed icon set: a touch bolder so it holds at 16-20px */
-.ic-l { flex: none; } .ic-l [stroke-width] { stroke-width: 1.65; }
+.ic { flex: none; vertical-align: -.18em; } .ic-l { overflow: visible; } .ic-l [stroke-width] { stroke-width: 1.65; }
 /* product links with an icon: all-products panel, header menus, phone drawer */
 .nv.nv { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 9px; align-items: center; align-content: start; }
 .nv > svg { color: var(--muted); transition: color .15s; } .nv:hover > svg, .nv.on > svg { color: var(--accent); }
 .nv > span { grid-column: 2; } .drawer .nv b { font-weight: 500; } .rp-apps .nv { border-radius: 12px; }
 .rp-apps .nv { grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; } .rp-apps .nv > svg { width: 18px; height: 18px; } .rp-apps .nv > b { letter-spacing: -.2px; } .rp-apps .nv > span { grid-column: 1 / -1; margin-top: 3px; }
+.rp-search { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 12px 4px; padding: 0 12px; height: 38px; border-radius: 12px; background: var(--panel2); color: var(--muted); }
+.rp-search:focus-within { box-shadow: 0 0 0 1.5px var(--accent) inset; } .rp-search input, .rp-search input:focus { flex: 1; min-width: 0; border: 0 !important; outline: 0; box-shadow: none !important; background: transparent !important; color: var(--text); font: inherit; font-size: 13px; }
+.rp-search button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; } .rp-search button:hover { background: var(--hover); color: var(--strong); }
+.tm-star .ic, .tm-star.on .ic { display: inline-block; } .tm-star.on .ic path { fill: currentColor; }
+.tick { margin-inline-start: 4px; } .tick .ic + .ic { margin-inline-start: -6px; } .verified .ic { display: block; margin: auto; }
+.menu button > .ic:last-child:not(:first-child) { margin-inline-start: auto; }

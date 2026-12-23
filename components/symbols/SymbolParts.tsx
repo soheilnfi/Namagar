@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useEffect, useState, useRef } from "react";
 import type { Candle } from "@/lib/market/types";
 
@@ -49,7 +50,7 @@ export function WatchBtn({ symbol }: { symbol: string }) {
     const r = await fetch("/api/watchlist", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbols: next }) });
     if (r.status === 401) { location.href = `/login?next=/symbols/${symbol}`; return; } if (r.ok) setOn(next.includes(symbol));
   };
-  return <button className={`btn ${on ? "" : "primary-b"}`} onClick={toggle} disabled={on === null}>{on ? "✓ در واچ‌لیست" : "+ واچ‌لیست"}</button>;
+  return <button className={`btn ${on ? "" : "primary-b"}`} onClick={toggle} disabled={on === null}>{on ? <><Icon n="check" size={14} /> در واچ‌لیست</> : "+ واچ‌لیست"}</button>;
 }
 
 /** Half-circle gauge for the indicator summary; score in [-1, 1]. */

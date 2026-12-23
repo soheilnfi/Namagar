@@ -1,6 +1,7 @@
 "use client";
 // Symbol overview in a dashboard style: a large glowing chart with a range pill, a dotted volume layer, high/low marks
 // and a brush to zoom into part of the range; under it, compact cards with their own little charts.
+import { Icon } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SymbolIcon from "@/components/SymbolIcon";
@@ -109,7 +110,7 @@ function Spark({ c, up }: { c: number[]; up: boolean }) {
 export function PeerCards({ peers }: { peers: { symbol: string; name: string; r: number }[] }) {
   const [data, setData] = useState<Record<string, Candle[]>>({});
   useEffect(() => { peers.forEach((p) => fetch(`/api/candles?symbol=${encodeURIComponent(p.symbol)}&tf=1D&limit=60`).then((x) => x.json()).then((j) => setData((d) => ({ ...d, [p.symbol]: j.candles ?? [] }))).catch(() => {})); }, [peers]);
-  return <div className="dk dk-peers"><h3><span className="dk-ic">⇄</span>نمادهای هم‌جهت</h3>
+  return <div className="dk dk-peers"><h3><span className="dk-ic"><Icon n="compare" size={14} /></span>نمادهای هم‌جهت</h3>
     {peers.map((p, i) => { const c = data[p.symbol]; const last = c?.[c.length - 1], first = c?.[0]; const ch = last && first ? ((last.c - first.c) / first.c) * 100 : null;
       return <Link key={p.symbol} href={`/symbols/${p.symbol}`} className="dk-peer" style={{ animationDelay: `${i * 80}ms` }}>
         <div className="dk-peer-h"><SymbolIcon symbol={p.symbol} size={26} /><span>{p.name}</span><b className={ch == null ? "muted" : ch >= 0 ? "up" : "down"} dir="ltr">{ch == null ? "" : `${ch >= 0 ? "+" : ""}${nf(ch, 1)}٪`}</b></div>
@@ -129,7 +130,7 @@ export function VolumeCard({ candles }: { candles: Candle[] }) {
   }, [candles, mode]);
   const vmax = Math.max(1, ...bars.map((b) => b.v)); const last = bars[bars.length - 1]?.v ?? 0; const prev = bars[bars.length - 2]?.v ?? 0; const ch = prev ? ((last - prev) / prev) * 100 : null;
   const ROWS = 18;
-  return <div className="dk dk-vol"><h3><span className="dk-ic">▥</span>حجم معاملات
+  return <div className="dk dk-vol"><h3><span className="dk-ic"><Icon n="volume" size={14} /></span>حجم معاملات
     <span className="dk-tabs">{([["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]] as const).map(([k, fa]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{fa}</button>)}</span></h3>
     <div className="dk-big"><b className="ltr">{big(last)}</b>{ch != null && <span className={ch >= 0 ? "up" : "down"} dir="ltr">{ch >= 0 ? "+" : ""}{nf(ch, 1)}٪</span>}</div>
     <div className="dk-dots" key={mode} dir="ltr">{bars.map((b, i) => { const n = Math.max(1, Math.round((b.v / vmax) * ROWS)); return <div key={i} title={`${new Date(b.t * 1000).toLocaleDateString("fa-IR")} · ${big(b.v)}`} style={{ animationDelay: `${i * 18}ms` }}>
@@ -143,7 +144,7 @@ export function SnapshotCard({ st, price, decimals }: { st: { open: number | nul
   const p52 = pos(st.low52, st.high52); const a = Math.PI * (1 - p52);
   const Range = ({ lo, hi, t }: { lo: number | null; hi: number | null; t: string }) => <div className="dk-rng"><div className="dk-rng-l"><span><em>کف</em>{nf(lo, decimals)}</span><span><em>سقف</em>{nf(hi, decimals)}</span></div>
     <div className="dk-rng-bar" dir="ltr"><span style={{ left: `${pos(lo, hi) * 100}%` }} /></div><div className="muted dk-rng-t">{t}</div></div>;
-  return <div className="dk dk-snap"><h3><span className="dk-ic">◎</span>نمای کلی قیمت</h3>
+  return <div className="dk dk-snap"><h3><span className="dk-ic"><Icon n="target" size={14} /></span>نمای کلی قیمت</h3>
     <div className="dk-arc"><svg viewBox="0 0 200 100">
       {[0, 1, 2].map((k) => <path key={k} d={`M${30 + k * 12},96 A${70 - k * 12},${70 - k * 12} 0 0 1 ${170 - k * 12},96`} fill="none" stroke="var(--line)" strokeWidth={2} />)}
       <path d="M30,96 A70,70 0 0 1 170,96" fill="none" stroke="var(--strong)" strokeWidth={3} strokeLinecap="round" pathLength={1} strokeDasharray={`${p52} 1`} className="dk-arc-on" />

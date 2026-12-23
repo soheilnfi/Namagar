@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/server/db";
@@ -18,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const { slug } = await params; const a = await find(slug); if (!a) notFound(); const u = await currentUser();
   return (
     <article style={{ maxWidth: 780, margin: "0 auto" }}>
-      <Link href="/learn" className="muted">← آموزش</Link>
+      <Link href="/learn" className="muted"><Icon n="right" size={14} /> آموزش</Link>
       <h1 className="page-title" style={{ marginTop: 12 }}>{a.title}</h1>
       <p className="page-sub">{a.summary} · {a.author ?? "نویسنده"}</p>
       <div className="panel"><RichText text={a.body} headings /></div>
