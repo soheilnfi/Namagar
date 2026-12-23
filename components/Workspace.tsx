@@ -145,12 +145,13 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   useEffect(() => {
     let dead = false, ready = false; setErr(null); setLive(false); setReplay(null);
     const enc = encodeURIComponent(inst.symbol);
-    const load = async (full: boolean) => {
+    let source = "", reloadAt = 0; const base = (x: string) => x.replace(" (آرشیو)", "");
+    const load = async (full: boolean, keepView = false) => {
       try {
         const r = await fetch(`/api/candles?symbol=${enc}&tf=${tf}&limit=${full ? 1000 : 5}`);
         const j = await r.json(); if (!r.ok) throw new Error(j.error);
         if (dead) return;
-        if (full) { fullRef.current = j.candles; ready = true; engine.current?.setData(j.candles, TF_SECONDS[tf]); setSeries(j); if (pendingRange.current) { engine.current?.showSince(pendingRange.current.since); pendingRange.current = null; } }
+        if (full) { fullRef.current = j.candles; ready = true; source = j.source; if (!replayRef.current) engine.current?.setData(j.candles, TF_SECONDS[tf], keepView); setSeries(j); if (pendingRange.current) { engine.current?.showSince(pendingRange.current.since); pendingRange.current = null; } }
         else if (!replayRef.current) for (const c of j.candles) engine.current?.update(c);
         setErr(null);
       } catch (e) { if (!dead) setErr((e as Error).message); }
@@ -163,11 +164,13 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       // live bars wait for this timeframe's history; until then fullRef still holds the previous one
       if (dead || !ready) return;
       const e = JSON.parse((m as MessageEvent).data);
+      // another source took over (global ↔ domestic): load its own history instead of mixing two markets in one line
+      if (base(e.source) !== base(source)) { if (Date.now() - reloadAt > 15_000) { reloadAt = Date.now(); load(true, true); } return; }
       const f = fullRef.current; const last = f[f.length - 1];
       if (last && last.t === e.candle.t) f[f.length - 1] = e.candle; else if (!last || e.candle.t > last.t) f.push(e.candle);
       if (replayRef.current) return;
       engine.current?.setData(f, TF_SECONDS[tf], true);
-      setSeries((s) => s && { ...s, candles: f, source: e.source, freshness: e.live ? "live" : s.freshness === "eod" ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) });
+      setSeries((s) => s && { ...s, candles: f, source: e.source, backup: e.backup, freshness: e.live ? "live" : s.freshness === "eod" ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) });
     });
     es.addEventListener("status", (m) => setLive(JSON.parse((m as MessageEvent).data).live));
     es.onopen = () => { if (dropped) { dropped = false; load(false); } };
@@ -512,7 +515,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             {favTools.map((id) => <button key={id} className={tool === id ? "on" : ""} title={ALL_TOOLS.find((t) => t.id === id)?.fa} onClick={() => setTool(tool === id ? "cursor" : id)}><Icon n={id} size={16} /></button>)}
           </div>}
           <div className="legend">
-            <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]} · {series?.source ?? "…"}</span>
+            <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]} · {series?.source ?? "…"}</span>{series?.backup && <span className="leg-tag" title="بایننس در دسترس نیست. این قیمت بازار داخلی همین صرافی است و ممکن است با قیمت جهانی فرق داشته باشد.">بازار داخلی</span>}
               {h && <span className={chg >= 0 ? "up" : "down"} style={{ fontSize: 12 }}>{fmtPct(chg, prefs)}</span>}</div>
             {h && <div className="ohlc" style={{ color: h.c >= h.o ? "var(--up)" : "var(--down)" }}>
               <span><b className="muted">O</b> {P(h.o)}</span><span><b className="muted">H</b> {P(h.h)}</span><span><b className="muted">L</b> {P(h.l)}</span><span><b className="muted">C</b> {P(h.c)}</span>{h.v > 0 && <span><b className="muted">Vol</b> {fmtCompact(h.v, prefs)}</span>}
@@ -646,7 +649,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
 
       <footer className="status">
         <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{replay ? "بازپخش" : err ? "قطع از منبع" : series?.freshness === "eod" ? "پایان‌روز" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
-        <span>منبع: <span className="ltr">{series?.source ?? "—"}</span></span>
+        <span>منبع: <span className="ltr">{series?.source ?? "—"}</span>{series?.backup && " (پشتیبان، قیمت بازار داخلی)"}</span>
         <span>آخرین به‌روزرسانی: {series ? fmtDateTime(series.asOf, prefs) : "—"}</span>
         <span className="hide-sm">وقت تهران</span>
         <NewsTicker symbol={inst.symbol} />

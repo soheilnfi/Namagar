@@ -1,6 +1,7 @@
 import type { Provider, SeriesResult, Timeframe, Quote } from "./types";
 import { TF_SECONDS, tfAvailable } from "./types";
 import { findInstrument } from "./instruments";
+import { claimRetry, isBackup, markDown, markUp, orderSources, unreachable } from "./failover";
 import { binance } from "./providers/binance";
 import { nobitex } from "./providers/nobitex";
 import { wallex } from "./providers/wallex";
@@ -27,19 +28,22 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < (inst.timeframes ? EOD_TTL : TTL(tf))) return hit.v;
   const errors: string[] = [];
-  for (const src of inst.sources) {
+  for (const src of orderSources(inst.sources)) {
     const p = PROVIDERS[src.provider];
     if (!p) continue;
-    const t0 = Date.now();
+    const t0 = Date.now(); claimRetry(p.id);
     try {
       const candles = await p.candles(src.ticker, tf, limit);
       if (!candles.length) throw new Error("empty");
-      (health[p.id] ??= {}).lastOk = Date.now(); recordProvider(p.id, true, Date.now() - t0);
-      const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: inst.timeframes ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000) };
+      (health[p.id] ??= {}).lastOk = Date.now(); markUp(p.id); recordProvider(p.id, true, Date.now() - t0);
+      const backup = isBackup(inst.sources, p.id) || undefined;
+      const v: SeriesResult = { symbol: inst.symbol, tf, candles, source: p.id, freshness: inst.timeframes ? "eod" : "delayed", asOf: Math.floor(Date.now() / 1000), backup };
       cache.set(key, { at: Date.now(), v });
-      saveCandles(inst.symbol, tf, candles, p.id).catch((e) => console.error("candle archive", e.message));
+      // the archive of a global symbol stays global: domestic prices are never written over it
+      if (!backup) saveCandles(inst.symbol, tf, candles, p.id).catch((e) => console.error("candle archive", e.message));
       return v;
     } catch (e) {
+      if (unreachable(e)) markDown(src.provider);
       errors.push(`${src.provider}: ${(e as Error).message}`);
       (health[src.provider] ??= {}).lastError = { at: Date.now(), message: (e as Error).message }; recordProvider(src.provider, false, Date.now() - t0, (e as Error).message);
     }
@@ -56,7 +60,7 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
 export async function getQuote(symbol: string): Promise<Quote> {
   const s = await getSeries(symbol, "1D", 2);
   const [prev, last] = s.candles.length > 1 ? s.candles.slice(-2) : [s.candles[0], s.candles[0]];
-  return { symbol: s.symbol, last: last.c, changePct: prev.c ? ((last.c - prev.c) / prev.c) * 100 : 0, source: s.source, freshness: s.freshness, asOf: s.asOf };
+  return { symbol: s.symbol, last: last.c, changePct: prev.c ? ((last.c - prev.c) / prev.c) * 100 : 0, source: s.source, freshness: s.freshness, asOf: s.asOf, backup: s.backup };
 }
 
 /** Latest price from one specific source (for cross-exchange tables). Cached 20 s. */

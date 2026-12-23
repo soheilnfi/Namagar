@@ -6,13 +6,16 @@ const tgju = (symbol: string, nameFa: string, market: Instrument["market"], tick
 const tse = (symbol: string, nameFa: string, insCode: string): Instrument =>
   ({ symbol, nameFa, market: "stock", quote: "IRT", decimals: 0, tradingHours: "tse", timeframes: EOD, sources: [{ provider: "tsetmc", ticker: insCode }] });
 
+/** Global price from Binance; when it is unreachable, the same pair on the Iranian exchanges. */
+const usdt = (pair: string) => [{ provider: "binance", ticker: pair }, { provider: "nobitex", ticker: pair }, { provider: "wallex", ticker: pair }];
+
 // Free-data markets first (spec §21, phase 0). Each lists sources in priority order.
 export const BUILTIN: Instrument[] = [
-  { symbol: "BTCUSDT", nameFa: "بیت‌کوین / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "BTCUSDT" }] },
-  { symbol: "ETHUSDT", nameFa: "اتریوم / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "ETHUSDT" }] },
-  { symbol: "SOLUSDT", nameFa: "سولانا / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "SOLUSDT" }] },
-  { symbol: "BNBUSDT", nameFa: "بی‌ان‌بی / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "BNBUSDT" }] },
-  { symbol: "XRPUSDT", nameFa: "ریپل / تتر", market: "crypto", quote: "USDT", decimals: 4, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "XRPUSDT" }] },
+  { symbol: "BTCUSDT", nameFa: "بیت‌کوین / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: usdt("BTCUSDT") },
+  { symbol: "ETHUSDT", nameFa: "اتریوم / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: usdt("ETHUSDT") },
+  { symbol: "SOLUSDT", nameFa: "سولانا / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: usdt("SOLUSDT") },
+  { symbol: "BNBUSDT", nameFa: "بی‌ان‌بی / تتر", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: usdt("BNBUSDT") },
+  { symbol: "XRPUSDT", nameFa: "ریپل / تتر", market: "crypto", quote: "USDT", decimals: 4, tradingHours: "24x7", sources: usdt("XRPUSDT") },
   { symbol: "TONUSDT", nameFa: "تون‌کوین / تتر", market: "crypto", quote: "USDT", decimals: 3, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "TONUSDT" }] },
   { symbol: "XAUUSD", nameFa: "انس طلا (دلار)", market: "gold", quote: "USD", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "PAXGUSDT" }] },
   { symbol: "BTCIRT", nameFa: "بیت‌کوین / تومان", market: "crypto", quote: "IRT", decimals: 0, tradingHours: "24x7", sources: [{ provider: "nobitex", ticker: "BTCIRT" }, { provider: "wallex", ticker: "BTCTMN" }] },

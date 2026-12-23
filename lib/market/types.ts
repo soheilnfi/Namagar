@@ -11,8 +11,10 @@ export const tfAvailable = (inst: { timeframes?: Timeframe[] }, tf: Timeframe) =
 export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
 /** Every figure carries its source, time and freshness (spec §1). */
 export type Freshness = "live" | "delayed" | "eod";
-export type SeriesResult = { symbol: string; tf: Timeframe; candles: Candle[]; source: string; freshness: Freshness; asOf: number };
-export type Quote = { symbol: string; last: number; changePct: number; source: string; freshness: Freshness; asOf: number };
+export type SeriesResult = { symbol: string; tf: Timeframe; candles: Candle[]; source: string; freshness: Freshness; asOf: number;
+  /** Priced by a domestic exchange because the global source did not answer. */
+  backup?: boolean };
+export type Quote = { symbol: string; last: number; changePct: number; source: string; freshness: Freshness; asOf: number; backup?: boolean };
 
 export type SourceRef = { provider: string; ticker: string };
 export type Instrument = {

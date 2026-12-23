@@ -17,20 +17,33 @@ export function aggregate(c: Candle[], step: number): Candle[] {
   return out;
 }
 
+type Udf = { t: number[]; o: number[]; h: number[]; l: number[]; c: number[]; v: number[] };
+/** Rial markets are shown in toman, USDT markets as they are. Daily bars open at Tehran midnight (20:30 UTC the day
+ *  before); they get that day's 00:00 UTC, as on every other source, so days don't double up when sources switch. */
+export function parseNobitex(j: Udf, ticker: string, daily: boolean): Candle[] {
+  const k = /USDT$/i.test(ticker) ? 1 : 10;
+  return j.t.map((t, i) => ({ t: daily ? Math.round(t / 86400) * 86400 : t, o: j.o[i] / k, h: j.h[i] / k, l: j.l[i] / k, c: j.c[i] / k, v: j.v[i] }));
+}
+
 export const nobitex: Provider = {
   id: "nobitex",
   async candles(ticker, tf, limit) {
-    const base = process.env.NOBITEX_API || "https://api.nobitex.ir";
+    const base = process.env.NOBITEX_API || "https://apiv2.nobitex.ir";
     const [res, srcTf] = RES[tf];
     const ratio = TF_SECONDS[tf] / TF_SECONDS[srcTf];
     const to = Math.floor(Date.now() / 1000);
     const from = to - TF_SECONDS[srcTf] * Math.min(limit * ratio, 2000);
-    const r = await fetch(`${base}/market/udf/history?symbol=${encodeURIComponent(ticker)}&resolution=${res}&from=${from}&to=${to}`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
-    if (!r.ok) throw new Error(`nobitex ${r.status}`);
-    const j = (await r.json()) as { s: string; t: number[]; o: number[]; h: number[]; l: number[]; c: number[]; v: number[] };
-    if (j.s !== "ok") throw new Error(`nobitex status ${j.s}`);
-    // Nobitex prices are in rial; show toman.
-    let rows: Candle[] = j.t.map((t, i) => ({ t, o: j.o[i] / 10, h: j.h[i] / 10, l: j.l[i] / 10, c: j.c[i] / 10, v: j.v[i] }));
+    // at most 500 bars a page, newest page first; a missing older page only shortens the history
+    const page = async (n: number): Promise<Candle[]> => {
+      const r = await fetch(`${base}/market/udf/history?symbol=${encodeURIComponent(ticker)}&resolution=${res}&from=${from}&to=${to}&page=${n}`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+      if (!r.ok) throw new Error(`nobitex ${r.status}`);
+      const j = (await r.json()) as Udf & { s: string };
+      if (j.s !== "ok") throw new Error(`nobitex status ${j.s}`);
+      return parseNobitex(j, ticker, srcTf === "1D");
+    };
+    const pages = Math.ceil(Math.min(limit * ratio, 2000) / 500);
+    const got = await Promise.all(Array.from({ length: pages }, (_, n) => (n ? page(n + 1).catch(() => []) : page(1))));
+    let rows = [...new Map(got.flat().map((c) => [c.t, c])).values()].sort((a, b) => a.t - b.t);
     if (ratio > 1) rows = aggregate(rows, TF_SECONDS[tf]);
     return rows.slice(-limit);
   },

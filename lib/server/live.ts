@@ -5,7 +5,7 @@ import type { Candle, Timeframe } from "../market/types";
 import { findInstrument } from "../market/instruments";
 import { getSeries } from "../market/registry";
 
-export type LiveEvent = { type: "bar"; candle: Candle; source: string; live: boolean } | { type: "status"; live: boolean; source: string };
+export type LiveEvent = { type: "bar"; candle: Candle; source: string; live: boolean; backup?: boolean } | { type: "status"; live: boolean; source: string };
 type Listener = (e: LiveEvent) => void;
 const KLINE: Record<Timeframe, string> = { "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "2h": "2h", "4h": "4h", "6h": "6h", "12h": "12h", "1D": "1d", "1W": "1w", "1M": "1M" };
 
@@ -30,21 +30,28 @@ class Feed {
     const base = process.env.BINANCE_WS || "wss://data-stream.binance.vision";
     const ws = new WebSocket(`${base}/ws/${ticker.toLowerCase()}@kline_${KLINE[this.tf]}`);
     this.ws = ws;
-    ws.onopen = () => { this.retry = 0; this.live = true; this.stopPoll(); this.emit({ type: "status", live: true, source: "binance" }); };
+    // blocked or cut connections often neither open nor close: without a bar for a while, poll (which falls back to
+    // the domestic exchanges) and connect again
+    let ended = false; let quiet: ReturnType<typeof setTimeout>;
+    const wait = (ms: number) => { clearTimeout(quiet); quiet = setTimeout(end, ms); };
+    const end = () => {
+      if (ended) return; ended = true; clearTimeout(quiet); try { ws.close(); } catch {}
+      if (this.closed) return;
+      this.live = false; this.emit({ type: "status", live: false, source: "binance" });
+      this.poll(); // keep prices moving while the socket is down
+      setTimeout(() => this.connect(ticker), Math.min(30_000, 1000 * 2 ** this.retry++));
+    };
+    wait(6_000);
+    ws.onopen = () => { if (!ended) wait(60_000); };
     ws.onmessage = (m) => {
+      if (ended) return; wait(60_000);
+      if (!this.live) { this.retry = 0; this.live = true; this.stopPoll(); this.emit({ type: "status", live: true, source: "binance" }); }
       try {
         const k = JSON.parse(String(m.data)).k;
         this.emit({ type: "bar", source: "binance", live: true, candle: { t: k.t / 1000, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v } });
       } catch {}
     };
-    ws.onclose = () => {
-      if (this.closed) return;
-      this.live = false; this.emit({ type: "status", live: false, source: "binance" });
-      this.poll(); // keep prices moving while the socket is down
-      const wait = Math.min(30_000, 1000 * 2 ** this.retry++);
-      setTimeout(() => this.connect(ticker), wait);
-    };
-    ws.onerror = () => ws.close();
+    ws.onclose = end; ws.onerror = end;
   }
 
   private poll() {
@@ -52,7 +59,7 @@ class Feed {
     const tick = async () => {
       try {
         const s = await getSeries(this.symbol, this.tf, 3);
-        for (const c of s.candles) this.emit({ type: "bar", candle: c, source: s.source, live: false });
+        for (const c of s.candles) this.emit({ type: "bar", candle: c, source: s.source, live: false, backup: s.backup });
       } catch {}
     };
     const eod = !!findInstrument(this.symbol)?.timeframes;
