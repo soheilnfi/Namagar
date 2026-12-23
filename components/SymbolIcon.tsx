@@ -1,5 +1,6 @@
 // Round symbol logos drawn in SVG (no third-party images): coin glyphs in each coin's colour, flags for currencies,
 // gold and silver medallions, and a lettered badge for Tehran stocks. Pairs show the quote as a small second circle.
+// A logo uploaded in the admin panel covers the drawing (rules from /api/logos).
 // Safe in server and client components (no hooks, no clip-path ids).
 import { splitSymbol } from "@/lib/symbols/split";
 export { splitSymbol };
@@ -56,7 +57,7 @@ export default function SymbolIcon({ symbol, name, market, size = 24, pair = tru
   const main = art(base, name, market);
   // the quote badge only where it tells something: fiat/crypto crosses (not every coin/USDT pair)
   const showQuote = pair && quote && (FLAGS[base] || FLAGS[quote] && !COINS[base] || base === "USDT" || /^(XAU|XAG)/.test(base));
-  if (!showQuote) return <span className="sym-ic" style={{ width: size, height: size }}><Disc a={main} size={size} /></span>;
+  if (!showQuote) return <span className="sym-ic" style={{ width: size, height: size }}><Disc a={main} size={size} /><i className={`sym-logo sl-${symbol}`} /></span>;
   const small = Math.round(size * 0.62);
   return <span className="sym-ic pair" style={{ width: size, height: size }}>
     <span style={{ position: "absolute", insetInlineStart: 0, bottom: 0 }}><Disc a={main} size={small + 2} /></span>

@@ -1139,3 +1139,15 @@ body.dragging { cursor: grabbing; user-select: none; }
 @keyframes ha-focus { 0%, 28% { transform: none; } 34%, 61% { transform: translateX(90px); } 67%, 94% { transform: translateX(180px); } }
 @media (max-width: 980px) { .st-wrap.with-art { grid-template-columns: 1fr; gap: 36px; } .st-art { width: min(340px, 86%); margin: 0 auto; } }
 @media (prefers-reduced-motion: reduce) { .st-art * { animation: none !important; } .ha-flow { display: none; } .ha-wave { opacity: .3; } }
+/* alerts beside the chart; timeframe button */
+.al-form { display: flex; flex-direction: column; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.al-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .al-form .inp { width: 100%; min-width: 0; } .al-lb { font-size: 12px; margin-bottom: 5px; }
+.al-form .spn-chips { align-items: center; margin-bottom: 10px; } .al-more { font-size: 11px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.al-save { width: 100%; height: 38px; justify-content: center; border-radius: 12px; }
+.al-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; } .al-row:hover, .al-row.sel { background: var(--hover); } .al-row.off .al-main { opacity: .55; }
+.al-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: start; font-size: 12px; } .al-main b { color: var(--strong); font-weight: 700; line-height: 1.6; } .al-main em { font-style: normal; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.al-act { display: flex; flex: none; } .al-act button { min-width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); font-size: 11.5px; } .al-act button:hover { background: var(--panel2); color: var(--strong); } .al-act.sure button { padding: 0 8px; } .al-act.sure .down { color: var(--down); font-weight: 700; }
+.al-foot { display: flex; justify-content: space-between; font-size: 11px; margin: 10px 0 0; } .al-foot a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.topbar .tb-btn.tf-btn { background: var(--panel2); gap: 5px; padding: 0 12px; } .tf-btn b { font-weight: 700; color: var(--strong); } .tf-btn svg { transition: transform .2s; } .tf-btn[aria-expanded=true] svg { transform: rotate(180deg); }
+/* uploaded symbol logos cover the drawn badge (/api/logos fills in the ones that exist) */
+.sym-logo { display: none; position: absolute; inset: 0; border-radius: 50%; background: #fff center / cover no-repeat; }

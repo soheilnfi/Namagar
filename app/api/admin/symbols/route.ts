@@ -14,10 +14,11 @@ export async function GET(req: NextRequest) {
   invalidateInstruments(); await syncInstruments();
   const over = (await db.query("SELECT symbol, data, enabled, position, updated_at FROM instruments_admin")).rows;
   const fresh = (await db.query("SELECT symbol, tf, extract(epoch FROM max(t))::bigint AS last FROM candles GROUP BY symbol, tf").catch(() => ({ rows: [] }))).rows;
+  const logos = new Set((await db.query("SELECT symbol FROM symbol_logos")).rows.map((x) => x.symbol));
   const all = [...BUILTIN.map((b) => b.symbol), ...over.filter((o) => !BUILTIN.some((b) => b.symbol === o.symbol)).map((o) => o.symbol)];
   const rows = all.map((sym) => {
     const live = INSTRUMENTS.find((i) => i.symbol === sym); const o = over.find((x) => x.symbol === sym); const b = BUILTIN.find((x) => x.symbol === sym);
-    return { symbol: sym, builtin: !!b, enabled: !!live, overridden: !!o, inst: live ?? { ...(b ?? {}), ...(o?.data ?? {}) }, position: o?.position ?? null,
+    return { symbol: sym, builtin: !!b, enabled: !!live, overridden: !!o, logo: logos.has(sym), inst: live ?? { ...(b ?? {}), ...(o?.data ?? {}) }, position: o?.position ?? null,
       lastCandle: fresh.filter((f) => f.symbol === sym).map((f) => ({ tf: f.tf, last: Number(f.last) })) };
   });
   return NextResponse.json({ rows, providers: PROVIDERS });
@@ -29,6 +30,7 @@ const Body = z.discriminatedUnion("act", [
   z.object({ act: z.literal("save"), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,24}$/), data: Inst, enabled: z.boolean(), position: z.number().int().min(0).max(10000) }),
   z.object({ act: z.literal("toggle"), symbol: z.string().max(24), enabled: z.boolean() }),
   z.object({ act: z.literal("reset"), symbol: z.string().max(24) }),
+  z.object({ act: z.literal("logo"), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,24}$/), image: z.string().max(90_000).nullable() }),
   z.object({ act: z.literal("test"), symbol: z.string().max(24) }),
 ]);
 export async function POST(req: NextRequest) {
@@ -38,6 +40,15 @@ export async function POST(req: NextRequest) {
   if (d.act === "test") { // fetch a few candles through the normal source chain
     try { const r = await getSeries(d.symbol, "1D", 5); return NextResponse.json({ ok: true, source: r.source, last: r.candles.at(-1) }); }
     catch (e) { return NextResponse.json({ ok: false, error: (e as Error).message }); }
+  }
+  if (d.act === "logo") {
+    if (d.image) { // the type comes from the bytes, not from what the browser says; no SVG (it can carry scripts)
+      const b = Buffer.from(d.image, "base64"); const h = b.toString("latin1", 0, 12);
+      const mime = h.startsWith("\x89PNG") ? "image/png" : h.startsWith("\xff\xd8\xff") ? "image/jpeg" : h.startsWith("RIFF") && h.endsWith("WEBP") ? "image/webp" : null;
+      if (!mime || b.length > 65536) return NextResponse.json({ error: "تصویر باید PNG، JPEG یا WebP و کمتر از ۶۴ کیلوبایت باشد" }, { status: 400 });
+      await db.query("INSERT INTO symbol_logos(symbol,mime,data) VALUES($1,$2,$3) ON CONFLICT (symbol) DO UPDATE SET mime=EXCLUDED.mime, data=EXCLUDED.data, updated_at=now()", [d.symbol, mime, b]);
+    } else await db.query("DELETE FROM symbol_logos WHERE symbol=$1", [d.symbol]);
+    await adminLog(s, d.image ? "symbol.logo" : "symbol.logo.delete", `symbol:${d.symbol}`, null, null); return NextResponse.json({ ok: true });
   }
   const before = (await db.query("SELECT data, enabled, position FROM instruments_admin WHERE symbol=$1", [d.symbol])).rows[0] ?? null;
   if (d.act === "save") await db.query(`INSERT INTO instruments_admin(symbol,data,enabled,position,updated_at) VALUES($1,$2,$3,$4,now())

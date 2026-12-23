@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useJson, usePrefs } from "@/lib/client/usePrefs";
 import { fmtNum, fmtDateTime } from "@/lib/fmt";
-import { TSE_KINDS, PORTFOLIO_KINDS, type AlertKind } from "@/lib/alerts/eval";
-import { GOLD_ITEMS } from "@/lib/market/gold";
+import { PORTFOLIO_KINDS, type AlertKind } from "@/lib/alerts/eval";
+import { kindOk, NO_VALUE, num, OPS, PATTERNS, unitOf } from "@/lib/alerts/form";
+import { TIMEFRAMES } from "@/lib/market/types";
 import { LIBRARY } from "@/lib/chart/library";
 import { enablePush } from "@/components/pwa/RegisterSW";
 
@@ -14,12 +15,7 @@ type Alert = { id: number; symbol: string; name?: string; kind: AlertKind; value
 type Ch = { ready: Record<string, boolean>; configured: Record<string, boolean>; fa: Record<string, string>; links: string[]; emailVerified: boolean; phone: boolean };
 type List = { alerts: Alert[]; limit: number; plan: string; push: boolean; groups: { fa: string; kinds: AlertKind[] }[]; kindFa: Record<AlertKind, string>; channels: Ch; prefs: { quietFrom?: string; quietTo?: string; detailed?: boolean } };
 type Ev = { id: number; message: string; created_at: string };
-const PATTERNS: [string, string][] = [["hammer", "چکش"], ["invhammer", "چکش معکوس"], ["bull_engulf", "پوشای صعودی"], ["bear_engulf", "پوشای نزولی"], ["morning", "ستاره‌ی صبحگاهی"], ["evening", "ستاره‌ی شامگاهی"],
-  ["piercing", "نفوذی"], ["darkcloud", "ابر سیاه"], ["soldiers", "سه سرباز سفید"], ["crows", "سه کلاغ سیاه"], ["doji", "دوجی"], ["shooting", "ستاره‌ی دنباله‌دار"], ["hanging", "مرد آویزان"]];
-const OPS: Record<string, string> = { cross_above: "قطع رو به بالا", cross_below: "قطع رو به پایین", above: "بالاتر از", below: "پایین‌تر از" };
-const TFS = ["5m", "15m", "1h", "4h", "1D", "1W"];
-const NO_VALUE: AlertKind[] = ["queue_buy", "queue_sell", "limit_up", "limit_down", "line", "pattern", "script", "codal", "screener"];
-const num = (s: string) => Number(String(s).replace(/[٬,]/g, "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))));
+const TFS = TIMEFRAMES.slice(TIMEFRAMES.indexOf("5m"));
 
 export default function AlertsPage({ instruments, initialSymbol, initialPrice, initialLine, initialScreener, initialIndicator }: { initialIndicator?: { ind: string; tf: string; p: Record<string, number> }; instruments: { symbol: string; nameFa: string; tse?: boolean }[]; initialSymbol?: string; initialPrice?: number; initialLine?: number[]; initialScreener?: string }) {
   const p = usePrefs();
@@ -34,20 +30,12 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [filter, setFilter] = useState("");
   const useFormula = f.symbol === "=";
-  const isGold = GOLD_ITEMS.some((g) => g.symbol === f.symbol);
   const isTse = !!instruments.find((i) => i.symbol === f.symbol)?.tse;
-  const ok = (k: AlertKind) => {
-    if (useFormula) return ["cross_above", "cross_below", "in_range", "pct_up", "pct_down"].includes(k);
-    if (k.startsWith("bubble")) return isGold;
-    if (TSE_KINDS.includes(k) || ["limit_up", "limit_down", "codal", "option_expiry"].includes(k)) return isTse;
-    if (k === "funding") return f.symbol.endsWith("USDT");
-    return true;
-  };
+  const ok = (k: AlertKind) => kindOk(k, f.symbol, isTse);
   const kfa = list.data?.kindFa;
   const portfolio = PORTFOLIO_KINDS.includes(f.kind); const isScreener = f.kind === "screener";
   const noValue = NO_VALUE.includes(f.kind);
-  const unit = f.kind.startsWith("pct") || f.kind.startsWith("bubble") || portfolio || f.kind === "spread" || f.kind === "funding" ? "درصد" : f.kind.endsWith("flow_above") ? "میلیارد تومان"
-    : f.kind === "volume_spike" ? "چند برابر میانگین" : f.kind === "option_expiry" ? "روز مانده" : f.kind === "in_range" ? "کف بازه" : f.kind === "indicator" ? "مقدار" : "قیمت";
+  const unit = unitOf(f.kind);
   const ind = LIBRARY.find((x) => x.id === f.ind);
   const active = list.data?.alerts.filter((a) => a.active).length ?? 0;
   useEffect(() => { if (list.data && !ok(f.kind)) setF((x) => ({ ...x, kind: "cross_above" })); }, [f.symbol]); // eslint-disable-line react-hooks/exhaustive-deps

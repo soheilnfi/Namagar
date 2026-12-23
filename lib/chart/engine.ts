@@ -268,6 +268,12 @@ export class ChartEngine {
     for (const cmp of this.compares) lines.push({ label: cmp.symbol, color: cmp.color, values: this.align(cmp.candles) });
     return lines;
   }
+  /** Change of a compared symbol from the first visible bar to bar i (default: the last visible one), in percent. */
+  comparePct(symbol: string, i?: number): number | null {
+    const c = this.compares.find((x) => x.symbol === symbol); if (!c || !this.view.length) return null;
+    const v = this.align(c.candles); const [a, b] = this.visibleRange(); let k = a; while (k <= b && Number.isNaN(v[k])) k++;
+    const x = v[i ?? b]; return v[k] && Number.isFinite(x) ? (x / v[k] - 1) * 100 : null;
+  }
   private alignCache = new Map<Compare["candles"], { len: number; v: number[] }>();
   private align(c: Candle[]) {
     const h = this.alignCache.get(c); if (h && h.len === this.view.length) return h.v;

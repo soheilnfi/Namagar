@@ -18,12 +18,12 @@ import { getScript } from "../lib/server/scripts.ts";
 import { compile, run } from "../lib/script/lang.ts";
 import { getTxs } from "../lib/portfolio/server.ts";
 import { positions } from "../lib/portfolio/calc.ts";
-import type { Candle, Timeframe } from "../lib/market/types.ts";
+import { TIMEFRAMES, type Candle, type Timeframe } from "../lib/market/types.ts";
 import { prepare, run as runScreener } from "../lib/screener/server.ts";
 
 const fmt = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 }).format(n);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const TFS = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
+const TFS: string[] = TIMEFRAMES;
 type Row = { id: string; user_id: string; symbol: string; kind: AlertKind; value: string; note: string; repeat: boolean; cooldown_sec: number; expires_at: Date | null; channels: string[];
   last_price: string | null; last_fired_at: Date | null; params: Record<string, unknown>; state: Record<string, unknown>; portfolio_id: string | null };
 type Fired = { userId: number; alertId: number; price: number; channels: string[]; msg: string; short: string };

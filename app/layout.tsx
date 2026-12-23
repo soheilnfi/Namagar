@@ -17,6 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head><link rel="icon" href={brand.icon} />
         <link rel="apple-touch-icon" href={brand.icon} />
         {brand.accent !== "#2962ff" && <style>{`:root,[data-theme]{--accent:${brand.accent};--accent-h:${brand.accentHover}}`}</style>}
+        <link rel="stylesheet" href="/api/logos" />
         {/* apply the saved theme before first paint (no flash) */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=JSON.parse(localStorage.getItem("ng.prefs")||"{}").theme;if(t)document.documentElement.dataset.theme=t}catch(e){}` }} />
         <link rel="preload" href="/fonts/IRANYekanXVF.ttf" as="font" type="font/ttf" crossOrigin="" /></head>

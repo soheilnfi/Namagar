@@ -5,9 +5,16 @@ import { act, ago, Err, fa, Num, Section, Switch, toast, useApi, api } from "./u
 
 type Src = { provider: string; ticker: string };
 type Inst = { nameFa: string; market: string; quote: string; decimals: number; tradingHours: string; timeframes?: string[]; sources: Src[] };
-type Row = { symbol: string; builtin: boolean; enabled: boolean; overridden: boolean; inst: Inst; position: number | null; lastCandle: { tf: string; last: number }[] };
+type Row = { symbol: string; builtin: boolean; enabled: boolean; overridden: boolean; logo: boolean; inst: Inst; position: number | null; lastCandle: { tf: string; last: number }[] };
 const MARKETS: Record<string, string> = { crypto: "رمزارز", gold: "طلا", fx: "ارز", metal: "فلزات", stock: "بورس" };
 const TFS = TIMEFRAMES;
+
+/** Any picture becomes a 128×128 PNG on white, whole logo inside the circle. */
+async function toLogo(file: File) {
+  const img = await createImageBitmap(file); const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d")!;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 128, 128); const k = 92 / Math.max(img.width, img.height); const w = img.width * k, h = img.height * k; x.imageSmoothingQuality = "high"; x.drawImage(img, (128 - w) / 2, (128 - h) / 2, w, h);
+  return c.toDataURL("image/png").split(",")[1];
+}
 
 export default function Symbols() {
   const { data, error, reload } = useApi<{ rows: Row[]; providers: string[] }>("/api/admin/symbols");
@@ -41,6 +48,11 @@ export default function Symbols() {
         <label>ترتیب<Num value={edit.position} onChange={(v) => setEdit({ ...edit, position: v })} width={80} /></label>
         <label>بازه‌های زمانی (خالی = همه)<span className="row">{TFS.map((t) => <label key={t} className="row" style={{ gap: 3 }}><input type="checkbox" checked={!edit.inst.timeframes || edit.inst.timeframes.includes(t)} onChange={(e) => { const cur = edit.inst.timeframes ?? TFS; const n = e.target.checked ? [...cur, t] : cur.filter((x) => x !== t); setEdit({ ...edit, inst: { ...edit.inst, timeframes: n.length === TFS.length ? undefined : TFS.filter((x) => n.includes(x)) } }); }} />{t}</label>)}</span></label>
       </div>
+      {!edit.isNew && <><h4>لوگو</h4><div className="row" style={{ marginBottom: 10 }}>
+        {data.rows.find((r) => r.symbol === edit.symbol)?.logo && <img src={`/api/logos/${edit.symbol}?v=${Date.now()}`} alt="" width={40} height={40} style={{ borderRadius: "50%" }} />}
+        <label className="btn sm">انتخاب تصویر<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const image = await toLogo(f).catch(() => null); if (!image) return toast(false, "این فایل تصویر نیست"); act("/api/admin/symbols", { act: "logo", symbol: edit.symbol, image }, "لوگو ذخیره شد", reload); }} /></label>
+        {data.rows.find((r) => r.symbol === edit.symbol)?.logo && <button className="btn sm" onClick={() => act("/api/admin/symbols", { act: "logo", symbol: edit.symbol, image: null }, "لوگو پاک شد", reload)}>حذف لوگو</button>}
+        <span className="muted" style={{ fontSize: 12 }}>PNG، JPEG یا WebP؛ خودکار کوچک و گرد می‌شود. تا ۵ دقیقه بعد همه‌جا دیده می‌شود.</span></div></>}
       <h4>منابع (به ترتیب؛ اگر اولی جواب نداد، بعدی)</h4>
       {edit.inst.sources.map((s, i) => <div key={i} className="row" style={{ marginBottom: 6 }}>
         <select value={s.provider} onChange={(e) => { const n = [...edit.inst.sources]; n[i] = { ...s, provider: e.target.value }; setEdit({ ...edit, inst: { ...edit.inst, sources: n } }); }}>{data.providers.map((p) => <option key={p}>{p}</option>)}</select>

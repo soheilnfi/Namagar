@@ -55,20 +55,6 @@ export function ObjectTree({ drawings, setDrawings, toolFa, onSelect, selId, ove
   </div>;
 }
 
-type Alert = { id: number; symbol: string; kind: string; value: number | null; note: string | null; active: boolean; paused: boolean; last_fired_at: string | null };
-export function AlertsPanel({ symbol, loggedIn, P }: { symbol: string; loggedIn: boolean; P: (n: number) => string }) {
-  const [list, setList] = useState<Alert[] | null>(null); const [kindFa, setKindFa] = useState<Record<string, string>>({});
-  useEffect(() => { if (!loggedIn) return; fetch("/api/alerts").then((r) => (r.ok ? r.json() : null)).then((j) => { setList((j?.alerts ?? []).filter((a: Alert) => a.symbol === symbol)); setKindFa(j?.kindFa ?? {}); }).catch(() => setList([])); }, [symbol, loggedIn]);
-  const add = <a className="btn sm spn-btn" href={`/alerts?symbol=${encodeURIComponent(symbol)}`}><Icon n="plus" size={13} /> هشدار جدید</a>;
-  if (!loggedIn) return <div className="spn"><div className="spn-h"><b>هشدارها</b></div><p className="muted spn-tip">برای ساختن هشدار وارد شوید.</p><a className="btn sm spn-btn" href={`/login?next=/chart/${encodeURIComponent(symbol)}`}>ورود</a></div>;
-  return <div className="spn"><div className="spn-h"><b>هشدارهای این نماد</b>{add}</div>
-    {!list ? <div className="spn-skel" /> : list.length ? list.map((a) => <a key={a.id} href="/alerts" className={`spn-alert ${a.active && !a.paused ? "" : "off"}`}>
-      <span className={`spn-dot ${a.active && !a.paused ? "on" : ""}`} /><span><b>{kindFa[a.kind] ?? a.kind}{a.value != null ? <span className="ltr"> {P(a.value)}</span> : null}</b>
-        <em>{a.paused ? "متوقف" : !a.active ? "غیرفعال" : a.last_fired_at ? `آخرین فعال‌شدن ${ago(a.last_fired_at)}` : "فعال، هنوز فعال نشده"}{a.note ? ` · ${a.note}` : ""}</em></span></a>)
-      : <p className="muted spn-tip">هشداری برای این نماد ندارید. روی هر خط افقی یا خط روند هم می‌شود هشدار گذاشت.</p>}
-  </div>;
-}
-
 export function NewsPanel({ symbol }: { symbol: string }) {
   const [items, setItems] = useState<{ id: number; title: string; link: string; source: string; summary?: string; published_at: string }[] | null>(null); const [all, setAll] = useState(false);
   useEffect(() => { setItems(null); fetch(`/api/news?limit=25${all || symbol.startsWith("=") ? "" : `&symbol=${encodeURIComponent(symbol)}`}`).then((r) => (r.ok ? r.json() : null)).then((j) => setItems(j?.items ?? [])).catch(() => setItems([])); }, [symbol, all]);

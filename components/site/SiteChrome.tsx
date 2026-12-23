@@ -3,6 +3,7 @@
 // a floating call-to-action pill after the hero, and scroll reveal for [data-reveal] blocks.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ScrambleHover from "./ScrambleHover";
 import { usePathname } from "next/navigation";
 import { SITE_MENU, Logo } from "./menu";
 
@@ -23,7 +24,7 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
     document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
     return () => { removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); io.disconnect(); };
   }, [path]);
-  return <div className="st">
+  return <div className="st"><ScrambleHover />
     <header ref={head} className={`st-head ${tone}`} onMouseLeave={() => setMenu(null)}>
       <Logo name={name} />
       <nav className="st-nav">{SITE_MENU.map((m) => <div key={m.fa} className="st-nav-g" onMouseEnter={() => setMenu(m.fa)}>

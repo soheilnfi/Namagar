@@ -64,7 +64,7 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
   return (
     <aside className="rightpanel" dir="rtl">
       <div className="wl-head" style={{ position: "relative" }}>
-        <button className="tb-btn" onClick={() => setMenu(!menu)} title="واچ‌لیست‌ها">{user && list ? list.name : "واچ‌لیست"} ▾</button>
+        <button className="tb-btn" onClick={() => setMenu(!menu)} title="واچ‌لیست‌ها">{user && list ? list.name : "واچ‌لیست"} <Icon n="chev" size={14} /></button>
         <span style={{ display: "flex", gap: 2 }}>
           <button className="tb-btn" title="افزودن نماد" onClick={onAdd}><Icon n="plus" /></button>
         </span>
