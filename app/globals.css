@@ -1159,3 +1159,12 @@ body.dragging { cursor: grabbing; user-select: none; }
 .tm-star .ic, .tm-star.on .ic { display: inline-block; } .tm-star.on .ic path { fill: currentColor; }
 .tick { margin-inline-start: 4px; } .tick .ic + .ic { margin-inline-start: -6px; } .verified .ic { display: block; margin: auto; }
 .menu button > .ic:last-child:not(:first-child) { margin-inline-start: auto; }
+/* chart settings in two levels */
+.menu.set-menu { width: 270px; max-height: min(76vh, 560px); overflow: hidden auto; padding: 6px; border-radius: 16px; }
+.set-pg { animation: set-l .2s cubic-bezier(.2,.8,.2,1); } .set-pg.in { animation-name: set-r; } @keyframes set-l { from { opacity: 0; transform: translateX(14px); } } @keyframes set-r { from { opacity: 0; transform: translateX(-14px); } }
+.menu .set-go { display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; padding: 9px 10px; border-radius: 11px; text-align: start; } .set-go > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .set-go b { font-size: 12.5px; font-weight: 700; color: var(--strong); } .set-go em { font-style: normal; font-size: 10.5px; color: var(--muted); }
+.set-go > .ic { color: var(--muted); } .menu .set-go > .ic:last-child { transform: rotate(90deg); margin: 0; }
+.set-head { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; gap: 6px; margin: -6px -6px 4px; padding: 8px; background: inherit; border-bottom: 1px solid var(--line); font-size: 13px; } .set-head b { color: var(--strong); }
+.set-menu .set-pg.in { background: inherit; } .menu .set-back { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 9px; flex: none; }
+.set-keys { margin: 0; padding: 2px 8px; } .set-keys > div { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; font-size: 12px; } .set-keys dd { margin: 0; display: flex; gap: 4px; } .set-keys kbd { min-width: 22px; padding: 1px 6px; border-radius: 6px; background: var(--panel2); color: var(--strong); font: 600 11px/1.7 system-ui, sans-serif; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .set-pg { animation: none; } }

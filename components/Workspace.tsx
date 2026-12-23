@@ -42,6 +42,10 @@ function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
 }
 const send = (url: string, body: unknown, method = "PUT") => fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+type SetPage = "date" | "lines" | "look" | "show" | "keys";
+const SET_PAGES: { k: SetPage; fa: string; sub: string; ic: string }[] = [{ k: "date", fa: "تاریخ و ارقام", sub: "", ic: "calendar" }, { k: "lines", fa: "خط‌ها و شمارش", sub: "شبکه، آخرین قیمت، شمارش معکوس", ic: "line" },
+  { k: "look", fa: "رنگ و ظاهر", sub: "رنگ کندل، پس‌زمینه، اندازه‌ی متن", ic: "image" }, { k: "show", fa: "نمایش روی چارت", sub: "پروفایل حجم، رویدادها، آهنربا", ic: "eye" }, { k: "keys", fa: "میانبرهای صفحه‌کلید", sub: "رسم، بزرگ‌نمایی، برگشت", ic: "help" }];
+const KEYS: [string, string][] = [["Alt T", "خط روند"], ["Alt H", "خط افقی"], ["Alt V", "خط عمودی"], ["Alt F", "فیبوناچی"], ["Alt R", "مستطیل"], ["Alt G", "رفتن به تاریخ"], ["/", "اندیکاتورها"], ["+ −", "بزرگ‌نمایی"], ["← →", "جابه‌جایی"], ["Ctrl D", "کپی رسم"], ["Delete", "حذف رسم"], ["Ctrl Z", "برگشت"], ["Ctrl Shift Z", "دوباره"]];
 type RTrade = { side: "long" | "short"; t: number; price: number; exitT: number; exitPrice: number };
 type Replay = { start: number; idx: number; playing: boolean; speed: number; pos: { side: "long" | "short"; t: number; price: number } | null; trades: RTrade[] };
 
@@ -90,6 +94,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const [modal, setModal] = useState<null | "ind" | "search" | "compare" | { edit: string }>(null);
   const [mobile, setMobile] = useState<"chart" | "watch">("chart");
   const [mTools, setMTools] = useState(false);
+  const [setPage, setSetPage] = useState<SetPage | null>(null);
   const [sel, setSel] = useState<Drawing | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -464,20 +469,28 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         <button className="tb-btn hide-sm" title="ذخیره‌ی تصویر چارت" onClick={snapshot}><Icon n="camera" /></button>
         <button className="tb-btn" title="تغییر پوسته" onClick={() => setPrefs({ ...prefs, theme: prefs.theme === "dark" ? "light" : "dark" })}><Icon n={prefs.theme === "dark" ? "sun" : "moon"} /></button>
         <div style={{ position: "relative" }}>
-          <button className="tb-btn" title="تنظیمات چارت" onClick={() => setMenu(menu === "settings" ? null : "settings")}><Icon n="gear" /></button>
+          <button className="tb-btn" title="تنظیمات چارت" onClick={() => { setSetPage(null); setMenu(menu === "settings" ? null : "settings"); }}><Icon n="gear" /></button>
           {menu === "settings" && (
-            <div className="menu" style={{ left: 0 }} onClick={(e) => e.stopPropagation()}>
+            <div className="menu set-menu" style={{ left: 0 }} onClick={(e) => e.stopPropagation()}>
+              {!setPage ? <div className="set-pg" key="root">
+                {SET_PAGES.map((x) => <button key={x.k} className="set-go" onClick={() => setSetPage(x.k)}><Icon n={x.ic} size={17} /><span><b>{x.fa}</b><em>{x.k === "date" ? `${prefs.calendar === "jalali" ? "جلالی" : "میلادی"} · ارقام ${prefs.digits === "fa" ? "فارسی" : "لاتین"}` : x.sub}</em></span><Icon n="chev" size={13} /></button>)}
+              </div> : <div className="set-pg in" key={setPage}>
+                <div className="set-head"><button className="set-back" title="بازگشت" aria-label="بازگشت به تنظیمات" onClick={() => setSetPage(null)}><Icon n="right" size={17} /></button><b>{SET_PAGES.find((x) => x.k === setPage)!.fa}</b></div>
+                {setPage === "date" && <>
               <h4>تقویم</h4>
               <button onClick={() => setPrefs({ ...prefs, calendar: "jalali" })}>جلالی {prefs.calendar === "jalali" && <Icon n="check" size={14} />}</button>
               <button onClick={() => setPrefs({ ...prefs, calendar: "gregorian" })}>میلادی {prefs.calendar === "gregorian" && <Icon n="check" size={14} />}</button>
               <h4>ارقام</h4>
               <button onClick={() => setPrefs({ ...prefs, digits: "fa" })}>فارسی ۱۲۳ {prefs.digits === "fa" && <Icon n="check" size={14} />}</button>
               <button onClick={() => setPrefs({ ...prefs, digits: "latn" })}>لاتین 123 {prefs.digits === "latn" && <Icon n="check" size={14} />}</button>
-              <h4>چارت</h4>
+                </>}
+                {setPage === "lines" && <>
               <button onClick={() => setVo({ ...vo, countdown: !vo.countdown })}>شمارش معکوس بسته شدن کندل {vo.countdown && <Icon n="check" size={14} />}</button>
               <button onClick={() => setVo({ ...vo, sessions: !vo.sessions })}>خط شروع هر روز {vo.sessions && <Icon n="check" size={14} />}</button>
               <button onClick={() => setVo({ ...vo, grid: !vo.grid })}>خطوط شبکه {vo.grid && <Icon n="check" size={14} />}</button>
               <button onClick={() => setVo({ ...vo, priceLine: !vo.priceLine })}>خط آخرین قیمت {vo.priceLine && <Icon n="check" size={14} />}</button>
+                </>}
+                {setPage === "look" && <>
               <div className="clr-row"><span>رنگ صعودی</span>{["#089981", "#26a69a", "#2962ff", "#22c55e", "#111111"].map((c) => <button key={c} className={`sw ${vo.up === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, up: c })} />)}</div>
               <div className="clr-row"><span>رنگ نزولی</span>{["#f23645", "#ef5350", "#ff9800", "#e91e63", "#9e9e9e"].map((c) => <button key={c} className={`sw ${vo.down === c ? "on" : ""}`} style={{ background: c }} title={c} onClick={() => setVo({ ...vo, down: c })} />)}</div>
               <button onClick={() => setVo({ ...vo, watermark: !vo.watermark })}>نام نماد در پس‌زمینه {vo.watermark && <Icon n="check" size={14} />}</button>
@@ -485,12 +498,14 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
                 const cur = prefs.theme === "dark" ? vo.bgDark : vo.bgLight; const shown = c || (prefs.theme === "dark" ? DARK.bg : LIGHT.bg);
                 return <button key={c || "def"} className={`sw ${(cur ?? "") === c ? "on" : ""}`} style={{ background: shown }} title={c ? c : "پیش‌فرض"} onClick={() => setVo(prefs.theme === "dark" ? { ...vo, bgDark: c } : { ...vo, bgLight: c })} />; })}</div>
               <div className="clr-row"><span>اندازه‌ی متن</span>{[10, 11, 12, 13].map((n) => <button key={n} className={`fs ${(vo.fontPx ?? 11) === n ? "on" : ""}`} onClick={() => setVo({ ...vo, fontPx: n })} title={`${n} پیکسل`}>{n.toLocaleString("fa-IR")}</button>)}</div>
-              <h4>نمایش</h4>
+                </>}
+                {setPage === "show" && <>
               <button onClick={() => setVp(!vp)}>پروفایل حجم {vp && <Icon n="check" size={14} />}</button>
               <button onClick={() => setShowEvents(!showEvents)}>رویدادها (سود، افزایش سرمایه، کدال، معامله‌های من) {showEvents && <Icon n="check" size={14} />}</button>
               <button onClick={() => setMagnet(!magnet)}>آهنربا {magnet && <Icon n="check" size={14} />}</button>
-              <h4>میانبرها</h4>
-              <div className="muted" style={{ padding: "4px 12px", fontSize: 11, lineHeight: 1.9 }}>Alt+T خط روند · Alt+H افقی · Alt+V عمودی · Alt+F فیبوناچی · Alt+R مستطیل<br />/ اندیکاتورها · + و − بزرگ‌نمایی · ← → جابه‌جایی · Delete حذف رسم · Ctrl+Z برگشت</div>
+                </>}
+                {setPage === "keys" && <dl className="set-keys">{KEYS.map(([k, fa]) => <div key={k}><dt>{fa}</dt><dd dir="ltr">{k.split(" ").map((x, n) => <kbd key={n}>{x}</kbd>)}</dd></div>)}</dl>}
+              </div>}
             </div>
           )}
         </div>
