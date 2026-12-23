@@ -130,6 +130,17 @@ export class ChartEngine {
     window.removeEventListener("pointerup", this.onUp); window.removeEventListener("keydown", this.onKey);
   }
 
+  // The last bar glides to each new price instead of jumping, so a live chart visibly moves up and down.
+  private glide = { t: 0, c: 0, at: 0 };
+  private calm = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private glided(): Candle | undefined {
+    const k = this.view[this.view.length - 1]; const g = this.glide; if (!k) return k; const now = performance.now(); const dt = Math.min(64, now - g.at); g.at = now;
+    if (this.calm || g.t !== k.t || NON_TIME.includes(this.type) || Math.abs(k.c - g.c) > (k.h - k.l) * 4 + Math.abs(k.c) * 0.01) { g.t = k.t; g.c = k.c; return k; }
+    g.c += (k.c - g.c) * (1 - Math.exp(-dt / 80));
+    if (Math.abs(this.pToY(k.c) - this.pToY(g.c)) < 0.15) { g.c = k.c; return k; }
+    return { ...k, c: g.c };
+  }
+
   setData(c: Candle[], intervalSec: number, keepView = false) { this.data = c; this.interval = intervalSec; this.transform(); if (!keepView) this.fit(); else this.request(); }
   /** Live update: replace the last bar or append a new one. */
   update(c: Candle) {
@@ -209,9 +220,11 @@ export class ChartEngine {
     return v[hi].t === v[lo].t ? lo : lo + (t - v[lo].t) / (v[hi].t - v[lo].t);
   }
   private idxToT(i: number) { const v = this.view; if (!v.length) return 0; const j = Math.max(0, Math.min(v.length - 1, Math.floor(i))); return v[j].t + (NON_TIME.includes(this.type) ? 0 : (i - j) * this.interval); }
+  /** Decimals on a percent/indexed scale: more when the visible range is narrow, so small moves still show in the number. */
+  private pctDigits(mid: number, wide: number) { const span = ((this.range.max - this.range.min) / this.base) * 100; return span < 1 ? 3 : span < 20 ? mid : wide; }
   private fmtAxis(p: number) {
-    if (this.scaleMode === "percent") { const v = (p / this.base - 1) * 100; return `${v >= 0 ? "+" : ""}${v.toFixed(Math.abs(v) < 10 ? 2 : 1)}%`; }
-    if (this.scaleMode === "indexed") return ((p / this.base) * 100).toFixed(1);
+    if (this.scaleMode === "percent") { const v = (p / this.base - 1) * 100; return `${v >= 0 ? "+" : ""}${v.toFixed(this.pctDigits(Math.abs(v) < 10 ? 2 : 1, Math.abs(v) < 10 ? 2 : 1))}%`; }
+    if (this.scaleMode === "indexed") return ((p / this.base) * 100).toFixed(this.pctDigits(2, 1));
     return this.opts.formatPrice(p);
   }
 
@@ -274,12 +287,13 @@ export class ChartEngine {
     const v = this.align(c.candles); const [a, b] = this.visibleRange(); let k = a; while (k <= b && Number.isNaN(v[k])) k++;
     const x = v[i ?? b]; return v[k] && Number.isFinite(x) ? (x / v[k] - 1) * 100 : null;
   }
-  private alignCache = new Map<Compare["candles"], { len: number; v: number[] }>();
+  private alignCache = new WeakMap<Compare["candles"], { key: string; v: number[] }>();
   private align(c: Candle[]) {
-    const h = this.alignCache.get(c); if (h && h.len === this.view.length) return h.v;
+    // both sides can change under the same length (another timeframe, a live bar), so the key holds their ends too
+    const vw = this.view, e = c[c.length - 1]; const key = `${vw.length}:${vw[0]?.t}:${vw[vw.length - 1]?.t}:${c.length}:${e?.t}:${e?.c}`; const h = this.alignCache.get(c); if (h?.key === key) return h.v;
     const out = new Array(this.view.length).fill(NaN); let j = 0;
     for (let i = 0; i < this.view.length; i++) { while (j + 1 < c.length && c[j + 1].t <= this.view[i].t) j++; if (c[j] && c[j].t <= this.view[i].t) out[i] = c[j].c; }
-    this.alignCache.set(c, { len: this.view.length, v: out }); return out;
+    this.alignCache.set(c, { key, v: out }); return out;
   }
 
   // ---- drawing ----
@@ -345,7 +359,9 @@ export class ChartEngine {
     if (this.showVolume) this.drawVolume(a, b, mainH);
     if (this.volumeProfile) this.drawVolumeProfile(a, b);
     this.drawFills(a, b);
-    this.drawSeries(a, b);
+    const lastReal = this.view[this.view.length - 1], lastShown = this.glided();
+    if (lastShown) this.view[this.view.length - 1] = lastShown; this.drawSeries(a, b); if (lastReal) this.view[this.view.length - 1] = lastReal;
+    if (lastShown !== lastReal) this.request();
     for (const ln of lines) this.drawLine(ln.values, a, b, ln.color, ln.dash, undefined, ln.dots);
     this.drawLevels();
     this.drawDrawings();
@@ -365,7 +381,7 @@ export class ChartEngine {
     ctx.textAlign = "center";
     for (const { i, label } of tTicks) ctx.fillText(label, this.idxToX(i), this.h - TIME_H / 2);
 
-    const last = this.view[this.view.length - 1], prev = this.view[this.view.length - 2];
+    const last = lastShown!, prev = this.view[this.view.length - 2];
     const lastColor = !prev || last.c >= (this.type === "line" ? prev.c : this.type === "columns" ? 0 : last.o) ? T.up : T.down;
     const ly = this.pToY(last.c);
     if (ly >= 0 && ly <= mainH) {

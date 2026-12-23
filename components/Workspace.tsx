@@ -190,14 +190,29 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const shownCompares = useMemo(() => compares.filter((c) => c.symbol !== inst.symbol), [compares, inst.symbol]);
   const [cmpState, setCmpState] = useState<Record<string, "ok" | "daily" | "error">>({});
   useEffect(() => {
-    let dead = false; setCmpState({});
-    const get = (sy: string, t: Timeframe) => fetch(`/api/candles?symbol=${encodeURIComponent(sy)}&tf=${t}&limit=1000`).then((r) => (r.ok ? r.json() : null)).then((j) => (j?.candles ?? []) as Candle[]).catch(() => [] as Candle[]);
-    Promise.all(shownCompares.map(async (c) => {
-      const i = instruments.find((x) => x.symbol === c.symbol); const daily = i ? !tfAvailable(i, tf) : c.symbol.startsWith("TSE_") && !["1D", "1W", "1M"].includes(tf);
-      const candles = daily ? (await get(c.symbol, "1D")).map((k) => ({ ...k, t: k.t + 86400 })) : await get(c.symbol, tf);
-      return { ...c, candles, state: candles.length ? (daily ? "daily" as const : "ok" as const) : "error" as const };
-    })).then((list) => { if (dead || !engine.current) return; engine.current.compares = list.filter((x) => x.candles.length); engine.current.request(); setCmpState(Object.fromEntries(list.map((x) => [x.symbol, x.state]))); });
-    return () => { dead = true; };
+    let dead = false, es: EventSource | null = null; setCmpState({}); if (engine.current) { engine.current.compares = []; engine.current.request(); }
+    const get = (sy: string, t: Timeframe) => fetch(`/api/candles?symbol=${encodeURIComponent(sy)}&tf=${t}&limit=1000`).then((r) => (r.ok ? r.json() : null)).then((j) => ({ candles: (j?.candles ?? []) as Candle[], source: (j?.source ?? "") as string })).catch(() => ({ candles: [] as Candle[], source: "" }));
+    const load = async () => {
+      const list = await Promise.all(shownCompares.map(async (c) => {
+        const i = instruments.find((x) => x.symbol === c.symbol); const daily = i ? !tfAvailable(i, tf) : c.symbol.startsWith("TSE_") && !["1D", "1W", "1M"].includes(tf);
+        const r = await get(c.symbol, daily ? "1D" : tf); const candles = daily ? r.candles.map((k) => ({ ...k, t: k.t + 86400 })) : r.candles;
+        return { ...c, candles, source: r.source, state: candles.length ? (daily ? "daily" as const : "ok" as const) : "error" as const };
+      }));
+      if (dead || !engine.current) return list; engine.current.compares = list.filter((x) => x.candles.length); engine.current.request(); setCmpState(Object.fromEntries(list.map((x) => [x.symbol, x.state]))); return list;
+    };
+    if (shownCompares.length) load().then((first) => {
+      let list = first; const live = list.filter((x) => x.state === "ok" && !x.symbol.startsWith("=")); if (dead || !live.length) return;
+      // their live bars, all on one connection; after a drop, or when another source takes over, the history is loaded again
+      let dropped = false, reloadAt = 0; const again = () => { if (Date.now() - reloadAt < 15_000) return; reloadAt = Date.now(); load().then((l) => { list = l; }); };
+      es = new EventSource(`/api/stream?symbols=${encodeURIComponent(live.map((x) => x.symbol).join(","))}&tf=${tf}`);
+      es.addEventListener("bar", (m) => {
+        const e = JSON.parse((m as MessageEvent).data); const c = list.find((x) => x.symbol === e.symbol); if (dead || !c?.candles.length) return; if (c.source.replace(" (آرشیو)", "") !== e.source.replace(" (آرشیو)", "")) return again();
+        const f = c.candles, last = f[f.length - 1]; if (last.t === e.candle.t) f[f.length - 1] = e.candle; else if (e.candle.t > last.t) f.push(e.candle); else return;
+        engine.current?.request();
+      });
+      es.onerror = () => { dropped = true; }; es.onopen = () => { if (dropped) { dropped = false; again(); } };
+    });
+    return () => { dead = true; es?.close(); };
   }, [shownCompares, tf, instruments]);
   const removeCompare = (sy: string) => { const left = compares.filter((c) => c.symbol !== sy); setCompares(left); if (!left.length && scaleMode === "percent") setScaleMode("price"); };
   const addCompare = (sy: string, _add?: boolean, nameFa?: string) => {
