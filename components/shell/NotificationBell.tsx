@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -15,7 +16,7 @@ export default function NotificationBell() {
   return (
     <div style={{ position: "relative" }}>
       <button className="icon-btn" style={{ position: "relative" }} aria-label="اعلان‌ها" onClick={() => { setOpen(!open); if (unread) fetch("/api/alerts/events", { method: "POST" }).then(() => setItems(items.map((x) => ({ ...x, read: true })))); }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>{unread > 0 && <span className="badge">{unread}</span>}
+        <Icon n="bell" size={18} />{unread > 0 && <span className="badge">{unread}</span>}
       </button>
       {open && (
         <div className="menu" style={{ left: 0, width: 320, maxHeight: 400, overflow: "auto" }}>

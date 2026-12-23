@@ -1151,3 +1151,5 @@ body.dragging { cursor: grabbing; user-select: none; }
 .topbar .tb-btn.tf-btn { background: var(--panel2); gap: 5px; padding: 0 12px; } .tf-btn b { font-weight: 700; color: var(--strong); } .tf-btn svg { transition: transform .2s; } .tf-btn[aria-expanded=true] svg { transform: rotate(180deg); }
 /* uploaded symbol logos cover the drawn badge (/api/logos fills in the ones that exist) */
 .sym-logo { display: none; position: absolute; inset: 0; border-radius: 50%; background: #fff center / cover no-repeat; }
+/* licensed icon set: a touch bolder so it holds at 16-20px */
+.ic-l { flex: none; } .ic-l [stroke-width] { stroke-width: 1.65; }

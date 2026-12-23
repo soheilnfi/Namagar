@@ -53,3 +53,5 @@ Dev test account (local DB only): see `docs/dev-seed.md`. Without `ZARINPAL_MERC
 | `docs/` | Roadmap and architecture decisions |
 
 Font: IRANYekanX variable (licensed, **not in git**: the repo is public). Copy `IRANYekanXVF.ttf` into `public/fonts/` before building. Axis `dots` = 2.
+
+Interface icons: Iconly (licensed, **not in git**; its terms forbid redistributing the files). Copy `licensed/iconly.json` (icon name → SVG content on a 24 grid) before building; without it the site uses its own drawings from `components/icons.tsx`.

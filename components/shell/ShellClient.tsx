@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "@/components/icons";
 import NotificationBell from "./NotificationBell";
 import SearchOverlay from "./SearchOverlay";
 
@@ -38,8 +39,7 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
       </nav>
       <span className="grow" />
       <button className="icon-btn theme-btn" onClick={toggle} title={theme === "dark" ? "پوسته‌ی روشن" : "پوسته‌ی تیره"} aria-label="تغییر پوسته">
-        {theme === "dark" ? <svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-12V2h0M11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z" /></svg>
-          : <svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M21 14.5A9 9 0 0 1 9.5 3a9 9 0 1 0 11.5 11.5Z" /></svg>}
+        <Icon n={theme === "dark" ? "sun" : "moon"} size={18} />
       </button>
       {user ? (
         <>

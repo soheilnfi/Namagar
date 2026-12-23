@@ -1,4 +1,6 @@
-// Inline stroke icons (no external icon fonts: works when foreign CDNs are blocked).
+// Inline stroke icons (no external icon fonts: works when foreign CDNs are blocked). Interface icons come from the
+// licensed Iconly set when it was present at build time (see next.config.mjs); the drawings here are the fallback and
+// the only source for the chart's drawing tools.
 const P: Record<string, string> = {
   pricerange: "M3 3h12M3 15h12M9 3v12M7 5l2-2 2 2M7 13l2 2 2-2",
   daterange: "M3 3v12M15 3v12M3 9h12M5 7l-2 2 2 2M13 7l2 2-2 2",
@@ -21,6 +23,10 @@ const P: Record<string, string> = {
   edit: "M3 15l.8-3.4L12 3.4l2.6 2.6-8.2 8.2zM10.5 5l2.6 2.6",
   bulb: "M7 15.8h4M6.8 13.2h4.4M9 2a4.8 4.8 0 0 0-2.9 8.6c.5.4.7 1.1.7 2.6h4.4c0-1.5.2-2.2.7-2.6A4.8 4.8 0 0 0 9 2z",
   sympage: "M5 2.5h8a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 14V4A1.5 1.5 0 0 1 5 2.5zM6 8.5l2-2 1.6 1.4L12 5.5M6 11.2h6M6 13.2h3.5",
+  clock: "M9 16.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM9 5.8v3.9l2.4 1.5",
+  chat: "M3 3h12v9H8l-4 3.2V12H3z",
+  apps: "M3 3h4.5v4.5H3zM10.5 3H15v4.5h-4.5zM3 10.5h4.5V15H3zM10.5 10.5H15V15h-4.5z",
+  help: "M9 16.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM7.2 7a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.8.7-.8 1.4M9 12.6v.1",
   clone: "M6 6h10v10H6zM2 12V2h10",
   star: "M9 2l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.4 4.5 15.8l.9-5L1.8 7.3l5-.7z",
   savelayout: "M4.5 2.5h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM11 2.5v13M2.5 10.5H11",
@@ -91,7 +97,10 @@ const P: Record<string, string> = {
   pattern: "M2 13l3-7 3 5 3-8 3 6 2-3M2 16h14",
   template: "M3 2h12v14H3zM6 6h6M6 9h6M6 12h3",
 };
+const LICENSED: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_ICONS || "{}");
 export function Icon({ n, size = 18 }: { n: string; size?: number }) {
+  // drawn on a 24 grid with a margin, so slightly larger for the same visual size
+  if (LICENSED[n]) return <svg className="ic-l" width={Math.round(size * 1.12)} height={Math.round(size * 1.12)} viewBox="0 0 24 24" fill="none" aria-hidden dangerouslySetInnerHTML={{ __html: LICENSED[n] }} />;
   const big = n === "trend" || n === "ray";
   return (
     <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={big ? 1.4 : 1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

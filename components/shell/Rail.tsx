@@ -4,23 +4,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import SymbolIcon from "@/components/SymbolIcon";
+import { Icon } from "@/components/icons";
 import type { NavGroup } from "./ShellClient";
 const OnChart = createContext(false);
 const useSymHref = () => { const c = useContext(OnChart); return (s: string) => (c && !s.startsWith("TSE_") ? `/chart/${s}` : `/symbols/${s}`); };
 
 type P = "watch" | "alerts" | "hot" | "calendar" | "news" | "notes" | "chat" | "apps";
-const I = (d: React.ReactNode) => <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>;
-const ICONS: Record<P | "help", React.ReactNode> = {
-  watch: I(<><rect x="5" y="4" width="18" height="20" rx="3" /><path d="M9 10h10M9 14h10M9 18h10" /></>),
-  alerts: I(<><circle cx="14" cy="15" r="8" /><path d="M14 11v4l2.5 2M5 6l3-2.5M23 6l-3-2.5" /></>),
-  hot: I(<><circle cx="14" cy="14" r="10" /><circle cx="14" cy="14" r="5" /><path d="M14 14l6-6" /></>),
-  calendar: I(<><rect x="4" y="6" width="20" height="18" rx="3" /><path d="M4 11h20M9 3v5M19 3v5" /></>),
-  news: I(<><path d="M6 22a1 1 0 1 0 0 .1M6 15a7 7 0 0 1 7 7M6 9a13 13 0 0 1 13 13M6 3a19 19 0 0 1 19 19" /></>),
-  notes: I(<><path d="M8 19V13a6 6 0 0 1 12 0v6l2 2H6zM12 23a2 2 0 0 0 4 0" /></>),
-  chat: I(<><path d="M4 6h14v10H9l-5 4zM18 10h6v10l-4-3h-8v-1" /></>),
-  apps: I(<>{[7, 14, 21].flatMap((x) => [7, 14, 21].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" fill="currentColor" />))}</>),
-  help: I(<><circle cx="14" cy="14" r="10" /><path d="M11.5 11a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.2 1-1.2 1.9M14 19v.1" /></>),
-};
+const ICONS: Record<P | "help", string> = { watch: "list", alerts: "clock", hot: "pattern", calendar: "calendar", news: "news", notes: "bell", chat: "chat", apps: "apps", help: "help" };
 const TITLE: Record<P, string> = { watch: "واچ‌لیست", alerts: "هشدارها", hot: "پرتغییرها", calendar: "تقویم اقتصادی", news: "اخبار", notes: "اعلان‌ها", chat: "پیام‌ها و گفت‌وگوها", apps: "همه‌ی محصولات" };
 const GROUPS: { k: string; fa: string; m: string[] }[] = [{ k: "stock", fa: "بورس", m: ["stock"] }, { k: "gold", fa: "طلا، سکه و فلزات", m: ["gold", "metal"] }, { k: "fx", fa: "ارز", m: ["fx"] }, { k: "crypto", fa: "رمزارز", m: ["crypto"] }];
 const nf = (n: number | null, d = 2) => (n == null ? "—" : n.toLocaleString("fa-IR", { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, 2) }));
@@ -108,15 +98,15 @@ export default function Rail({ nav, user, onChart = false }: { nav: NavGroup[]; 
   useEffect(() => { try { const v = localStorage.getItem("ng.rail") as P | null; if (v && v in TITLE && innerWidth > 1300) setOpen(v); } catch {} }, []);
   const pick = (p: P) => { const v = open === p ? null : p; setOpen(v); try { v ? localStorage.setItem("ng.rail", v) : localStorage.removeItem("ng.rail"); } catch {} };
   useEffect(() => { document.documentElement.classList.toggle("rail-open", !!open); return () => document.documentElement.classList.remove("rail-open"); }, [open]);
-  const Btn = ({ p }: { p: P }) => <button className={`rail-b ${open === p ? "on" : ""}`} onClick={() => pick(p)} title={TITLE[p]} aria-label={TITLE[p]} aria-pressed={open === p}>{ICONS[p]}</button>;
+  const Btn = ({ p }: { p: P }) => <button className={`rail-b ${open === p ? "on" : ""}`} onClick={() => pick(p)} title={TITLE[p]} aria-label={TITLE[p]} aria-pressed={open === p}><Icon n={ICONS[p]} size={21} /></button>;
   return <OnChart.Provider value={onChart}>
     <nav className={`rail ${onChart ? "on-chart" : ""}`} aria-label="ابزارهای کناری">
       <Btn p="watch" /><Btn p="alerts" />
       <span className="rail-gap" />
       <Btn p="hot" /><Btn p="calendar" /><Btn p="news" /><Btn p="notes" /><Btn p="chat" />
-      <button className={`rail-b apps ${open === "apps" ? "on" : ""}`} onClick={() => pick("apps")} title={TITLE.apps} aria-label={TITLE.apps}>{ICONS.apps}</button>
+      <button className={`rail-b apps ${open === "apps" ? "on" : ""}`} onClick={() => pick("apps")} title={TITLE.apps} aria-label={TITLE.apps}><Icon n={ICONS.apps} size={21} /></button>
       <span className="rail-sep" />
-      <Link className="rail-b" href="/help" title="راهنما" aria-label="راهنما">{ICONS.help}</Link>
+      <Link className="rail-b" href="/help" title="راهنما" aria-label="راهنما"><Icon n={ICONS.help} size={21} /></Link>
     </nav>
     {open && <aside className={`rail-panel ${onChart ? "on-chart" : ""}`} aria-label={TITLE[open]}>
       <div className="rp-head"><b>{TITLE[open]}</b><button onClick={() => pick(open)} aria-label="بستن">✕</button></div>

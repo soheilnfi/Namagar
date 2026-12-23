@@ -5,6 +5,8 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 public/fonts/*.ttf
+# Iconly icons: licensed, may not be redistributed (the repo is public)
+licensed/
 .claude/settings.local.json
 dist
 .env.production

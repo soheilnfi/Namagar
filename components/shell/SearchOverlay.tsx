@@ -4,12 +4,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
+import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
 
 type Hit = { key: string; title: string; sub: string; badge?: string; source?: string; href: string; symbol?: string; market?: string; extra?: string };
 const TABS = [{ id: "symbols", fa: "نمادها" }, { id: "ideas", fa: "تحلیل‌ها" }, { id: "scripts", fa: "اسکریپت‌ها" }, { id: "people", fa: "افراد" }] as const;
 const MARKETS = [{ id: "all", fa: "همه" }, { id: "stock", fa: "بورس" }, { id: "crypto", fa: "رمزارز" }, { id: "gold", fa: "طلا، سکه و فلزات" }, { id: "fx", fa: "ارز" }] as const;
-const Glass = () => <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden><path fill="currentColor" d="M12.3 11.3a6 6 0 1 0-1 1l4 4 1-1-4-4ZM7.5 12a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z" /></svg>;
+const Glass = () => <Icon n="search" size={19} />;
 
 export default function SearchOverlay() {
   const [open, setOpen] = useState(false); const [q, setQ] = useState(""); const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("symbols");
