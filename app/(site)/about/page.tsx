@@ -10,7 +10,7 @@ export default async function Page() {
   const [ideas, scripts] = await Promise.all([db.query("SELECT count(*)::int n FROM ideas WHERE NOT hidden AND deleted_at IS NULL").then((r) => r.rows[0].n).catch(() => 0), db.query("SELECT count(*)::int n FROM listings WHERE NOT hidden").then((r) => r.rows[0].n).catch(() => 0)]);
   const n = (x: number) => x.toLocaleString("fa-IR");
   return <>
-    <Hero eyebrow="درباره‌ی ما" a="ما ابزاری می‌سازیم" b="که خودمان برای بازار ایران کم داشتیم." lead="نماگر از یک نیاز ساده شروع شد: دیدن بورس، طلا، ارز و رمزارز در یک‌جا، با دیتای دقیق، رابط فارسی و ابزارهایی هم‌سطح پلتفرم‌های جهانی — بدون این‌که هر عدد را از ده سایت جمع کنیم." />
+    <Hero art="about" eyebrow="درباره‌ی ما" a="ما ابزاری می‌سازیم" b="که خودمان برای بازار ایران کم داشتیم." lead="نماگر از یک نیاز ساده شروع شد: دیدن بورس، طلا، ارز و رمزارز در یک‌جا، با دیتای دقیق، رابط فارسی و ابزارهایی هم‌سطح پلتفرم‌های جهانی — بدون این‌که هر عدد را از ده سایت جمع کنیم." />
     <Band title={<><span>آن‌چه به آن پایبندیم</span></>}>
       <Cards items={[
         { t: "تازگی دیتا روشن است", d: "زمان به‌روزرسانی قیمت‌ها نوشته می‌شود. اگر دیتایی تأخیر دارد یا پایان روز است، همان را می‌گوییم." },

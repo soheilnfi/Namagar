@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const r = await getSetting("referral"); const days = r.rewardDays.toLocaleString("fa-IR");
   return <>
-    <Hero eyebrow="برنامه‌ی همکاری" a="دوستان‌تان را دعوت کنید،" b="اشتراک هدیه بگیرید." lead={r.enabled ? `به ازای هر دوستی که با لینک شما ثبت‌نام کند و اشتراک بخرد، ${days} روز اشتراک هدیه می‌گیرید.` : "برنامه‌ی معرفی دوستان فعلاً متوقف است."}>
+    <Hero art="partners" eyebrow="برنامه‌ی همکاری" a="دوستان‌تان را دعوت کنید،" b="اشتراک هدیه بگیرید." lead={r.enabled ? `به ازای هر دوستی که با لینک شما ثبت‌نام کند و اشتراک بخرد، ${days} روز اشتراک هدیه می‌گیرید.` : "برنامه‌ی معرفی دوستان فعلاً متوقف است."}>
       <div className="st-ctas"><Link className="st-btn solid" href="/account">دریافت لینک دعوت</Link></div></Hero>
     <Band title={<span>چطور کار می‌کند</span>}><Cards items={[
       { chip: "۱", t: "لینک اختصاصی", d: "از صفحه‌ی حساب، لینک دعوت خود را بردارید و با دوستان یا مخاطبان‌تان به اشتراک بگذارید." },

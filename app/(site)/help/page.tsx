@@ -9,7 +9,7 @@ export default async function Page() {
   const [faqs, arts] = await Promise.all([db.query("SELECT category, q, a FROM faqs WHERE published ORDER BY category, position, id").then((r) => r.rows as { category: string; q: string; a: string }[]).catch(() => []),
     db.query("SELECT slug, title, summary FROM articles WHERE status='published' ORDER BY views DESC LIMIT 6").then((r) => r.rows as { slug: string; title: string; summary: string }[]).catch(() => [])]);
   return <>
-    <Hero eyebrow="مرکز راهنما" a="چطور می‌توانیم" b="کمک کنیم؟"><HelpSearch faqs={faqs} /></Hero>
+    <Hero art="help" eyebrow="مرکز راهنما" a="چطور می‌توانیم" b="کمک کنیم؟"><HelpSearch faqs={faqs} /></Hero>
     <Band title={<span>راهنمای شروع</span>}><Cards items={[
       { t: "چارت و اندیکاتورها", d: "افزودن اندیکاتور، رسم خط، ذخیره‌ی چیدمان و چند چارت هم‌زمان.", href: "/chart/BTCUSDT" },
       { t: "هشدارها", d: "ساخت هشدار قیمت، اندیکاتور و خط روی چارت، و وصل کردن پیامک و پیام‌رسان‌ها.", href: "/alerts" },

@@ -8,7 +8,7 @@ export default async function Page() {
     ORDER BY ('blog' = ANY(a.tags)) DESC, a.published_at DESC NULLS LAST LIMIT 40`).catch(() => ({ rows: [] }));
   const rows = r.rows as { slug: string; title: string; summary: string; tags: string[]; published_at: string; display_name: string | null }[];
   return <>
-    <Hero eyebrow="وبلاگ" a="تازه‌های نماگر" b="و نوشته‌هایی درباره‌ی بازار." />
+    <Hero art="blog" eyebrow="وبلاگ" a="تازه‌های نماگر" b="و نوشته‌هایی درباره‌ی بازار." />
     <Band>{rows.length ? <div className="st-grid3">{rows.map((a) => <Link key={a.slug} href={`/learn/${a.slug}`} className="st-card" data-reveal>
       <span className="st-chip">{a.tags.includes("blog") ? "اخبار نماگر" : "آموزش"}</span><h3>{a.title}</h3><p>{a.summary}</p>
       <span className="st-more" style={{ fontWeight: 400, color: "var(--st-gray)" }}>{a.display_name ?? "نماگر"} · {a.published_at ? new Date(a.published_at).toLocaleDateString("fa-IR") : ""}</span></Link>)}</div>

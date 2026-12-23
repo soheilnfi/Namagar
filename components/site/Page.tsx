@@ -1,10 +1,12 @@
 // Building blocks for company pages: dark hero band, light content band, feature cards.
-export function Hero({ eyebrow, a, b, lead, children }: { eyebrow?: string; a: string; b?: string; lead?: React.ReactNode; children?: React.ReactNode }) {
-  return <section className="st-band dark st-page-hero" data-tone="dark"><div className="st-wrap">
+import HeroArt, { type ArtName } from "./HeroArt";
+
+export function Hero({ art, eyebrow, a, b, lead, children }: { art?: ArtName; eyebrow?: string; a: string; b?: string; lead?: React.ReactNode; children?: React.ReactNode }) {
+  return <section className="st-band dark st-page-hero" data-tone="dark"><div className={`st-wrap ${art ? "with-art" : ""}`}><div>
     {eyebrow && <div className="st-eyebrow" style={{ padding: 0, marginBottom: 14 }} data-reveal>{eyebrow}</div>}
     <h1 className="st-h1" data-reveal><span>{a}</span>{b && <span className="dim">{b}</span>}</h1>
     {lead && <p className="st-lead" data-reveal>{lead}</p>}{children && <div data-reveal>{children}</div>}
-  </div></section>;
+  </div>{art && <HeroArt name={art} />}</div></section>;
 }
 export function Band({ tone = "light", alt, title, sub, children, id }: { tone?: "light" | "dark"; alt?: boolean; title?: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode; id?: string }) {
   return <section id={id} className={`st-band ${tone} ${alt ? "alt" : ""}`} data-tone={tone}><div className="st-wrap">

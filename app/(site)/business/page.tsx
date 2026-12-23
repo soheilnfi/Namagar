@@ -4,7 +4,7 @@ import LeadForm from "@/components/site/LeadForm";
 export const metadata = { title: "برای کسب‌وکارها | نماگر" };
 export default function Page() {
   return <>
-    <Hero eyebrow="برای کسب‌وکارها" a="زیرساخت تحلیل بازار،" b="با نام و ظاهر خودتان." lead="کارگزاری‌ها، صرافی‌ها، صندوق‌ها و رسانه‌های مالی می‌توانند چارت، دیتا، هشدار و ابزارهای نماگر را در محصول خود به کار ببرند.">
+    <Hero art="business" eyebrow="برای کسب‌وکارها" a="زیرساخت تحلیل بازار،" b="با نام و ظاهر خودتان." lead="کارگزاری‌ها، صرافی‌ها، صندوق‌ها و رسانه‌های مالی می‌توانند چارت، دیتا، هشدار و ابزارهای نماگر را در محصول خود به کار ببرند.">
       <div className="st-ctas"><a className="st-btn solid" href="#contact">گفت‌وگو با ما</a><Link className="st-btn ghost" href="/developers">مستندات API</Link></div></Hero>
     <Band title={<span>راهکارها</span>}>
       <Cards items={[

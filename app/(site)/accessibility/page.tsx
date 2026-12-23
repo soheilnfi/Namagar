@@ -3,7 +3,7 @@ import { Hero, Band, Cards } from "@/components/site/Page";
 export const metadata = { title: "بیانیه‌ی دسترس‌پذیری | نماگر" };
 export default function Page() {
   return <>
-    <Hero eyebrow="دسترس‌پذیری" a="نماگر برای همه" b="قابل استفاده باشد." />
+    <Hero art="accessibility" eyebrow="دسترس‌پذیری" a="نماگر برای همه" b="قابل استفاده باشد." />
     <Band><div className="st-prose st-narrow" style={{ margin: 0 }} data-reveal>
       <h2>آن‌چه انجام داده‌ایم</h2>
       <ul><li>ناوبری کامل با صفحه‌کلید و میان‌بر جست‌وجو (Ctrl+K یا /).</li><li>برچسب‌های قابل خواندن برای صفحه‌خوان روی دکمه‌ها و نمادها.</li><li>تضاد رنگ کافی در پوسته‌های روشن و تیره.</li><li>احترام به تنظیم «کاهش حرکت» سیستم‌عامل: انیمیشن‌ها خاموش می‌شوند.</li><li>نمایش عدد کنار رنگ (صعود و نزول) تا رنگ تنها نشانه نباشد.</li></ul>

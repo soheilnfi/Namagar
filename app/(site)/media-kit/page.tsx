@@ -5,7 +5,7 @@ import LeadForm from "@/components/site/LeadForm";
 export const metadata = { title: "کیت رسانه | نماگر" };
 export default function Page() {
   return <>
-    <Hero eyebrow="کیت رسانه" a="نام و نشان نماگر" b="برای رسانه‌ها و همکاران." lead="لوگو، رنگ‌ها و نکات استفاده از نام نماگر در گزارش‌ها و مطالب." />
+    <Hero art="media" eyebrow="کیت رسانه" a="نام و نشان نماگر" b="برای رسانه‌ها و همکاران." lead="لوگو، رنگ‌ها و نکات استفاده از نام نماگر در گزارش‌ها و مطالب." />
     <Band title={<span>لوگو</span>}>
       <div className="st-grid3">
         <div className="st-card" data-reveal style={{ alignItems: "center" }}><img src={brand.icon} alt="لوگوی نماگر" width={96} height={96} /><a className="st-more" href={brand.icon} download>دانلود SVG ←</a></div>

@@ -6,7 +6,7 @@ export default function Page() {
     { t: "کارت قیمت", d: "قیمت، تغییر و نمودار ۳۰ روزه‌ی یک نماد.", src: "/embed/quote/GERAM18?theme=light", h: 170 },
     { t: "نوار قیمت", d: "چند نماد در یک نوار باریک؛ مناسب سربرگ سایت.", src: "/embed/ticker?symbols=USDTIRT,USDIRT,GERAM18,SEKKEH,BTCUSDT&theme=light", h: 48 }];
   return <>
-    <Hero eyebrow="ویجت‌ها" a="دیتای زنده‌ی بازار" b="روی سایت خودتان." lead="ویجت‌های رایگان نماگر را با یک خط کد در سایت، وبلاگ یا رسانه‌ی خود بگذارید. قیمت‌ها خودکار تازه می‌شوند.">
+    <Hero art="widgets" eyebrow="ویجت‌ها" a="دیتای زنده‌ی بازار" b="روی سایت خودتان." lead="ویجت‌های رایگان نماگر را با یک خط کد در سایت، وبلاگ یا رسانه‌ی خود بگذارید. قیمت‌ها خودکار تازه می‌شوند.">
       <div className="st-ctas"><Link className="st-btn solid" href="/developers">ساخت کد ویجت</Link></div></Hero>
     <Band title={<span>همه‌ی ویجت‌ها</span>}>
       <div className="st-grid2" style={{ gridTemplateColumns: "1fr" }}>{W.map((x) => <div key={x.t} className="st-card" data-reveal><h3>{x.t}</h3><p>{x.d}</p>
