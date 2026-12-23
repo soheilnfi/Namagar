@@ -42,7 +42,7 @@ function Watch() {
     <div className="rw-cols"><span>نماد</span><span>آخرین</span><span>تغییر</span><span>تغییر٪</span></div>
     {GROUPS.map((g) => { const rows = d.items.filter((x) => g.m.includes(x.market)); if (!rows.length) return null;
       return <div key={g.k}>
-        <button className="rw-group" onClick={() => setClosed({ ...closed, [g.k]: !closed[g.k] })}><span className={`rw-car ${closed[g.k] ? "c" : ""}`}>⌄</span>{g.fa}</button>
+        <button className="rw-group" onClick={() => setClosed({ ...closed, [g.k]: !closed[g.k] })}><span className={`rw-car ${closed[g.k] ? "c" : ""}`}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M2.5 4.25 6 7.75l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>{g.fa}</button>
         {!closed[g.k] && rows.map((r) => { const cls = r.changePct == null ? "" : r.changePct >= 0 ? "up" : "down";
           return <Link key={r.symbol} href={href(r.symbol)} className="rw-row">
             <span className="rw-sym"><SymbolIcon symbol={r.symbol} name={r.name} market={r.market} size={24} /><b>{r.market === "stock" ? r.name.split(" — ")[0] : r.symbol}</b></span>

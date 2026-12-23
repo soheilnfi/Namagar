@@ -613,7 +613,7 @@ button.hsearch { cursor: pointer; border: 0; font: inherit; text-align: start; }
 .st-logo { display: inline-flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 800; color: inherit; }
 .st-nav { display: flex; gap: 4px; } .st-nav-g { position: relative; }
 .st-nav-g > button, .st-nav-a { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; font-size: 14px; color: inherit; opacity: .82; border-radius: 8px; }
-.st-nav-g > button:hover, .st-nav-a:hover { opacity: 1; } .st-car { font-size: 11px; margin-top: -4px; }
+.st-nav-g > button:hover, .st-nav-a:hover { opacity: 1; } .st-nav-g > button { gap: 6px; } .st-car { display: inline-flex; opacity: .7; transition: transform .2s; } .st-nav-g > button[aria-expanded=true] .st-car { transform: rotate(180deg); }
 .st-mega { position: absolute; top: 46px; inset-inline-start: -8px; display: flex; gap: 8px; padding: 10px; border-radius: 16px; background: #161617; color: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.45); animation: st-pop .18s ease-out; }
 .st-head.light .st-mega { background: #fff; color: var(--st-ink); box-shadow: 0 20px 60px rgba(0,0,0,.14); }
 .st-col { display: flex; flex-direction: column; min-width: 230px; } .st-col + .st-col { border-inline-start: 1px solid rgba(127,127,127,.18); padding-inline-start: 8px; }
