@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useJson, usePrefs } from "@/lib/client/usePrefs";
@@ -32,8 +33,8 @@ export default function IdeasFeed({ loggedIn, symbol, symbolName, initialFeed }:
       <div className="tabs-row">
         {FEEDS.filter(([k]) => loggedIn || (k !== "following" && k !== "saved")).map(([k, fa]) => <button key={k} className={`tab ${feed === k ? "on" : ""}`} onClick={() => setFeed(k)}>{fa}</button>)}
         <span className="grow" />
-        {!symbol && <select className="inp" value={market} onChange={(e) => setMarket(e.target.value)} aria-label="بازار">{MARKETS.map(([k, fa]) => <option key={k} value={k}>{fa}</option>)}</select>}
-        <select className="inp" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="وضعیت"><option value="">همه</option><option value="open">باز</option><option value="resolved">نتیجه‌دار</option></select>
+        {!symbol && <Select className="inp" value={market} onChange={(e) => setMarket(e.target.value)} aria-label="بازار">{MARKETS.map(([k, fa]) => <option key={k} value={k}>{fa}</option>)}</Select>}
+        <Select className="inp" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="وضعیت"><option value="">همه</option><option value="open">باز</option><option value="resolved">نتیجه‌دار</option></Select>
       </div>
       <div className="ideas-layout">
         <div>

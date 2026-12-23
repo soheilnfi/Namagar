@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { TIMEFRAMES } from "@/lib/market/types";
 import { useState } from "react";
 import { act, ago, Err, fa, Num, Section, Switch, toast, useApi, api } from "./ui";
@@ -26,7 +27,7 @@ export default function Symbols() {
     <Section title={`نمادها (${fa(data.rows.length)})`} actions={<button className="btn sm primary" onClick={() => setEdit({ symbol: "", isNew: true, enabled: true, position: 1000, inst: { nameFa: "", market: "crypto", quote: "USDT", decimals: 2, tradingHours: "24x7", sources: [{ provider: "binance", ticker: "" }] } })}>+ نماد تازه</button>}>
       <p className="muted" style={{ fontSize: 13 }}>نمادهای پیش‌فرض را می‌توان تغییر نام داد، ترتیب منابع را عوض کرد یا پنهان کرد؛ «بازگردانی» تغییرات را پاک می‌کند. نماد تازه روی هر منبع پشتیبانی‌شده اضافه می‌شود. هر سهم بورس بدون افزودن هم با TSE_کد در دسترس است.</p>
       <div className="row" style={{ marginBottom: 8 }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجو" style={{ flex: 1 }} />
-        <select value={market} onChange={(e) => setMarket(e.target.value)}><option value="">همه‌ی بازارها</option>{Object.entries(MARKETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+        <Select value={market} onChange={(e) => setMarket(e.target.value)}><option value="">همه‌ی بازارها</option>{Object.entries(MARKETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
       <div className="scroll-x"><table className="tbl"><thead><tr><th>نماد</th><th>نام</th><th>بازار</th><th>منابع</th><th>آخرین کندل ذخیره‌شده</th><th>وضعیت</th><th /></tr></thead><tbody>
         {rows.map((r) => { const last = Math.max(0, ...r.lastCandle.map((c) => c.last)); return <tr key={r.symbol} className={r.enabled ? "" : "muted"}>
           <td dir="ltr">{r.symbol}</td><td>{r.inst.nameFa}{r.overridden && <span className="chip">تغییریافته</span>}{!r.builtin && <span className="chip">افزوده</span>}</td><td>{MARKETS[r.inst.market]}</td>
@@ -41,10 +42,10 @@ export default function Symbols() {
       <div className="adm-form">
         <label>نماد<input value={edit.symbol} disabled={!edit.isNew} onChange={(e) => setEdit({ ...edit, symbol: e.target.value.toUpperCase() })} dir="ltr" placeholder="DOGEUSDT" /></label>
         <label>نام فارسی<input value={edit.inst.nameFa} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, nameFa: e.target.value } })} /></label>
-        <label>بازار<select value={edit.inst.market} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, market: e.target.value } })}>{Object.entries(MARKETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>واحد قیمت<select value={edit.inst.quote} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, quote: e.target.value } })}><option>USDT</option><option>IRT</option><option>USD</option></select></label>
+        <label>بازار<Select value={edit.inst.market} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, market: e.target.value } })}>{Object.entries(MARKETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
+        <label>واحد قیمت<Select value={edit.inst.quote} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, quote: e.target.value } })}><option>USDT</option><option>IRT</option><option>USD</option></Select></label>
         <label>رقم اعشار<Num value={edit.inst.decimals} max={8} onChange={(v) => setEdit({ ...edit, inst: { ...edit.inst, decimals: v } })} width={70} /></label>
-        <label>ساعت معامله<select value={edit.inst.tradingHours} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, tradingHours: e.target.value } })}><option value="24x7">شبانه‌روزی</option><option value="tse">ساعت بورس تهران</option></select></label>
+        <label>ساعت معامله<Select value={edit.inst.tradingHours} onChange={(e) => setEdit({ ...edit, inst: { ...edit.inst, tradingHours: e.target.value } })}><option value="24x7">شبانه‌روزی</option><option value="tse">ساعت بورس تهران</option></Select></label>
         <label>ترتیب<Num value={edit.position} onChange={(v) => setEdit({ ...edit, position: v })} width={80} /></label>
         <label>بازه‌های زمانی (خالی = همه)<span className="row">{TFS.map((t) => <label key={t} className="row" style={{ gap: 3 }}><input type="checkbox" checked={!edit.inst.timeframes || edit.inst.timeframes.includes(t)} onChange={(e) => { const cur = edit.inst.timeframes ?? TFS; const n = e.target.checked ? [...cur, t] : cur.filter((x) => x !== t); setEdit({ ...edit, inst: { ...edit.inst, timeframes: n.length === TFS.length ? undefined : TFS.filter((x) => n.includes(x)) } }); }} />{t}</label>)}</span></label>
       </div>
@@ -55,7 +56,7 @@ export default function Symbols() {
         <span className="muted" style={{ fontSize: 12 }}>PNG، JPEG یا WebP؛ خودکار کوچک و گرد می‌شود. تا ۵ دقیقه بعد همه‌جا دیده می‌شود.</span></div></>}
       <h4>منابع (به ترتیب؛ اگر اولی جواب نداد، بعدی)</h4>
       {edit.inst.sources.map((s, i) => <div key={i} className="row" style={{ marginBottom: 6 }}>
-        <select value={s.provider} onChange={(e) => { const n = [...edit.inst.sources]; n[i] = { ...s, provider: e.target.value }; setEdit({ ...edit, inst: { ...edit.inst, sources: n } }); }}>{data.providers.map((p) => <option key={p}>{p}</option>)}</select>
+        <Select value={s.provider} onChange={(e) => { const n = [...edit.inst.sources]; n[i] = { ...s, provider: e.target.value }; setEdit({ ...edit, inst: { ...edit.inst, sources: n } }); }}>{data.providers.map((p) => <option key={p}>{p}</option>)}</Select>
         <input value={s.ticker} onChange={(e) => { const n = [...edit.inst.sources]; n[i] = { ...s, ticker: e.target.value }; setEdit({ ...edit, inst: { ...edit.inst, sources: n } }); }} dir="ltr" placeholder="کد نماد در منبع" />
         <button className="btn sm" disabled={!i} onClick={() => { const n = [...edit.inst.sources]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setEdit({ ...edit, inst: { ...edit.inst, sources: n } }); }}>↑</button>
         <button className="btn sm" disabled={edit.inst.sources.length < 2} onClick={() => setEdit({ ...edit, inst: { ...edit.inst, sources: edit.inst.sources.filter((_, j) => j !== i) } })}>حذف</button></div>)}

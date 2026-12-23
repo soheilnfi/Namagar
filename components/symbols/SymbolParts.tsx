@@ -53,44 +53,49 @@ export function WatchBtn({ symbol }: { symbol: string }) {
   return <button className={`btn ${on ? "" : "primary-b"}`} onClick={toggle} disabled={on === null}>{on ? <><Icon n="check" size={14} /> در واچ‌لیست</> : "+ واچ‌لیست"}</button>;
 }
 
-/** Half-circle gauge for the indicator summary; score in [-1, 1]. */
-/** Animated needle: springs up from the far left on load, then eases to each new score as data arrives. */
-function useSpring(target: number) {
-  const [v, setV] = useState(-1); const cur = useRef(-1); const vel = useRef(0);
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { cur.current = target; setV(target); return; }
-    let raf = 0, last = performance.now();
-    const step = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      vel.current += ((target - cur.current) * 90 - vel.current * 11) * dt; cur.current += vel.current * dt;
-      if (Math.abs(target - cur.current) < 0.001 && Math.abs(vel.current) < 0.001) { cur.current = target; setV(target); return; }
-      setV(cur.current); raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return v;
-}
-
-export function Gauge({ score, label, title, size = 260 }: { score: number; label: string; title?: string; size?: number }) {
+/** Half-circle gauge for the indicator summary; score in [-1, 1]. The needle springs to each new score, trembles
+ *  gently at rest and gets a small push on every price tick (up or down) before settling back on the true score.
+ *  Drawn straight to the SVG each frame, without React renders; still off screen, in a hidden tab and with reduced motion. */
+export function Gauge({ score, label, title, size = 260, tick }: { score: number; label: string; title?: string; size?: number; /** latest price: each change nudges the needle */ tick?: number | null }) {
   const segs = [["نزولی قوی", "#f23645"], ["نزولی", "#f7525f"], ["خنثی", "#787b86"], ["صعودی", "#22ab94"], ["صعودی قوی", "#089981"]];
   const r = 100, cx = 120, cy = 112; const ang = (s: number) => Math.PI * (1 - (s + 1) / 2);
   const pt = (a: number, rr = r) => [cx + rr * Math.cos(a), cy - rr * Math.sin(a)];
-  const live = useSpring(Math.max(-1, Math.min(1, score)));
-  const sc = Math.max(-1.08, Math.min(1.08, live)); const a = ang(sc); const [nx, ny] = pt(a, 80);
+  const box = useRef<HTMLDivElement>(null), needle = useRef<SVGLineElement>(null), tip = useRef<SVGCircleElement>(null), trail = useRef<SVGPathElement>(null), num = useRef<HTMLSpanElement>(null);
+  const st = useRef({ v: -1, vel: 0, target: 0, still: false }); const wake = useRef<() => void>(() => {});
+  const goal = Math.max(-1, Math.min(1, score)); const pct = Math.round(((goal + 1) / 2) * 100); const [first] = useState(pct);
+  useEffect(() => {
+    const s = st.current; const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; let raf = 0, last = 0, seen = true;
+    const paint = (v: number, shown: number) => {
+      const sc = Math.max(-1.06, Math.min(1.06, shown)), a = ang(sc); const [nx, ny] = pt(a, 80), [sx, sy] = pt(Math.PI, r - 16), [ex, ey] = pt(Math.max(0, Math.min(Math.PI, a)), r - 16); const hue = sc > 0.1 ? "#22ab94" : sc < -0.1 ? "#f23645" : "#9598a1";
+      needle.current?.setAttribute("x2", nx.toFixed(2)); needle.current?.setAttribute("y2", ny.toFixed(2)); tip.current?.setAttribute("cx", nx.toFixed(2)); tip.current?.setAttribute("cy", ny.toFixed(2)); tip.current?.setAttribute("fill", hue);
+      trail.current?.setAttribute("d", `M${sx},${sy} A${r - 16},${r - 16} 0 0 1 ${ex.toFixed(2)},${ey.toFixed(2)}`); trail.current?.setAttribute("stroke", hue);
+      const t = Math.round(((Math.max(-1, Math.min(1, v)) + 1) / 2) * 100).toLocaleString("fa-IR"); if (num.current && num.current.textContent !== t) num.current.textContent = t;
+    };
+    const step = (now: number) => {
+      const dt = Math.min(0.04, last ? (now - last) / 1000 : 0.016); last = now;
+      s.vel += ((s.target - s.v) * 90 - s.vel * 11) * dt; s.v += s.vel * dt;
+      const t = now / 1000; const tremble = 0.007 * Math.sin(t * 9.1) + 0.005 * Math.sin(t * 14.7 + 1) + 0.008 * Math.sin(t * 2.3); // about one degree
+      const rest = Math.abs(s.vel) < 0.02 && Math.abs(s.target - s.v) < 0.01;
+      paint(rest ? s.target : s.v, s.v + tremble); raf = requestAnimationFrame(step);
+    };
+    const run = () => { cancelAnimationFrame(raf); last = 0; if (calm) { s.v = s.target; paint(s.v, s.v); } else if (seen && !document.hidden) raf = requestAnimationFrame(step); };
+    wake.current = run; const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }); if (box.current) io.observe(box.current); document.addEventListener("visibilitychange", run); run();
+    return () => { cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener("visibilitychange", run); wake.current = () => {}; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { st.current.target = goal; wake.current(); }, [goal]);
+  const prev = useRef<number | null>(null);
+  useEffect(() => { if (tick == null) return; const p = prev.current; prev.current = tick; if (p != null && p !== tick) st.current.vel = Math.max(-1.2, Math.min(1.2, st.current.vel + (tick > p ? 0.55 : -0.55))); }, [tick]);
   const col = score > 0.1 ? "var(--up)" : score < -0.1 ? "var(--down)" : "var(--muted)";
-  const hue = sc > 0.1 ? "#22ab94" : sc < -0.1 ? "#f23645" : "#9598a1";
-  const [sx, sy] = pt(Math.PI, r - 16), [ex, ey] = pt(Math.max(0, Math.min(Math.PI, a)), r - 16);
-  const pct = Math.round(((score + 1) / 2) * 100);
-  return <div className="gauge" style={{ width: size }}>
+  return <div className="gauge" ref={box} style={{ width: size }}>
     {title && <div className="gauge-t">{title}</div>}
-    <svg viewBox="-14 0 268 134" width="100%">
-      {segs.map(([nm, c], i) => { const a1 = Math.PI * (1 - i / 5) - 0.02, a0 = Math.PI * (1 - (i + 1) / 5) + 0.02; const [x1, y1] = pt(a1), [x0, y0] = pt(a0);
-        return <path key={nm} d={`M${x1},${y1} A${r},${r} 0 0 1 ${x0},${y0}`} stroke={c} strokeWidth={label === nm ? 10 : 5} fill="none" strokeLinecap="round" opacity={label === nm ? 1 : 0.35} style={{ transition: "stroke-width .4s, opacity .4s" }} />; })}
-      <path d={`M${sx},${sy} A${r - 16},${r - 16} 0 0 1 ${ex},${ey}`} stroke={hue} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.5} />
-      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="var(--strong)" strokeWidth={3} strokeLinecap="round" />
-      <circle cx={nx} cy={ny} r={3.5} fill={hue} /><circle cx={cx} cy={cy} r={7} fill="var(--strong)" /><circle cx={cx} cy={cy} r={2.5} fill="var(--card)" />
+    <svg viewBox="-14 0 268 134" width="100%" aria-hidden>
+      {segs.map(([nm, c], i) => { const a1 = Math.PI * (1 - i / 5) - 0.02, a0 = Math.PI * (1 - (i + 1) / 5) + 0.02; const [x1, y1] = pt(a1), [x0, y0] = pt(a0); const d = `M${x1},${y1} A${r},${r} 0 0 1 ${x0},${y0}`; const on = label === nm;
+        return <g key={nm}><path d={d} stroke={c} strokeWidth={on ? 10 : 5} fill="none" strokeLinecap="round" opacity={on ? 1 : 0.35} style={{ transition: "stroke-width .5s cubic-bezier(.3,1.6,.5,1), opacity .4s" }} />{on && <path d={d} stroke={c} fill="none" strokeLinecap="round" className="gauge-hit" />}</g>; })}
+      <path ref={trail} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.5} />
+      <line ref={needle} x1={cx} y1={cy} x2={cx - 80} y2={cy} stroke="var(--strong)" strokeWidth={3} strokeLinecap="round" />
+      <circle ref={tip} cx={cx - 80} cy={cy} r={3.5} fill="#f23645" /><circle cx={cx} cy={cy} r={7} fill="var(--strong)" /><circle cx={cx} cy={cy} r={2.5} fill="var(--card)" />
       <text x={20} y={130} fontSize={9} fill="var(--muted)" textAnchor="middle">نزولی قوی</text><text x={220} y={130} fontSize={9} fill="var(--muted)" textAnchor="middle">صعودی قوی</text>
     </svg>
-    <div className="gauge-l" style={{ color: col }}>{label} <span className="gauge-p">{pct.toLocaleString("fa-IR")}</span></div>
+    <div className="gauge-l" role="status" aria-label={`${label}، ${pct.toLocaleString("fa-IR")} از ۱۰۰`} style={{ color: col }}><span key={label} className="gauge-w">{label}</span> <span ref={num} className="gauge-p" aria-hidden>{first.toLocaleString("fa-IR")}</span></div>
   </div>;
 }

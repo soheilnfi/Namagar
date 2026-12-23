@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { act, ago, Err, fa, Section, useApi, when } from "./ui";
 
@@ -23,9 +24,9 @@ export default function Users({ canWrite, plans, initial }: { canWrite: boolean;
     <Section title={`کاربران${data ? ` (${fa(data.total)})` : ""}`} actions={<a className="btn sm" href={url.replace("?", "?format=csv&")}>خروجی CSV</a>}>
       <div className="row" style={{ marginBottom: 10 }}>
         <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="ایمیل، نام، شناسه، موبایل…" style={{ flex: 1 }} />
-        <select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0); }}>
+        <Select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0); }}>
           <option value="">همه</option><option value="paid">مشترک</option><option value="new">۷ روز اخیر</option><option value="staff">کارکنان</option><option value="banned">مسدود</option>
-        </select>
+        </Select>
       </div>
       <Err e={error} />
       <div className="scroll-x"><table className="tbl"><thead><tr><th>#</th><th>نام</th><th>ایمیل</th><th>پلن</th><th>نقش</th><th>آخرین فعالیت</th><th>عضویت</th></tr></thead><tbody>
@@ -58,9 +59,9 @@ function UserDetail({ id, canWrite, plans, roles, onBack }: { id: number; canWri
       </Section>
       {canWrite && <Section title="عملیات">
         <div className="stack">
-          <div className="row"><span style={{ minWidth: 90 }}>نقش</span><select value={u.role} onChange={(e) => confirm(`نقش به «${roles[e.target.value]}» تغییر کند؟`) && run({ act: "role", role: e.target.value }, "نقش تغییر کرد")}>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <div className="row"><span style={{ minWidth: 90 }}>نقش</span><Select value={u.role} onChange={(e) => confirm(`نقش به «${roles[e.target.value]}» تغییر کند؟`) && run({ act: "role", role: e.target.value }, "نقش تغییر کرد")}>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
             <button className="btn sm" onClick={() => run({ act: "verify", on: !u.verified }, "ذخیره شد")}>{u.verified ? "برداشتن نشان تأیید" : "نشان تأیید"}</button></div>
-          <div className="row"><span style={{ minWidth: 90 }}>هدیه‌ی اشتراک</span><select value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>{plans.map((p) => <option key={p.id} value={p.id}>{p.fa}</option>)}</select>
+          <div className="row"><span style={{ minWidth: 90 }}>هدیه‌ی اشتراک</span><Select value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>{plans.map((p) => <option key={p.id} value={p.id}>{p.fa}</option>)}</Select>
             <input type="number" value={grant.days} min={1} max={3650} onChange={(e) => setGrant({ ...grant, days: Number(e.target.value) })} style={{ width: 70 }} /> روز
             <input value={grant.reason} onChange={(e) => setGrant({ ...grant, reason: e.target.value })} placeholder="دلیل" style={{ flex: 1, minWidth: 100 }} />
             <button className="btn sm primary" onClick={() => run({ act: "grant", ...grant }, "اشتراک اضافه شد")}>اعمال</button></div>

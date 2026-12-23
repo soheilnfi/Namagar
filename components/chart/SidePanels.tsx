@@ -1,6 +1,7 @@
 "use client";
 // Chart side panels next to the symbol card: data window (values under the crosshair), object tree (drawings,
 // indicators, comparisons with show / lock / delete), this symbol's alerts and its news.
+import Select from "@/components/ui/Select";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import type { Drawing, HoverInfo, Overlay, Study } from "@/lib/chart/engine";
@@ -104,10 +105,10 @@ export function ScreenerPanel({ current, loggedIn, onPick }: { current: string; 
   return (
     <div className="spn">
       <div className="spn-h"><Icon n="filter" size={15} /><b>فیلتر بازار</b><a className="muted" style={{ fontSize: 11 }} href="/screener">فیلتر کامل</a></div>
-      <select className="inp spn-sel" value={preset} onChange={(e) => setPreset(e.target.value)}>
+      <Select className="inp spn-sel" value={preset} onChange={(e) => setPreset(e.target.value)}>
         <optgroup label="آماده">{PRESETS.map((p) => <option key={p.k} value={p.k}>{p.fa}</option>)}</optgroup>
         {saved.length > 0 && <optgroup label="فیلترهای من">{saved.map((s) => <option key={s.id} value={`s:${s.id}`}>{s.name}</option>)}</optgroup>}
-      </select>
+      </Select>
       <div className="spn-chips">{MARKETS.map(([k, fa]) => <button key={k} className={market === k ? "on" : ""} onClick={() => setMarket(k)}>{fa}</button>)}</div>
       {err && <p className="down spn-tip">{err}</p>}
       {!rows && !err && <div className="spn-skel">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>}

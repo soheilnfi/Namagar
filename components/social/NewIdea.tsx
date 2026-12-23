@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -47,7 +48,7 @@ export default function NewIdea({ handle, symbol: initialSymbol }: { handle: str
           <IdeaChart symbol={draft.symbol} tf={draft.tf} chart={chart} publishedAt={now} target={f.direction === "neutral" ? null : num(f.target)} stop={f.direction === "neutral" ? null : num(f.stop)} direction={f.direction} />
           <div className="fgrid" style={{ marginTop: 12 }}>
             <label className="field"><span>نماد</span><input className="ltr" value={draft.symbol} onChange={(e) => setDraft({ symbol: e.target.value.toUpperCase(), tf: draft.tf })} /></label>
-            <label className="field"><span>تایم‌فریم</span><select value={draft.tf} onChange={(e) => setDraft({ ...draft, tf: e.target.value })}>{TFS.map((t) => <option key={t} value={t}>{TF_FA[t]}</option>)}</select></label>
+            <label className="field"><span>تایم‌فریم</span><Select value={draft.tf} onChange={(e) => setDraft({ ...draft, tf: e.target.value })}>{TFS.map((t) => <option key={t} value={t}>{TF_FA[t]}</option>)}</Select></label>
           </div>
           <p className="note">قیمت فعلی: {price ? fmtNum(price, p, dec) : "…"} · رسم‌ها: {(draft.drawings ?? []).length.toLocaleString("fa-IR")}</p>
         </div>

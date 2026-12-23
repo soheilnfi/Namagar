@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtDateTime, fmtNum } from "@/lib/fmt";
@@ -97,7 +98,7 @@ print(r.json())`}</pre>
         <h4>امتحان کنید</h4>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <input className="inp ltr" style={{ flex: "1 1 260px" }} value={tryKey} onChange={(e) => setTryKey(e.target.value)} placeholder="nk_…" aria-label="کلید" />
-          <select className="inp ltr" value={tryPath} onChange={(e) => setTryPath(e.target.value)}>{ENDPOINTS.map((e) => <option key={e.example} value={e.example}>{e.example}</option>)}</select>
+          <Select className="inp ltr" value={tryPath} onChange={(e) => setTryPath(e.target.value)}>{ENDPOINTS.map((e) => <option key={e.example} value={e.example}>{e.example}</option>)}</Select>
           <button className="btn" style={on} disabled={!tryKey} onClick={tryIt}>ارسال</button>
         </div>
         {out && <pre className="ltr code-block">{out}</pre>}
@@ -122,9 +123,9 @@ function WidgetBuilder({ origin }: { origin: string }) {
       {KINDS.map((k) => <button key={k.id} className={`pill ${kind === k.id ? "on" : ""}`} onClick={() => setKind(k.id)}>{k.fa}</button>)}
       {kind === "ticker" ? <input className="inp ltr" style={{ minWidth: 260 }} value={symbols} onChange={(e) => setSymbols(e.target.value)} />
         : <input className="inp ltr" style={{ width: 130 }} value={symbol} onChange={(e) => setSymbol(e.target.value)} />}
-      {kind === "chart" && <><select className="inp" value={tf} onChange={(e) => setTf(e.target.value)}>{["15m", "1h", "4h", "1D", "1W"].map((x) => <option key={x}>{x}</option>)}</select>
-        <select className="inp" value={type} onChange={(e) => setType(e.target.value)}><option value="candle">کندل</option><option value="line">خطی</option><option value="area">ناحیه‌ای</option></select></>}
-      <select className="inp" value={theme} onChange={(e) => setTheme(e.target.value)}><option value="dark">تیره</option><option value="light">روشن</option></select>
+      {kind === "chart" && <><Select className="inp" value={tf} onChange={(e) => setTf(e.target.value)}>{["15m", "1h", "4h", "1D", "1W"].map((x) => <option key={x}>{x}</option>)}</Select>
+        <Select className="inp" value={type} onChange={(e) => setType(e.target.value)}><option value="candle">کندل</option><option value="line">خطی</option><option value="area">ناحیه‌ای</option></Select></>}
+      <Select className="inp" value={theme} onChange={(e) => setTheme(e.target.value)}><option value="dark">تیره</option><option value="light">روشن</option></Select>
     </div>
     <pre className="ltr code-block" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{code}</pre>
     <button className="btn sm" onClick={() => navigator.clipboard?.writeText(code)}>کپی کد</button>

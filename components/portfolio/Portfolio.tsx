@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
@@ -65,7 +66,7 @@ export default function Portfolio({ instruments }: { instruments: Inst[] }) {
     <>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
         <h1 className="page-title" style={{ margin: 0 }}>پرتفوی</h1>
-        <select className="inp" value={pid ?? ""} onChange={(e) => setPid(e.target.value)}>{list.data?.portfolios.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <Select className="inp" value={pid ?? ""} onChange={(e) => setPid(e.target.value)}>{list.data?.portfolios.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         <button className="btn" onClick={create}>+ پرتفوی</button>
         <span style={{ flex: 1 }} />
         {pid && <button className="btn" onClick={exportCsv}>خروجی CSV</button>}
@@ -153,12 +154,12 @@ function Txs({ d, N, p, pid, instruments, reload, setMsg }: { d: Detail; N: NF; 
     <form className="panel" onSubmit={add}>
       <h2>ثبت معامله</h2>
       <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <label className="field">دارایی<select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value, side: e.target.value === "M:" ? "buy" : f.side })}>
+        <label className="field">دارایی<Select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value, side: e.target.value === "M:" ? "buy" : f.side })}>
           {owned.filter((s) => s.startsWith("TSE_") || s.startsWith("M:")).map((s) => <option key={s} value={s}>{d.txs.find((x) => x.symbol === s)?.nameFa}</option>)}
-          {instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}<option value="M:">دارایی دستی (سپرده، ملک، سکه‌ی فیزیکی…)</option></select></label>
+          {instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}<option value="M:">دارایی دستی (سپرده، ملک، سکه‌ی فیزیکی…)</option></Select></label>
         {isM && <label className="field">نام دارایی دستی<input className="inp" maxLength={40} value={f.manual} onChange={(e) => setF({ ...f, manual: e.target.value })} list="manual-assets" />
           <datalist id="manual-assets">{owned.filter((s) => s.startsWith("M:")).map((s) => <option key={s} value={s.slice(2)} />)}</datalist></label>}
-        <label className="field">نوع<select className="inp" value={f.side} onChange={(e) => setF({ ...f, side: e.target.value as Side })}>{(Object.keys(SIDE_FA) as Side[]).filter((s) => (isM ? ["buy", "sell", "mark"] : ["buy", "sell", "dividend", "bonus"]).includes(s)).map((s) => <option key={s} value={s}>{SIDE_FA[s]}</option>)}</select></label>
+        <label className="field">نوع<Select className="inp" value={f.side} onChange={(e) => setF({ ...f, side: e.target.value as Side })}>{(Object.keys(SIDE_FA) as Side[]).filter((s) => (isM ? ["buy", "sell", "mark"] : ["buy", "sell", "dividend", "bonus"]).includes(s)).map((s) => <option key={s} value={s}>{SIDE_FA[s]}</option>)}</Select></label>
         <label className="field">{f.side === "dividend" ? "تعداد سهم" : "مقدار"}<input className="inp" dir="ltr" inputMode="decimal" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
         {f.side !== "bonus" && <label className="field">{unitLabel} ({quote === "IRT" ? "تومان" : quote})<input className="inp" dir="ltr" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>}
         <label className="field">کارمزد<input className="inp" dir="ltr" inputMode="decimal" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} /></label>
@@ -264,7 +265,7 @@ function Plan({ d, N, money, pid, reload, setMsg }: { d: Detail; N: NF; money: (
     </div>
     <div className="panel"><h2>شبیه‌سازی «اگر بخرم یا بفروشم»</h2>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <select className="inp" value={wi.symbol} onChange={(e) => setWi({ ...wi, symbol: e.target.value })}>{held.map((r) => <option key={r.symbol} value={r.symbol}>{r.nameFa}</option>)}</select>
+        <Select className="inp" value={wi.symbol} onChange={(e) => setWi({ ...wi, symbol: e.target.value })}>{held.map((r) => <option key={r.symbol} value={r.symbol}>{r.nameFa}</option>)}</Select>
         <input className="inp" dir="ltr" style={{ width: 160 }} placeholder="مبلغ؛ منفی = فروش" value={wi.amount} onChange={(e) => setWi({ ...wi, amount: e.target.value })} />
       </div>
       {sim && <table className="t" style={{ marginTop: 10 }}><thead><tr><th>دارایی</th><th className="num">وزن فعلی</th><th className="num">وزن بعد</th></tr></thead>
@@ -319,13 +320,13 @@ function Settings({ d, pid, reload, setMsg }: { d: Detail; pid: string; reload: 
   return <div className="grid g2">
     <div className="panel"><h2>پرتفوی</h2>
       <label className="field">نام<div style={{ display: "flex", gap: 6 }}><input className="inp" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /><button className="btn" onClick={() => save({ name })}>ذخیره</button></div></label>
-      <label className="field">روش قیمت تمام‌شده<select className="inp" value={d.method} onChange={(e) => save({ method: e.target.value })}><option value="avg">میانگین موزون</option><option value="fifo">اولین‌ورودی، اولین‌خروجی (FIFO)</option></select></label>
-      <label className="field">واحد نمایش مبالغ<select className="inp" value={d.meta.currency} onChange={(e) => save({ currency: e.target.value })}><option value="toman">تومان</option><option value="usd">دلار (نرخ آزاد)</option><option value="gold">گرم طلای ۱۸</option></select></label>
+      <label className="field">روش قیمت تمام‌شده<Select className="inp" value={d.method} onChange={(e) => save({ method: e.target.value })}><option value="avg">میانگین موزون</option><option value="fifo">اولین‌ورودی، اولین‌خروجی (FIFO)</option></Select></label>
+      <label className="field">واحد نمایش مبالغ<Select className="inp" value={d.meta.currency} onChange={(e) => save({ currency: e.target.value })}><option value="toman">تومان</option><option value="usd">دلار (نرخ آزاد)</option><option value="gold">گرم طلای ۱۸</option></Select></label>
     </div>
     <div className="panel"><h2>نمایش عمومی (فقط درصد)</h2>
       <p className="muted" style={{ fontSize: 13 }}>دیگران فقط وزن هر دارایی و بازده درصدی را می‌بینند؛ مقدار، قیمت خرید و هیچ مبلغی نمایش داده نمی‌شود. پیش‌فرض خاموش است و هر وقت بخواهید لغو می‌شود.</p>
-      <select className="inp" value={share} onChange={async (e) => save({ share: e.target.value }, e.target.value === "off" ? "اشتراک خاموش شد" : "اشتراک روشن شد")}>
-        <option value="off">خاموش</option><option value="link">فقط با لینک</option><option value="profile">با لینک و در پروفایل عمومی</option></select>
+      <Select className="inp" value={share} onChange={async (e) => save({ share: e.target.value }, e.target.value === "off" ? "اشتراک خاموش شد" : "اشتراک روشن شد")}>
+        <option value="off">خاموش</option><option value="link">فقط با لینک</option><option value="profile">با لینک و در پروفایل عمومی</option></Select>
       {url && <div style={{ marginTop: 8, fontSize: 13, wordBreak: "break-all" }}><a href={url} target="_blank" rel="noopener">{url}</a> <button className="pill" onClick={() => navigator.clipboard?.writeText(url)}>کپی</button></div>}
     </div>
   </div>;

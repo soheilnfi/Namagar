@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useEffect, useState } from "react";
 import RichText from "@/components/social/RichText";
 import { act, ago, Err, fa, Section, useApi, when } from "./ui";
@@ -37,9 +38,9 @@ function TicketView({ id, list, onChange, openUser }: { id: number; list: List; 
     <Section title={`#${k.id} — ${k.subject}`} actions={<button className="btn sm" onClick={() => openUser(k.user_id)}>پرونده‌ی کاربر</button>}>
       <div className="row" style={{ marginBottom: 10, fontSize: 13 }}>
         <span>{k.display_name} <span dir="ltr" className="muted">{k.email}</span></span>
-        <select value={k.status} onChange={(e) => run({ act: "status", status: e.target.value }, "وضعیت تغییر کرد")}>{Object.entries(list.statusFa).map(([s, v]) => <option key={s} value={s}>{v}</option>)}</select>
-        <select value={k.priority} onChange={(e) => run({ act: "priority", priority: Number(e.target.value) }, "اولویت تغییر کرد")}>{[1, 2, 3].map((p) => <option key={p} value={p}>اولویت {PRIO[p]}</option>)}</select>
-        <select value={k.assigned_to ?? ""} onChange={(e) => run({ act: "assign", to: e.target.value ? Number(e.target.value) : null }, "ارجاع شد")}><option value="">بدون مسئول</option>{list.staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <Select value={k.status} onChange={(e) => run({ act: "status", status: e.target.value }, "وضعیت تغییر کرد")}>{Object.entries(list.statusFa).map(([s, v]) => <option key={s} value={s}>{v}</option>)}</Select>
+        <Select value={k.priority} onChange={(e) => run({ act: "priority", priority: Number(e.target.value) }, "اولویت تغییر کرد")}>{[1, 2, 3].map((p) => <option key={p} value={p}>اولویت {PRIO[p]}</option>)}</Select>
+        <Select value={k.assigned_to ?? ""} onChange={(e) => run({ act: "assign", to: e.target.value ? Number(e.target.value) : null }, "ارجاع شد")}><option value="">بدون مسئول</option>{list.staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
         {k.rating && <span>رضایت: {"★".repeat(k.rating)}</span>}
       </div>
       <div className="thread">{t.messages.map((m) => <div key={m.id} className={`msg ${m.internal ? "internal" : m.staff ? "staff" : ""}`}>

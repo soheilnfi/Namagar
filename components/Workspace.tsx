@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -42,6 +43,8 @@ function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
 }
 const send = (url: string, body: unknown, method = "PUT") => fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+/** What people call a symbol: the ticker for exchange codes (TSE_123… → فولاد), else the symbol itself. */
+const ticker = (symbol: string, nameFa?: string) => (symbol.startsWith("TSE_") ? nameFa?.split(" — ")[0] || symbol.slice(4) : symbol);
 type SetPage = "date" | "lines" | "look" | "show" | "keys";
 const SET_PAGES: { k: SetPage; fa: string; sub: string; ic: string }[] = [{ k: "date", fa: "تاریخ و ارقام", sub: "", ic: "calendar" }, { k: "lines", fa: "خط‌ها و شمارش", sub: "شبکه، آخرین قیمت، شمارش معکوس", ic: "line" },
   { k: "look", fa: "رنگ و ظاهر", sub: "رنگ کندل، پس‌زمینه، اندازه‌ی متن", ic: "image" }, { k: "show", fa: "نمایش روی چارت", sub: "پروفایل حجم، رویدادها، آهنربا", ic: "eye" }, { k: "keys", fa: "میانبرهای صفحه‌کلید", sub: "رسم، بزرگ‌نمایی، برگشت", ic: "help" }];
@@ -75,7 +78,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const [vp, setVp] = useLocal("ng.vp", false);
   const [watch, setWatch] = useLocal<string[]>("ng.watch", DEFAULT_WL);
   const [drawings, setDrawings] = useLocal<Drawing[]>(`ng.draw.${inst.symbol}`, []);
-  const [compares, setCompares] = useLocal<{ symbol: string; color: string }[]>("ng.compare", []);
+  const [compares, setCompares] = useLocal<{ symbol: string; color: string; nameFa?: string }[]>("ng.compare", []);
   const [showPatterns, setShowPatterns] = useLocal("ng.patterns", false);
   const [showEvents, setShowEvents] = useLocal("ng.events", true);
   const [magnet, setMagnet] = useLocal("ng.magnet", false);
@@ -190,20 +193,20 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     let dead = false; setCmpState({});
     const get = (sy: string, t: Timeframe) => fetch(`/api/candles?symbol=${encodeURIComponent(sy)}&tf=${t}&limit=1000`).then((r) => (r.ok ? r.json() : null)).then((j) => (j?.candles ?? []) as Candle[]).catch(() => [] as Candle[]);
     Promise.all(shownCompares.map(async (c) => {
-      const i = instruments.find((x) => x.symbol === c.symbol); const daily = !!i && !tfAvailable(i, tf);
+      const i = instruments.find((x) => x.symbol === c.symbol); const daily = i ? !tfAvailable(i, tf) : c.symbol.startsWith("TSE_") && !["1D", "1W", "1M"].includes(tf);
       const candles = daily ? (await get(c.symbol, "1D")).map((k) => ({ ...k, t: k.t + 86400 })) : await get(c.symbol, tf);
       return { ...c, candles, state: candles.length ? (daily ? "daily" as const : "ok" as const) : "error" as const };
     })).then((list) => { if (dead || !engine.current) return; engine.current.compares = list.filter((x) => x.candles.length); engine.current.request(); setCmpState(Object.fromEntries(list.map((x) => [x.symbol, x.state]))); });
     return () => { dead = true; };
   }, [shownCompares, tf, instruments]);
   const removeCompare = (sy: string) => { const left = compares.filter((c) => c.symbol !== sy); setCompares(left); if (!left.length && scaleMode === "percent") setScaleMode("price"); };
-  const addCompare = (sy: string) => {
+  const addCompare = (sy: string, _add?: boolean, nameFa?: string) => {
     setModal(null);
     if (sy === inst.symbol) return flash("این همان نماد روی چارت است؛ نماد دیگری انتخاب کنید");
     if (compares.some((c) => c.symbol === sy)) return flash("این نماد از قبل روی چارت است؛ اسمش بالای چارت نوشته شده");
     if (compares.length >= 5) return flash("حداکثر ۵ نماد مقایسه");
-    setCompares([...compares, { symbol: sy, color: OVERLAY_COLORS[(compares.length + 2) % OVERLAY_COLORS.length] }]); if (scaleMode === "price") setScaleMode("percent");
-    flash(`${instruments.find((x) => x.symbol === sy)?.nameFa ?? sy} به چارت اضافه شد`);
+    setCompares([...compares, { symbol: sy, nameFa, color: OVERLAY_COLORS[(compares.length + 2) % OVERLAY_COLORS.length] }]); if (scaleMode === "price") setScaleMode("percent");
+    flash(`${instruments.find((x) => x.symbol === sy)?.nameFa ?? nameFa ?? sy} به چارت اضافه شد`);
   };
 
   // Iran-specific series (TSE only)
@@ -429,7 +432,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     <div className={`ws ${mobile === "watch" ? "m-watch" : ""} ${mTools ? "m-tools" : ""}`} onClick={() => setMenu(null)}>
       <header className="topbar" onClick={(e) => e.stopPropagation()}>
         <span className="brand">نماگر</span>
-        <button className="tb-btn sym-btn" onClick={() => setModal("search")} title={inst.nameFa}>{inst.symbol.startsWith("=") ? <Icon n="search" /> : <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={22} />}<span className="ltr">{inst.symbol.replace(/^TSE_/, "")}</span></button>
+        <button className="tb-btn sym-btn" onClick={() => setModal("search")} title={inst.nameFa}>{inst.symbol.startsWith("=") ? <Icon n="search" /> : <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={22} />}<span className="ltr">{ticker(inst.symbol, inst.nameFa)}</span><Icon n="chev" size={14} /></button>
         <button className="tb-btn hide-sm" title="مقایسه با نماد دیگر" onClick={() => setModal("compare")}><Icon n="compare" /></button>
         <span className="sep" />
         <div style={{ position: "relative" }}>
@@ -544,7 +547,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             {favTools.map((id) => <button key={id} className={tool === id ? "on" : ""} title={ALL_TOOLS.find((t) => t.id === id)?.fa} onClick={() => setTool(tool === id ? "cursor" : id)}><Icon n={id} size={16} /></button>)}
           </div>}
           <div className="legend">
-            <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]}</span>{series?.backup && <span className="leg-tag" title="قیمت جهانی الان در دسترس نیست. این قیمت بازار داخل ایران است و ممکن است با قیمت جهانی فرق داشته باشد.">بازار داخلی</span>}
+            <div className="title"><span className="ltr">{ticker(inst.symbol, inst.nameFa)}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]}</span>{series?.backup && <span className="leg-tag" title="قیمت جهانی الان در دسترس نیست. این قیمت بازار داخل ایران است و ممکن است با قیمت جهانی فرق داشته باشد.">بازار داخلی</span>}
               {h && <span className={chg >= 0 ? "up" : "down"} style={{ fontSize: 12 }}>{fmtPct(chg, prefs)}</span>}</div>
             {h && <div className="ohlc" style={{ color: h.c >= h.o ? "var(--up)" : "var(--down)" }}>
               <span><b className="muted">O</b> {P(h.o)}</span><span><b className="muted">H</b> {P(h.h)}</span><span><b className="muted">L</b> {P(h.l)}</span><span><b className="muted">C</b> {P(h.c)}</span>{h.v > 0 && <span><b className="muted">Vol</b> {fmtCompact(h.v, prefs)}</span>}
@@ -575,7 +578,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               </div>
             ))}
             {shownCompares.map((c) => { const st = cmpState[c.symbol]; const pct = st && st !== "error" ? engine.current?.comparePct(c.symbol, hover?.index) : null; const ci = instruments.find((x) => x.symbol === c.symbol);
-              return <div key={c.symbol} className="leg-row" style={{ color: c.color }}><span>{ci?.market === "stock" ? ci.nameFa.split(" — ")[0] : <span className="ltr">{c.symbol}</span>}{st === "daily" && <em className="leg-tag" title="این نماد در این تایم‌فریم دیتا ندارد؛ قیمت پایانی روزانه‌اش کشیده شده است.">روزانه</em>}</span>
+              return <div key={c.symbol} className="leg-row" style={{ color: c.color }}><span>{ci?.market === "stock" ? ci.nameFa.split(" — ")[0] : <span className="ltr">{ticker(c.symbol, c.nameFa)}</span>}{st === "daily" && <em className="leg-tag" title="این نماد در این تایم‌فریم دیتا ندارد؛ قیمت پایانی روزانه‌اش کشیده شده است.">روزانه</em>}</span>
                 {!st ? <span className="muted">در حال بارگذاری…</span> : st === "error" ? <span className="down" dir="rtl">دیتا دریافت نشد</span> : pct != null && <span className="ltr">{fmtPct(pct, prefs)}</span>}
                 <span className="leg-act"><button title="حذف مقایسه" onClick={() => removeCompare(c.symbol)}><Icon n="close" size={13} /></button></span></div>; })}
             {err && <div className="down" dir="rtl">دیتای این نماد الان در دسترس نیست. {series ? "آخرین دیتای دریافتی نمایش داده می‌شود." : ""} <span className="muted">({err})</span></div>}
@@ -623,7 +626,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               <input type="range" min={30} max={fullRef.current.length - 1} value={replay.idx} title="جابه‌جایی در تاریخچه" onChange={(e) => { const i = Number(e.target.value); const fresh = !replay.trades.length && !replay.pos; if (!fresh && i < replay.idx) return; replayTo({ ...replay, start: fresh ? i : replay.start, idx: i, playing: false }); }} />
               <button className="tb-btn" title="پخش/توقف" onClick={() => setReplay({ ...replay, playing: !replay.playing })}><Icon n={replay.playing ? "pause" : "play"} size={14} /></button>
               <button className="tb-btn" title="یک کندل جلو (→)" onClick={() => stepReplay(1)}><Icon n="step" size={14} /></button>
-              <select value={replay.speed} onChange={(e) => setReplay({ ...replay, speed: Number(e.target.value) })}>{[0.5, 1, 2, 5, 10].map((s) => <option key={s} value={s}>{s}×</option>)}</select>
+              <Select value={replay.speed} onChange={(e) => setReplay({ ...replay, speed: Number(e.target.value) })}>{[0.5, 1, 2, 5, 10].map((s) => <option key={s} value={s}>{s}×</option>)}</Select>
               <span className="sep" />
               <button className="btn sm buy" disabled={replay.pos?.side === "long"} onClick={() => replayTrade("long")}>خرید</button>
               <button className="btn sm sell" disabled={replay.pos?.side === "short"} onClick={() => replayTrade("short")}>فروش</button>
@@ -660,7 +663,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             <button key={k} className={side === k ? "on" : ""} onClick={() => setSide(k)} aria-label={fa}><Icon n={ic} size={15} /><span>{fa}</span></button>)}</nav>
           <div className="side-body" key={side}>
           {side === "sym" && <>
-          <SideCards inst={inst} prefs={prefs} price={q?.last ?? last?.c ?? null} changePct={q?.changePct ?? null} change={q ? q.last - q.last / (1 + q.changePct / 100) : null} asOf={series?.asOf ?? null} fmt={P} />
+          <SideCards inst={inst} prefs={prefs} price={(live && !replay ? last?.c : null) ?? q?.last ?? last?.c ?? null} changePct={q?.changePct ?? null} change={q ? q.last - q.last / (1 + q.changePct / 100) : null} asOf={series?.asOf ?? null} fmt={P} />
           <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
             onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
             {events.filter((e) => e.kind === "codal").slice(-3).reverse().map((e, k) => <a key={k} className="ev-link" href={e.url} target="_blank" rel="noopener noreferrer nofollow">کدال · {e.label}</a>)}
@@ -698,7 +701,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         onPick={(s, add) => { setModal(null); if (add) { if (!watch.includes(s)) setWatch([...watch, s]); flash(`${s} به واچ‌لیست اضافه شد`); } else router.push(`/chart/${encodeURIComponent(s)}`); }} />}
       {modal === "compare" && <SymbolSearch instruments={instruments.filter((i) => i.symbol !== inst.symbol)} compare onClose={() => setModal(null)}
         onPick={addCompare} />}
-      {modal === "ind" && <IndicatorPicker tse={tse} loggedIn={!!user} templates={templates} onAdd={addIndicator} onClose={() => { setModal(null); setSrcFor(null); }} onSaveTemplate={saveTemplate} onApplyTemplate={applyTemplate} onDeleteTemplate={deleteTemplate} />}
+      {modal === "ind" && <IndicatorPicker candles={fullRef.current} active={[...ovs, ...sts].reduce<Record<string, number>>((a, x) => ({ ...a, [x.kind]: (a[x.kind] ?? 0) + 1 }), {})} on={srcFor ? indName([...ovs, ...sts].find((x) => x.id === srcFor) ?? { id: "", kind: "?" }) : undefined} tse={tse} loggedIn={!!user} templates={templates} onAdd={addIndicator} onClose={() => { setModal(null); setSrcFor(null); }} onSaveTemplate={saveTemplate} onApplyTemplate={applyTemplate} onDeleteTemplate={deleteTemplate} />}
       {editing && <ParamsEditor kind={editing.kind} params={paramsOf(editing)} color={"color" in editing ? (editing as Overlay).color : undefined} onClose={() => setModal(null)}
         src={editing.src} tf={editing.tf} timeframes={TIMEFRAMES.filter((t) => t !== tf && tfAvailable(inst, t) && TF_SECONDS[t] > TF_SECONDS[tf])}
         sources={[...ovs, ...sts].filter((x) => x.id !== editing.id && x.src !== editing.id && byId.has(x.kind)).map((x) => ({ id: x.id, name: indName(x) }))}
@@ -708,14 +711,25 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   );
 }
 
-function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instruments: Instrument[]; onPick: (s: string, add: boolean) => void; onClose: () => void; compare?: boolean }) {
+type Found = Pick<Instrument, "symbol" | "nameFa" | "market"> & { badge?: string };
+function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instruments: Instrument[]; onPick: (s: string, add: boolean, nameFa?: string) => void; onClose: () => void; compare?: boolean }) {
   const [q, setQ] = useState(""); const [act, setAct] = useState(0); const [mk, setMk] = useState<string>("all");
-  const isFormula = q.trim().startsWith("=");
-  const list = useMemo(() => {
+  const [remote, setRemote] = useState<{ key: string; list: Found[] } | null>(null);
+  const isFormula = q.trim().startsWith("="); const key = `${mk}|${q.trim()}`; const askServer = !isFormula && (mk === "stock" || (mk === "all" && !!q.trim()));
+  // the built-in list answers at once; every instrument of the exchange (stocks, funds, rights, bonds) comes from the server
+  useEffect(() => {
+    if (!askServer) return; const c = new AbortController();
+    const t = setTimeout(() => fetch(`/api/search?tab=symbols&market=${mk}&q=${encodeURIComponent(q.trim())}`, { signal: c.signal }).then((r) => r.json())
+      .then((j: { items?: { symbol?: string; title: string; sub: string; badge?: string; market?: Instrument["market"] }[] }) => setRemote({ key, list: (j.items ?? []).filter((x) => x.symbol?.startsWith("TSE_")).map((x) => ({ symbol: x.symbol!, nameFa: `${x.title} — ${x.sub}`, market: "stock", badge: x.badge })) })).catch(() => {}), q ? 160 : 0);
+    return () => { clearTimeout(t); c.abort(); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo<Found[]>(() => {
     if (isFormula) return [];
     const n = normalizeFa(q);
-    return instruments.filter((i) => (mk === "all" || i.market === mk) && (!n || i.symbol.toLowerCase().includes(n) || normalizeFa(i.nameFa).includes(n)));
-  }, [q, mk, instruments, isFormula]);
+    const own: Found[] = instruments.filter((i) => (mk === "all" || i.market === mk) && (!n || i.symbol.toLowerCase().includes(n) || normalizeFa(i.nameFa).includes(n)));
+    return askServer && remote ? [...own, ...remote.list.filter((x) => !own.some((o) => o.symbol === x.symbol))] : own;
+  }, [q, mk, instruments, isFormula, askServer, remote]);
+  const waiting = askServer && remote?.key !== key;
   const pickFormula = () => { const f = q.trim().toUpperCase().replace(/\s+/g, ""); if (f.length > 1) onPick(f, false); };
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -725,7 +739,7 @@ function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instr
             if (e.key === "Escape") onClose();
             if (e.key === "ArrowDown") setAct((a) => Math.min(list.length - 1, a + 1));
             if (e.key === "ArrowUp") setAct((a) => Math.max(0, a - 1));
-            if (e.key === "Enter") { if (isFormula) pickFormula(); else if (list[act]) onPick(list[act].symbol, false); }
+            if (e.key === "Enter") { if (isFormula) pickFormula(); else if (list[act]) onPick(list[act].symbol, false, list[act].nameFa); }
           }} />
         <div className="ss-tabs">
           {["all", "crypto", "gold", "fx", "stock"].map((m) => <button key={m} className={mk === m ? "on" : ""} onClick={() => { setMk(m); setAct(0); }}>{m === "all" ? "همه" : MARKET_FA[m as Instrument["market"]]}</button>)}
@@ -733,14 +747,15 @@ function SymbolSearch({ instruments, onPick, onClose, compare = false }: { instr
         <div className="ss-list" key={mk + "|" + (q.trim() ? "q" : "")}>
           {isFormula && <div className="row act" onClick={pickFormula}><span className="ltr" style={{ fontWeight: 700 }}>{q.trim().toUpperCase()}</span><span>نماد ترکیبی (اسپرد / نسبت)</span><span className="muted">Enter</span></div>}
           {list.slice(0, 80).map((i, k) => (
-            <div key={i.symbol} className={`row ss-row ${k === act ? "act" : ""}`} style={{ animationDelay: `${Math.min(k, 14) * 22}ms` }} onMouseEnter={() => setAct(k)} onClick={() => onPick(i.symbol, false)}>
-              <span className="ss-id"><SymbolIcon symbol={i.symbol} name={i.nameFa} market={i.market} size={30} /><span><b className="ltr">{i.symbol.replace(/^TSE_/, "")}</b><em>{i.nameFa}</em></span></span>
+            <div key={i.symbol} className={`row ss-row ${k === act ? "act" : ""}`} style={{ animationDelay: `${Math.min(k, 14) * 22}ms` }} onMouseEnter={() => setAct(k)} onClick={() => onPick(i.symbol, false, i.nameFa)}>
+              <span className="ss-id"><SymbolIcon symbol={i.symbol} name={i.nameFa} market={i.market} size={30} /><span><b className="ltr">{ticker(i.symbol, i.nameFa)}</b><em>{i.symbol.startsWith("TSE_") ? i.nameFa.split(" — ").slice(1).join(" — ") : i.nameFa}</em></span></span>
               <span />
-              <span style={{ display: "flex", gap: 6, justifyContent: "end" }}><span className="chip">{MARKET_FA[i.market]}</span>
+              <span style={{ display: "flex", gap: 6, justifyContent: "end" }}><span className="chip">{i.badge ?? MARKET_FA[i.market]}</span>
                 {!compare && <button title="افزودن به واچ‌لیست" onClick={(e) => { e.stopPropagation(); onPick(i.symbol, true); }}><Icon n="plus" /></button>}</span>
             </div>
           ))}
-          {!isFormula && !list.length && <div className="row muted">نمادی پیدا نشد. برای نماد ترکیبی با = شروع کنید، مثل <span className="ltr">=XAUUSD*USDTIRT/31.1035</span></div>}
+          {waiting && <div className="row muted" role="status">در حال جست‌وجو در نمادهای بورس…</div>}
+          {!isFormula && !list.length && !waiting && <div className="row muted">نمادی پیدا نشد. برای نماد ترکیبی با = شروع کنید، مثل <span className="ltr">=XAUUSD*USDTIRT/31.1035</span></div>}
         </div>
       </div>
     </div>

@@ -4,11 +4,15 @@
 import { db } from "../lib/server/db.ts";
 import { beat } from "../lib/server/health.ts";
 import { watch, marketOpen } from "../lib/tse/server.ts";
+import { tseSymbols } from "../lib/tse/symbols.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let lastPrune = 0;
 
+let listedAt = 0;
 async function tick() {
+  // the list of all instruments, twice a day, also outside the session
+  if (Date.now() - listedAt > 12 * 3600_000) { const n = (await tseSymbols()).length; if (n) listedAt = Date.now(); }
   if (Date.now() - lastPrune > 6 * 3600_000) { await db.query("DELETE FROM tse_book WHERE t < now() - interval '7 days'"); lastPrune = Date.now(); }
   if (!marketOpen() && !process.argv.includes("--force")) return; // --force: collect once outside the session (testing)
   const s = await watch();

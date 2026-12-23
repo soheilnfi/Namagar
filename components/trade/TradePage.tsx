@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -212,7 +213,7 @@ function Ticket({ conn, adapter, settings, session, flash, done }: { conn: ConnR
     <form className="ticket" onSubmit={(e) => { e.preventDefault(); send(crypto.randomUUID()); }}>
       <h4>سفارش</h4>
       <div className="tseg side"><button type="button" className={side === "buy" ? "on buy" : ""} onClick={() => setSide("buy")}>خرید</button><button type="button" className={side === "sell" ? "on sell" : ""} onClick={() => setSide("sell")}>فروش</button></div>
-      <label className="field">نماد<select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select></label>
+      <label className="field">نماد<Select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</Select></label>
       <div className="muted small">قیمت لحظه‌ای: <b dir="ltr">{fmt(last)}</b></div>
       <div className="tseg"><button type="button" className={type === "market" ? "on" : ""} onClick={() => setType("market")}>بازار</button><button type="button" className={type === "limit" ? "on" : ""} onClick={() => { setType("limit"); if (!price && last) setPrice(String(last)); }}>محدود</button></div>
       {type === "limit" && <label className="field">قیمت<input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" dir="ltr" required /></label>}
@@ -246,9 +247,9 @@ function CondForm({ conn, adapter, session, act }: { conn: ConnRow; adapter: Ada
     }}>
       <h4>سفارش شرطی</h4>
       <div className="tseg">{(["oco", "stop", "take", "trailing"] as const).map((k) => <button type="button" key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{k === "oco" ? "حد سود + ضرر" : KIND_FA[k]}</button>)}</div>
-      <label className="field">نماد<select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select></label>
+      <label className="field">نماد<Select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</Select></label>
       <div className="muted small">قیمت لحظه‌ای: <b dir="ltr">{fmt(last)}</b></div>
-      <label className="field">سمت<select name="side" defaultValue="sell"><option value="sell">فروش (بستن خرید)</option><option value="buy">خرید</option></select></label>
+      <label className="field">سمت<Select name="side" defaultValue="sell"><option value="sell">فروش (بستن خرید)</option><option value="buy">خرید</option></Select></label>
       <label className="field">مقدار ({m?.base})<input name="qty" inputMode="decimal" dir="ltr" required /></label>
       {mode === "oco" && <div className="row2"><label className="field">حد ضرر<input name="stop" inputMode="decimal" dir="ltr" required /></label><label className="field">حد سود<input name="take" inputMode="decimal" dir="ltr" required /></label></div>}
       {(mode === "stop" || mode === "take") && <label className="field">قیمت فعال‌سازی<input name="trigger" inputMode="decimal" dir="ltr" required /></label>}
@@ -286,10 +287,10 @@ function Algos({ connections, adapters, session, act }: { connections: ConnRow[]
         e.preventDefault(); const f = new FormData(e.currentTarget);
         run(() => call("algo", { act: "create", connectionId: connId, source: f.get("source"), name: String(f.get("source")).startsWith("script:") ? scripts.find((s) => `script:${s.id}` === f.get("source"))?.name : listings.find((l) => `listing:${l.id}` === f.get("source"))?.name, symbol: f.get("symbol"), tf: f.get("tf"), qty: Number(f.get("qty")) }), "الگوریتم ساخته شد؛ از کندل بعدی شروع می‌کند");
       }}>
-        <label className="field">استراتژی<select name="source" required>{scripts.map((s) => <option key={s.id} value={`script:${s.id}`}>{s.name}</option>)}{listings.map((l) => <option key={l.id} value={`listing:${l.id}`}>{l.name} (بازارچه)</option>)}</select></label>
-        <label className="field">اتصال<select value={connId} onChange={(e) => setConnId(Number(e.target.value))}>{tradeConns.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-        <label className="field">نماد<select name="symbol">{markets.map((m) => <option key={m.symbol} value={m.symbol}>{m.symbol}</option>)}</select></label>
-        <label className="field">بازه<select name="tf" defaultValue="1h">{["15m", "1h", "4h", "1D"].map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label className="field">استراتژی<Select name="source" required>{scripts.map((s) => <option key={s.id} value={`script:${s.id}`}>{s.name}</option>)}{listings.map((l) => <option key={l.id} value={`listing:${l.id}`}>{l.name} (بازارچه)</option>)}</Select></label>
+        <label className="field">اتصال<Select value={connId} onChange={(e) => setConnId(Number(e.target.value))}>{tradeConns.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select></label>
+        <label className="field">نماد<Select name="symbol">{markets.map((m) => <option key={m.symbol} value={m.symbol}>{m.symbol}</option>)}</Select></label>
+        <label className="field">بازه<Select name="tf" defaultValue="1h">{["15m", "1h", "4h", "1D"].map((t) => <option key={t}>{t}</option>)}</Select></label>
         <label className="field">مقدار هر ورود<input name="qty" inputMode="decimal" dir="ltr" required /></label>
         <button className="btn primary">اجرای الگوریتم</button>
       </form>}
@@ -300,7 +301,7 @@ function Algos({ connections, adapters, session, act }: { connections: ConnRow[]
         <tbody>{data.copies.length ? data.copies.map((c) => <tr key={c.id}><td>{c.leader ? <Link href={`/u/${c.leader.handle}`}>{c.leader.name} @{c.leader.handle}</Link> : "—"}</td><td>×{fmt(c.ratio, 4)}</td><td>{STATUS_FA[c.status]}</td><td>{session && <button className="btn sm" onClick={() => run(() => call("algo", { act: "unfollow", id: c.id }), "کپی متوقف شد")}>توقف</button>}</td></tr>) : <tr><td colSpan={4} className="muted">از کسی کپی نمی‌کنید</td></tr>}</tbody></table>
       {session && tradeConns.length > 0 && <form className="algo-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => call("algo", { act: "follow", handle: String(f.get("handle")).replace(/^@/, ""), connectionId: Number(f.get("conn")), ratio: Number(f.get("ratio")) }), "کپی شروع شد"); }}>
         <label className="field">شناسه‌ی معامله‌گر<input name="handle" dir="ltr" placeholder="@handle" required /></label>
-        <label className="field">اتصال شما<select name="conn">{tradeConns.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+        <label className="field">اتصال شما<Select name="conn">{tradeConns.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select></label>
         <label className="field">نسبت مقدار<input name="ratio" inputMode="decimal" dir="ltr" defaultValue="0.1" required /></label>
         <button className="btn">شروع کپی</button>
       </form>}
@@ -334,7 +335,7 @@ function TwapForm({ conn, adapter, session, act, reload }: { conn: ConnRow; adap
   return <form className="ticket" onSubmit={(e) => { e.preventDefault(); act(() => call("schedule", { act: "create", connectionId: conn.id, symbol, side, qty: q, slices: n, minutes: mins }), "سفارش زمان‌بندی‌شده ثبت شد").then(reload); }}>
     <h4>سفارش تقسیم‌شده در زمان (TWAP)</h4>
     <div className="tseg side"><button type="button" className={side === "buy" ? "on buy" : ""} onClick={() => setSide("buy")}>خرید</button><button type="button" className={side === "sell" ? "on sell" : ""} onClick={() => setSide("sell")}>فروش</button></div>
-    <label className="field">نماد<select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select></label>
+    <label className="field">نماد<Select value={symbol} onChange={(e) => setSymbol(e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</Select></label>
     <label className="field">مقدار کل ({m?.base})<input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="decimal" dir="ltr" required /></label>
     <div className="row2"><label className="field">تعداد بخش<input value={slices} onChange={(e) => setSlices(e.target.value)} inputMode="numeric" dir="ltr" required /></label>
       <label className="field">در مدت (دقیقه)<input value={minutes} onChange={(e) => setMinutes(e.target.value)} inputMode="numeric" dir="ltr" required /></label></div>
@@ -356,8 +357,8 @@ function BasketForm({ conn, adapter, session, flash, done }: { conn: ConnRow; ad
   return <form className="ticket" onSubmit={(e) => { e.preventDefault(); send(); }}>
     <h4>سبد سفارش</h4>
     {legs.map((l, i) => <div key={i} className="basket-row">
-      <select value={l.side} onChange={(e) => set(i, "side", e.target.value)} className={l.side}><option value="buy">خرید</option><option value="sell">فروش</option></select>
-      <select value={l.symbol} onChange={(e) => set(i, "symbol", e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</select>
+      <Select value={l.side} onChange={(e) => set(i, "side", e.target.value)} className={l.side}><option value="buy">خرید</option><option value="sell">فروش</option></Select>
+      <Select value={l.symbol} onChange={(e) => set(i, "symbol", e.target.value)}>{adapter.markets.map((x) => <option key={x.symbol} value={x.symbol}>{x.base}/{x.quote === "IRT" ? "تومان" : x.quote}</option>)}</Select>
       <input value={l.qty} onChange={(e) => set(i, "qty", e.target.value)} placeholder="مقدار" inputMode="decimal" dir="ltr" required />
       {legs.length > 2 && <button type="button" className="btn sm" onClick={() => setLegs(legs.filter((_, j) => j !== i))} aria-label="حذف ردیف"><Icon n="close" size={13} /></button>}
     </div>)}

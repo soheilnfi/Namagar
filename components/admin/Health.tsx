@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useEffect, useState } from "react";
 import { act, ago, bytes, Err, fa, Section, useApi, when } from "./ui";
 
@@ -39,7 +40,7 @@ export default function Health() {
     </div>
     <Section title="رخدادها (روی صفحه‌ی عمومی وضعیت نمایش داده می‌شوند)">
       <div className="row" style={{ marginBottom: 8 }}><input value={inc.title} onChange={(e) => setInc({ ...inc, title: e.target.value })} placeholder="عنوان رخداد" style={{ flex: 1 }} />
-        <select value={inc.severity} onChange={(e) => setInc({ ...inc, severity: e.target.value })}>{Object.entries(SEV).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <Select value={inc.severity} onChange={(e) => setInc({ ...inc, severity: e.target.value })}>{Object.entries(SEV).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         <input value={inc.body} onChange={(e) => setInc({ ...inc, body: e.target.value })} placeholder="توضیح" style={{ flex: 2 }} />
         <button className="btn sm primary" disabled={inc.title.length < 3} onClick={async () => { if (await act("/api/admin/incidents", { act: "open", ...inc }, "رخداد ثبت شد", reload)) setInc({ title: "", body: "", severity: "minor" }); }}>ثبت</button></div>
       <table className="tbl"><tbody>{d.incidents.map((i) => <tr key={i.id}><td>{i.title}</td><td>{SEV[i.severity]}</td><td>{when(i.started_at)}</td><td>{i.resolved_at ? `رفع شد ${when(i.resolved_at)}` : <button className="btn sm" onClick={() => act("/api/admin/incidents", { act: "resolve", id: i.id }, "رفع شد", reload)}>رفع شد</button>}</td></tr>)}</tbody></table>

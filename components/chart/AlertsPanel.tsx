@@ -1,6 +1,7 @@
 "use client";
 // This symbol's alerts beside the chart: list, create, edit, pause and delete without leaving it. The rarer kinds
 // (portfolio, saved filter, script) stay on the alerts page.
+import Select from "@/components/ui/Select";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { enablePush } from "@/components/pwa/RegisterSW";
@@ -64,24 +65,24 @@ export default function AlertsPanel({ inst, loggedIn, P, price, draft, onDraftUs
   return <div className="spn">
     <div className="spn-h"><b>{f ? (f.id ? "ویرایش هشدار" : "هشدار جدید") : "هشدارهای این نماد"}</b>{f ? <button className="btn sm spn-btn" onClick={() => { setF(null); setMsg(null); }}>انصراف</button> : <button className="btn sm spn-btn" onClick={() => { setMsg(null); setF(blank({ kind: "cross_above" })); }}><Icon n="plus" size={13} /> هشدار جدید</button>}</div>
     {f && <form className="al-form" onSubmit={save}>
-      <label className="field">شرط<select className="inp" value={f.kind} disabled={!d} onChange={(e) => setKind(e.target.value as AlertKind)}>
+      <label className="field">شرط<Select className="inp" value={f.kind} disabled={!d} onChange={(e) => setKind(e.target.value as AlertKind)}>
         {!d && <option value={f.kind}>…</option>}
-        {d?.groups.map((g) => { const ks = g.kinds.filter((k) => k === f.kind || (kindOk(k, symbol, tse) && !HERE_NOT.includes(k) && k !== "line")); return ks.length > 0 && <optgroup key={g.fa} label={g.fa}>{ks.map((k) => <option key={k} value={k}>{d.kindFa[k]}</option>)}</optgroup>; })}</select></label>
+        {d?.groups.map((g) => { const ks = g.kinds.filter((k) => k === f.kind || (kindOk(k, symbol, tse) && !HERE_NOT.includes(k) && k !== "line")); return ks.length > 0 && <optgroup key={g.fa} label={g.fa}>{ks.map((k) => <option key={k} value={k}>{d.kindFa[k]}</option>)}</optgroup>; })}</Select></label>
       {f.kind === "indicator" && <>
-        <label className="field">اندیکاتور<select className="inp" value={String(f.params.ind)} onChange={(e) => { const i = byId.get(e.target.value); setP({ ind: e.target.value, p: i ? defaults(i) : undefined, target: "value" }); }}>{LIBRARY.map((x) => <option key={x.id} value={x.id}>{x.fa}</option>)}</select></label>
-        <div className="al-two"><label className="field">حالت<select className="inp" value={String(f.params.op)} onChange={(e) => setP({ op: e.target.value })}>{Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="field">مقایسه با<select className="inp" value={String(f.params.target ?? "value")} onChange={(e) => setP({ target: e.target.value })}><option value="value">یک عدد</option>{pInd?.pane === "main" && <option value="price">قیمت</option>}</select></label></div>
+        <label className="field">اندیکاتور<Select className="inp" value={String(f.params.ind)} onChange={(e) => { const i = byId.get(e.target.value); setP({ ind: e.target.value, p: i ? defaults(i) : undefined, target: "value" }); }}>{LIBRARY.map((x) => <option key={x.id} value={x.id}>{x.fa}</option>)}</Select></label>
+        <div className="al-two"><label className="field">حالت<Select className="inp" value={String(f.params.op)} onChange={(e) => setP({ op: e.target.value })}>{Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
+          <label className="field">مقایسه با<Select className="inp" value={String(f.params.target ?? "value")} onChange={(e) => setP({ target: e.target.value })}><option value="value">یک عدد</option>{pInd?.pane === "main" && <option value="price">قیمت</option>}</Select></label></div>
       </>}
-      {(f.kind === "indicator" || f.kind === "pattern") && <label className="field">تایم‌فریم<select className="inp" value={String(f.params.tf ?? "1D")} onChange={(e) => setP({ tf: e.target.value as Timeframe })}>{tfs.map((t) => <option key={t}>{t}</option>)}</select></label>}
+      {(f.kind === "indicator" || f.kind === "pattern") && <label className="field">تایم‌فریم<Select className="inp" value={String(f.params.tf ?? "1D")} onChange={(e) => setP({ tf: e.target.value as Timeframe })}>{tfs.map((t) => <option key={t}>{t}</option>)}</Select></label>}
       {f.kind === "pattern" && <div className="spn-chips">{PATTERNS.map(([k, v]) => { const ks = (f.params.kinds as string[] | undefined) ?? []; const on = ks.includes(k); return <button type="button" key={k} className={on ? "on" : ""} aria-pressed={on} onClick={() => { const n = on ? ks.filter((x) => x !== k) : [...ks, k]; setP({ kinds: n.length ? n : undefined }); }}>{v}</button>; })}</div>}
       {f.kind === "line" && <p className="muted spn-tip">وقتی قیمت از یک طرف خط رسم‌شده به طرف دیگر برود، خبر می‌دهیم. جابه‌جا کردن خط روی چارت، هشدار را عوض نمی‌کند.</p>}
       {f.kind === "codal" && <label className="field">فقط عنوان‌های شامل (اختیاری)<input className="inp" maxLength={60} value={String(f.params.keyword ?? "")} onChange={(e) => setP({ keyword: e.target.value || undefined })} placeholder="مثلاً: مجمع" /></label>}
       {!noValue && <div className={f.kind === "in_range" ? "al-two" : ""}><label className="field">{unitOf(f.kind)}<input className="inp" inputMode="decimal" dir="ltr" value={f.value} onChange={(e) => set({ value: e.target.value })} /></label>
         {f.kind === "in_range" && <label className="field">سقف بازه<input className="inp" inputMode="decimal" dir="ltr" value={f.hi} onChange={(e) => set({ hi: e.target.value })} /></label>}</div>}
       <div className="al-two">
-        <label className="field">تکرار<select className="inp" value={f.repeat ? "1" : ""} onChange={(e) => set({ repeat: !!e.target.value })}><option value="">فقط یک بار</option><option value="1">هر بار</option></select></label>
-        <label className="field">انقضا<select className="inp" value={f.expires} onChange={(e) => set({ expires: e.target.value })}>{f.expires === "keep" && <option value="keep">همان قبلی</option>}<option value="">ندارد</option><option value="1">۱ روز</option><option value="7">۱ هفته</option><option value="30">۱ ماه</option><option value="90">۳ ماه</option></select></label></div>
-      {f.repeat && <label className="field">کمترین فاصله‌ی دو ارسال<select className="inp" value={f.cooldownMin} onChange={(e) => set({ cooldownMin: Number(e.target.value) })}>{[...new Set([5, 15, 60, 240, 1440, f.cooldownMin])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m < 60 ? `${m.toLocaleString("fa-IR")} دقیقه` : `${(m / 60).toLocaleString("fa-IR")} ساعت`}</option>)}</select></label>}
+        <label className="field">تکرار<Select className="inp" value={f.repeat ? "1" : ""} onChange={(e) => set({ repeat: !!e.target.value })}><option value="">فقط یک بار</option><option value="1">هر بار</option></Select></label>
+        <label className="field">انقضا<Select className="inp" value={f.expires} onChange={(e) => set({ expires: e.target.value })}>{f.expires === "keep" && <option value="keep">همان قبلی</option>}<option value="">ندارد</option><option value="1">۱ روز</option><option value="7">۱ هفته</option><option value="30">۱ ماه</option><option value="90">۳ ماه</option></Select></label></div>
+      {f.repeat && <label className="field">کمترین فاصله‌ی دو ارسال<Select className="inp" value={f.cooldownMin} onChange={(e) => set({ cooldownMin: Number(e.target.value) })}>{[...new Set([5, 15, 60, 240, 1440, f.cooldownMin])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m < 60 ? `${m.toLocaleString("fa-IR")} دقیقه` : `${(m / 60).toLocaleString("fa-IR")} ساعت`}</option>)}</Select></label>}
       <label className="field">یادداشت (اختیاری)<input className="inp" maxLength={300} value={f.note} onChange={(e) => set({ note: e.target.value })} /></label>
       <div className="al-lb">ارسال به</div>
       <div className="spn-chips">{d && Object.entries(d.channels.fa).filter(([c]) => c === "inapp" || f.channels.includes(c) || (c === "push" ? d.push : d.channels.ready[c])).map(([c, fa]) => { const on = f.channels.includes(c); return <button type="button" key={c} className={on ? "on" : ""} aria-pressed={on} disabled={c === "inapp"} onClick={() => set({ channels: on ? f.channels.filter((x) => x !== c) : [...f.channels, c] })}>{fa}</button>; })}<a className="al-more" href="/alerts">کانال‌های دیگر</a></div>

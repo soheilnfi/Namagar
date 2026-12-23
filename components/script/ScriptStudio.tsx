@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartEngine, CARD_DARK, LIGHT, type CustomLine, type Marker } from "@/lib/chart/engine";
 import { compile, run, check, BUILTIN_NAMES, ScriptError, type RunResult, type InputDef } from "@/lib/script/lang";
@@ -102,9 +103,9 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
       <p className="page-sub">اندیکاتور، استراتژی و هشدار خودتان را با نماگراسکریپت بنویسید، روی چارت ببینید و با قواعد واقعی بازار بک‌تست بگیرید. کد شما در یک مفسر محدود اجرا می‌شود که به هیچ چیز جز دیتای کندل دسترسی ندارد.</p>
       <div className="studio-bar">
         <input className="inp" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} style={{ flex: "1 1 180px" }} aria-label="نام اسکریپت" />
-        <select className="inp" value="" onChange={(e) => { const x = EXAMPLES.find((y) => y.id === e.target.value); if (x) { setCode(x.code); setName(x.name); setSid(null); setVersions([]); setOverrides({}); } }}>
+        <Select className="inp" value="" onChange={(e) => { const x = EXAMPLES.find((y) => y.id === e.target.value); if (x) { setCode(x.code); setName(x.name); setSid(null); setVersions([]); setOverrides({}); } }}>
           <option value="">نمونه‌ها…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select>
+        </Select>
         <button className="btn" onClick={() => { setPine(""); setPineWarn([]); }}>تبدیل از Pine</button>
         <button className="btn" onClick={() => { setCode(""); setName("اسکریپت تازه"); setSid(null); setVersions([]); }}>تازه</button>
         {loggedIn && sid && <a className="btn" href={`/market-scripts/new?script=${sid}`}>انتشار در بازارچه</a>}
@@ -124,7 +125,7 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
         </div>
         <div className="studio-right">
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
-            <select className="inp" value={inst.symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</select>
+            <Select className="inp" value={inst.symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</Select>
             {(["15m", "1h", "4h", "1D", "1W"] as Timeframe[]).filter((t) => tfAvailable(inst, t)).map((t) => <button key={t} className="pill ltr" style={t === tf ? on : undefined} onClick={() => setTf(t)}>{t}</button>)}
           </div>
           <Preview candles={candles} result={result.r} tf={tf} />

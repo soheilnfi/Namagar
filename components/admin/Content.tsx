@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useEffect, useState } from "react";
 import RichText from "@/components/social/RichText";
 import { act, Err, fa, Num, Section, Switch, useApi, when } from "./ui";
@@ -20,8 +21,8 @@ export function Banners() {
       {list.map((b, i) => <div key={b.id} className="adm-form adm-card">
         <label style={{ gridColumn: "1/-1" }}>متن<input value={b.text} onChange={(e) => upd(i, { text: e.target.value })} maxLength={300} /></label>
         <label>پیوند (اختیاری)<input value={b.link ?? ""} onChange={(e) => upd(i, { link: e.target.value })} dir="ltr" placeholder="/pricing" /></label>
-        <label>نوع<select value={b.kind} onChange={(e) => upd(i, { kind: e.target.value as Banner["kind"] })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>مخاطب<select value={b.audience} onChange={(e) => upd(i, { audience: e.target.value as Banner["audience"] })}>{Object.entries(AUD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label>نوع<Select value={b.kind} onChange={(e) => upd(i, { kind: e.target.value as Banner["kind"] })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
+        <label>مخاطب<Select value={b.audience} onChange={(e) => upd(i, { audience: e.target.value as Banner["audience"] })}>{Object.entries(AUD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
         <label>شروع<input type="datetime-local" value={local(b.starts)} onChange={(e) => upd(i, { starts: e.target.value })} /></label>
         <label>پایان<input type="datetime-local" value={local(b.ends)} onChange={(e) => upd(i, { ends: e.target.value })} /></label>
         <Switch on={b.dismissible} onChange={(v) => upd(i, { dismissible: v })} label="قابل بستن" />

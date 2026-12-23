@@ -4,7 +4,7 @@ import { sectorName } from "./sectors";
 
 export type Level = { bidQty: number; bidCount: number; bid: number; ask: number; askCount: number; askQty: number };
 export type Stock = {
-  insCode: string; symbol: string; name: string; kind: "stock" | "call" | "put" | "other"; market: "bourse" | "farabourse" | "other";
+  insCode: string; symbol: string; name: string; kind: "stock" | "right" | "call" | "put" | "other"; market: "bourse" | "farabourse" | "other";
   sector: string; sectorName: string; last: number; close: number; yesterday: number; first: number; low: number; high: number;
   maxAllowed: number; minAllowed: number; volume: number; value: number; trades: number; shares: number; marketCap: number;
   eps: number | null; pe: number | null; lastPct: number; closePct: number; levels: Level[];
@@ -13,7 +13,8 @@ export type ClientType = { insCode: string; buyIVol: number; buyNVol: number; se
 export type ClientDay = ClientType & { date: string; buyIValue: number; sellIValue: number; buyNValue: number; sellNValue: number };
 export type CodalLetter = { tracingNo: number; symbol: string; company: string; title: string; code: string; published: string; url: string; pdfUrl: string | null; hasHtml: boolean };
 
-const KIND: Record<number, Stock["kind"]> = { 300: "stock", 303: "stock", 309: "stock", 311: "call", 320: "call", 312: "put", 321: "put" };
+// 300 main board, 303 Farabourse, 309 base market, 313 small companies; 400, 403, 404 rights issues of the same boards
+const KIND: Record<number, Stock["kind"]> = { 300: "stock", 303: "stock", 309: "stock", 313: "stock", 400: "right", 403: "right", 404: "right", 311: "call", 320: "call", 312: "put", 321: "put" };
 const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : 0);
 /** Normalise Arabic ي/ك used by tsetmc to Persian. */
 export const fa = (s: string) => (s || "").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\u00ad/g, "\u200c").trim();
@@ -35,6 +36,15 @@ export function parseMarketWatch(json: { marketwatch: MwRow[] }): Stock[] {
       lastPct: pct(last, yesterday), closePct: pct(close, yesterday), levels,
     };
   });
+}
+
+/** One instrument of the exchange, as listed in search. */
+export type Listed = { insCode: string; symbol: string; name: string; kind: "stock" | "right" | "fund" | "bond" | "other"; market: "bourse" | "farabourse" | "other" };
+const OTHER: Record<number, Listed["kind"]> = { 305: "fund", 315: "fund", 380: "fund", 301: "bond", 306: "bond", 706: "bond", 206: "bond", 208: "bond" };
+/** The instruments of a market watch without its options, with today's traded value (toman). */
+export function parseListed(json: { marketwatch: MwRow[] }): (Listed & { value: number })[] {
+  return json.marketwatch.flatMap((r) => { const y = Number(r.yVal), k = KIND[y]; if (k === "call" || k === "put" || !r.insCode || !r.lva) return []; const f = Number(r.flow);
+    return [{ insCode: String(r.insCode), symbol: fa(String(r.lva)), name: fa(String(r.lvc ?? "")), kind: (k as "stock" | "right" | undefined) ?? OTHER[y] ?? "other", market: f === 1 ? "bourse" as const : f === 2 ? "farabourse" as const : "other" as const, value: Number(r.qtc ?? 0) / 10 }]; });
 }
 
 type CtRow = Record<string, number | string>;

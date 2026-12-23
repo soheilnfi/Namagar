@@ -31,7 +31,7 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
   const up = (changePct ?? 0) >= 0;
   return <>
     <section className="scd sc-sym">
-      <div className="scd-sym-h">{!formula && <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={26} />}<b className="ltr">{inst.symbol.replace(/^TSE_/, "")}</b>
+      <div className="scd-sym-h">{!formula && <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={26} />}<b className="ltr">{inst.symbol.startsWith("TSE_") ? inst.nameFa.split(" — ")[0] : inst.symbol}</b>
         {!formula && <a className="scd-link" href={`/symbols/${encodeURIComponent(inst.symbol)}`} title="صفحه‌ی نماد"><Icon n="sympage" size={17} /></a>}</div>
       <div className="scd-name">{inst.nameFa}</div>
       <div className="scd-meta">{MARKET_FA[inst.market] ?? inst.market} · {inst.quote === "IRT" ? "تومان" : inst.quote}</div>
@@ -46,8 +46,8 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
     </section>}
     {tech && <section className="scd scd-tech">
       <h3>تکنیکال <span className="muted">روزانه</span></h3>
-      <Gauge score={tech.score} label={tech.label} size={220} />
-      <div className="scd-votes"><span className="down">فروش {tech.sell.toLocaleString("fa-IR")}</span><span className="muted">خنثی {tech.neutral.toLocaleString("fa-IR")}</span><span className="up">خرید {tech.buy.toLocaleString("fa-IR")}</span></div>
+      <Gauge score={tech.score} label={tech.label} size={220} tick={price} />
+      <div className="scd-votes">{([["down", "فروش", tech.sell], ["muted", "خنثی", tech.neutral], ["up", "خرید", tech.buy]] as const).map(([c, fa, n]) => <span key={fa} className={c}>{fa} <b key={n} className="vote-n">{n.toLocaleString("fa-IR")}</b></span>)}</div>
     </section>}
   </>;
 }

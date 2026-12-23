@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import MiniChart from "@/components/MiniChart";
@@ -94,7 +95,7 @@ export default function BacktestPanel({ code, listingId, symbol, market, tf, inp
               گام <input className="inp ltr" type="number" value={x.step} onChange={(e) => set("step", Number(e.target.value))} />
             </div>); })}
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
-            معیار: <select className="inp" value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>{(Object.keys(METRIC_FA) as Metric[]).map((m) => <option key={m} value={m}>{METRIC_FA[m]}</option>)}</select>
+            معیار: <Select className="inp" value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>{(Object.keys(METRIC_FA) as Metric[]).map((m) => <option key={m} value={m}>{METRIC_FA[m]}</option>)}</Select>
             {mode === "walkforward" && <>تعداد دوره: <input className="inp ltr" type="number" min={2} max={8} value={folds} onChange={(e) => setFolds(Number(e.target.value))} style={{ width: 70 }} /></>}
             {mode === "optimize" && <span className="note">۳۰٪ آخر دیتا برای آزمون خارج از نمونه کنار گذاشته می‌شود.</span>}
           </div>

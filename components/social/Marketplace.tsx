@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -82,7 +83,7 @@ export function ListingPage({ id, loggedIn, instruments }: { id: number; loggedI
       <div className="studio">
         <div className="panel">
           <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-            <select className="inp" value={symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</select>
+            <Select className="inp" value={symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</Select>
             {(inst.timeframes ?? (["1h", "4h", "1D", "1W"] as Timeframe[])).map((t) => <button key={t} className="pill" style={t === tf ? { background: "var(--accent)", color: "#fff" } : undefined} onClick={() => setTf(t)}>{t}</button>)}
           </div>
           {err ? <div className="down">{err}</div> : <Preview candles={prev?.candles ?? null} result={prev?.result ?? null} tf={tf} />}

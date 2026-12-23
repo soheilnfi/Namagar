@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { act, Err, fa, Section, Tile, useApi, when } from "./ui";
 
@@ -16,8 +17,8 @@ export default function Finance({ plans }: { plans: { id: string; fa: string }[]
   return <>
     <Section title="فیلتر" actions={<a className="btn sm" href={`/api/admin/finance?${qs}&format=csv`}>خروجی CSV (اکسل)</a>}>
       <div className="row">
-        <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">همه‌ی وضعیت‌ها</option>{Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value })}><option value="">همه‌ی پلن‌ها</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.fa}</option>)}</select>
+        <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">همه‌ی وضعیت‌ها</option>{Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+        <Select value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value })}><option value="">همه‌ی پلن‌ها</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.fa}</option>)}</Select>
         از <input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /> تا <input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
         <input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="ایمیل، کد پیگیری، کد تخفیف" style={{ flex: 1 }} />
       </div>

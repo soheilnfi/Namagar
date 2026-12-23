@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, type ChartType } from "@/lib/chart/engine";
 import { TYPE_FA } from "@/lib/chart/transforms";
@@ -54,7 +55,7 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
         <label className="tb-btn"><input type="checkbox" checked={L.sync.cross} onChange={(e) => update({ ...L, sync: { ...L.sync, cross: e.target.checked } })} /> نشانگر هم‌زمان</label>
         <span style={{ flex: 1 }} />
         {loggedIn && <>
-          <select className="tb-btn" value="" onChange={(e) => { const s = saved.find((x) => x.name === e.target.value); if (s) update(s.data); }}><option value="">چیدمان‌های ذخیره‌شده…</option>{saved.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}</select>
+          <Select className="tb-btn" value="" onChange={(e) => { const s = saved.find((x) => x.name === e.target.value); if (s) update(s.data); }}><option value="">چیدمان‌های ذخیره‌شده…</option>{saved.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}</Select>
           <button className="tb-btn" onClick={saveAs}>ذخیره‌ی چیدمان</button>
         </>}
         <a className="tb-btn" href={`/chart/${encodeURIComponent(cells[active]?.symbol ?? "BTCUSDT")}`}>چارت کامل</a>
@@ -64,8 +65,8 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
           <div key={i} className={`mcell ${active === i ? "act" : ""}`} style={L.grid === "3" && i === 0 ? { gridRow: "1 / span 2" } : undefined} onMouseDown={() => setActive(i)}>
             <div className="mbar" dir="rtl">
               <button className="tb-btn ltr" onClick={() => setPick(i)}><Icon n="search" size={13} />{c.symbol}</button>
-              <select value={c.tf} onChange={(e) => setCell(i, { tf: e.target.value as Timeframe })}>{TIMEFRAMES.map((t) => <option key={t} disabled={!tfAvailable(instruments.find((x) => x.symbol === c.symbol) ?? {}, t)}>{t}</option>)}</select>
-              <select value={c.type ?? "candles"} onChange={(e) => setCell(i, { type: e.target.value as ChartType })}>{(["candles", "hollow", "bars", "line", "area", "heikin"] as ChartType[]).map((t) => <option key={t} value={t}>{TYPE_FA[t]}</option>)}</select>
+              <Select value={c.tf} onChange={(e) => setCell(i, { tf: e.target.value as Timeframe })}>{TIMEFRAMES.map((t) => <option key={t} disabled={!tfAvailable(instruments.find((x) => x.symbol === c.symbol) ?? {}, t)}>{t}</option>)}</Select>
+              <Select value={c.type ?? "candles"} onChange={(e) => setCell(i, { type: e.target.value as ChartType })}>{(["candles", "hollow", "bars", "line", "area", "heikin"] as ChartType[]).map((t) => <option key={t} value={t}>{TYPE_FA[t]}</option>)}</Select>
             </div>
             <MiniPane cell={c} prefs={prefs} instruments={instruments} register={(e) => (engines.current[i] = e)} onCross={(t) => onCross(i, t)} onRange={(a, b) => onRange(i, a, b)} />
           </div>

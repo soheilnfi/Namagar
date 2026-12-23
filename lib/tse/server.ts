@@ -1,7 +1,7 @@
 import { settingSync } from "../server/settings";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { parseMarketWatch, parseClientTypeAll, parseClientHistory, parseCodal, parseOptionName, flow, type Stock, type ClientType, type ClientDay, type CodalLetter } from "./parse";
+import { parseMarketWatch, parseListed, parseClientTypeAll, parseClientHistory, parseCodal, parseOptionName, flow, type Stock, type ClientType, type ClientDay, type CodalLetter } from "./parse";
 import { jalaliToGregorian } from "./jalali";
 import { parseShareChanges, type ShareChange } from "./extra";
 import { parseShareholders, parseInstrumentInfo, parseIndices, parseIndexIntraday, parseTrades, parseFunds, parseBonds, type Holder, type InstrumentInfo, type IndexRow, type Trade, type Fund, type Bond } from "./extra";
@@ -154,13 +154,16 @@ const OVERALL = "32097828799138957";
 const idxDayC = cached<{ t: number; v: number }[]>(() => live(), 4);
 export const overallIntraday = () => idxDayC(OVERALL, async () => parseIndexIntraday(await get(`${BASE}/api/Index/GetIndexB1LastDay/${OVERALL}`, "index-overall.json")));
 
-const fbC = cached<{ funds: Fund[]; bonds: Bond[]; at: number }>(() => live(), 2);
+type Others = { funds: Fund[]; bonds: Bond[]; listed: ReturnType<typeof parseListed>; at: number };
+const fbC = cached<Others>(() => live(), 2);
 /** Funds (with NAV and bubble) and bonds (with yield to maturity), from the same market-watch endpoint. */
-export const fundsBonds = () => fbC("fb", async () => {
-  const q = "market=0&industrialGroup=&paperTypes%5B0%5D=3&paperTypes%5B1%5D=4&paperTypes%5B2%5D=5&paperTypes%5B3%5D=7&paperTypes%5B4%5D=8&showTraded=false&withBestLimits=false&hEven=0&RefID=0";
+export const fundsBonds = (): Promise<Others> => fbC("fb", async () => {
+  const q = "market=0&industrialGroup=&paperTypes%5B0%5D=3&paperTypes%5B1%5D=4&paperTypes%5B2%5D=5&paperTypes%5B3%5D=7&paperTypes%5B4%5D=8&paperTypes%5B5%5D=9&showTraded=false&withBestLimits=false&hEven=0&RefID=0";
   const j = await get<{ marketwatch: Record<string, unknown>[] }>(`${BASE}/api/ClosingPrice/GetMarketWatch?${q}`, "marketwatch-funds-bonds.json", 25000);
-  return { funds: parseFunds(j), bonds: parseBonds(j), at: Date.now() };
+  return { funds: parseFunds(j), bonds: parseBonds(j), listed: parseListed(j), at: Date.now() };
 });
+/** Everything on the board besides stocks and options: rights issues, funds, bonds, commodity certificates. */
+export const boardOthers = async () => (await fundsBonds()).listed;
 
 // ---------- Codal statements ----------
 async function codalPage(url: string, sample: string): Promise<Datasource | null> {

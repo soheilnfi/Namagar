@@ -14,7 +14,7 @@ export type Freshness = "live" | "delayed" | "eod";
 export type SeriesResult = { symbol: string; tf: Timeframe; candles: Candle[]; source: string; freshness: Freshness; asOf: number;
   /** Priced by a domestic exchange because the global source did not answer. */
   backup?: boolean };
-export type Quote = { symbol: string; last: number; changePct: number; source: string; freshness: Freshness; asOf: number; backup?: boolean };
+export type Quote = { symbol: string; last: number; changePct: number; source: string; freshness: Freshness; asOf: number; backup?: boolean; /** exchange symbols carry their name */ nameFa?: string };
 
 export type SourceRef = { provider: string; ticker: string };
 export type Instrument = {

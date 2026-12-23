@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useState } from "react";
 import RichText from "./RichText";
 
@@ -16,7 +17,7 @@ export default function ArticleEditor() {
         <div className="panel">
           <div className="fgrid">
             <label className="field"><span>نشانی (لاتین)</span><input className="ltr" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="what-is-pe" /></label>
-            <label className="field"><span>سطح</span><select value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}><option value="beginner">مقدماتی</option><option value="intermediate">متوسط</option><option value="advanced">پیشرفته</option></select></label>
+            <label className="field"><span>سطح</span><Select value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}><option value="beginner">مقدماتی</option><option value="intermediate">متوسط</option><option value="advanced">پیشرفته</option></Select></label>
           </div>
           <label className="field"><span>عنوان</span><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
           <label className="field"><span>خلاصه</span><input value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} /></label>

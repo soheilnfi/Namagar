@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -35,7 +36,7 @@ export default function SupportPage() {
           <div className="panel-head"><h3>تیکت‌های من</h3>{d.signedIn && !creating && <button className="btn sm primary" onClick={() => setCreating(true)}>تیکت تازه</button>}</div>
           {!d.signedIn ? <p>برای ارسال تیکت <a href="/login?next=/support">وارد شوید</a>.</p> : <>
             {creating && <form className="stack" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const j = await post({ act: "new", subject: f.get("s"), category: f.get("c"), body: f.get("b") }); if (j) { setCreating(false); setOpen(j.id); } }}>
-              <div className="row"><input name="s" placeholder="موضوع" required minLength={4} maxLength={150} style={{ flex: 1 }} /><select name="c">{Object.entries(d.categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+              <div className="row"><input name="s" placeholder="موضوع" required minLength={4} maxLength={150} style={{ flex: 1 }} /><Select name="c">{Object.entries(d.categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
               <textarea name="b" required minLength={10} maxLength={5000} rows={6} placeholder="مشکل را با جزئیات بنویسید: چه کردید، چه انتظار داشتید و چه دیدید. رمز یا کد تأیید را هرگز ننویسید." />
               {err && <div className="note err">{err}</div>}
               <div className="row"><button className="btn primary">ارسال</button><button type="button" className="btn" onClick={() => setCreating(false)}>انصراف</button></div>

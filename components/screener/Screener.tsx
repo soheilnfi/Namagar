@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
@@ -22,14 +23,14 @@ function GroupEditor({ g, onChange, onRemove, depth }: { g: Group; onChange: (g:
     <div style={{ border: depth ? "1px dashed var(--border)" : 0, borderRadius: 8, padding: depth ? 10 : 0, marginTop: depth ? 8 : 0 }}>
       <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8, fontSize: 13 }}>
         <span className="muted">نمادهایی که</span>
-        <select className="inp" value={g.op} onChange={(e) => onChange({ ...g, op: e.target.value as Group["op"] })}><option value="and">همه‌ی</option><option value="or">دست‌کم یکی از</option></select>
+        <Select className="inp" value={g.op} onChange={(e) => onChange({ ...g, op: e.target.value as Group["op"] })}><option value="and">همه‌ی</option><option value="or">دست‌کم یکی از</option></Select>
         <span className="muted">شرط‌های زیر را دارند</span>
         {onRemove && <button className="muted" style={{ marginInlineStart: "auto" }} onClick={onRemove}>حذف گروه</button>}
       </div>
       {g.items.map((x, i) => isGroup(x) ? <GroupEditor key={i} g={x} depth={depth + 1} onChange={(y) => set(i, y)} onRemove={() => del(i)} /> : (
         <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
-          <select className="inp" value={x.metric} onChange={(e) => set(i, { ...x, metric: e.target.value as Metric })}>{(Object.keys(METRICS) as Metric[]).map((k) => <option key={k} value={k}>{METRICS[k].fa}</option>)}</select>
-          <select className="inp" value={x.op} onChange={(e) => set(i, { ...x, op: e.target.value as Cond["op"] })}><option value=">">بیشتر از</option><option value="<">کمتر از</option></select>
+          <Select className="inp" value={x.metric} onChange={(e) => set(i, { ...x, metric: e.target.value as Metric })}>{(Object.keys(METRICS) as Metric[]).map((k) => <option key={k} value={k}>{METRICS[k].fa}</option>)}</Select>
+          <Select className="inp" value={x.op} onChange={(e) => set(i, { ...x, op: e.target.value as Cond["op"] })}><option value=">">بیشتر از</option><option value="<">کمتر از</option></Select>
           <input className="inp" dir="ltr" style={{ width: 110 }} type="number" step="any" value={x.value} onChange={(e) => set(i, { ...x, value: Number(e.target.value) })} />
           <span className="muted" style={{ alignSelf: "center", minWidth: 14 }}>{METRICS[x.metric].unit}</span>
           <button className="muted" onClick={() => del(i)} aria-label="حذف شرط"><Icon n="close" size={13} /></button>
@@ -170,8 +171,8 @@ export default function Screener() {
           {side === "library" && <>
             <input className="inp" placeholder="جستجو در فیلترهای عمومی" value={libQ.q} onChange={(e) => setLibQ({ ...libQ, q: e.target.value })} style={{ width: "100%", marginBottom: 6 }} />
             <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-              <select className="inp" value={libQ.category} onChange={(e) => setLibQ({ ...libQ, category: e.target.value })}><option value="">همه‌ی دسته‌ها</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              <select className="inp" value={libQ.sort} onChange={(e) => setLibQ({ ...libQ, sort: e.target.value })}><option value="rating">بیشترین امتیاز</option><option value="copies">بیشترین کپی</option><option value="new">تازه‌ترین</option></select>
+              <Select className="inp" value={libQ.category} onChange={(e) => setLibQ({ ...libQ, category: e.target.value })}><option value="">همه‌ی دسته‌ها</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+              <Select className="inp" value={libQ.sort} onChange={(e) => setLibQ({ ...libQ, sort: e.target.value })}><option value="rating">بیشترین امتیاز</option><option value="copies">بیشترین کپی</option><option value="new">تازه‌ترین</option></Select>
             </div>
             {library.data?.length ? library.data.map((s) => <button key={s.id} className="btn" style={{ display: "block", width: "100%", textAlign: "start", marginBottom: 6, fontWeight: 400, height: "auto", padding: "6px 12px", whiteSpace: "normal" }} onClick={() => { history.replaceState(null, "", `/screener?s=${s.token}`); openShared(s.token); }}>
               <b>{s.name}</b><div className="muted" style={{ fontSize: 11 }}>{s.author}{s.rating ? ` · ★ ${fmtNum(s.rating, p, 1)} (${fmtNum(s.votes, p, 0)})` : ""} · {fmtNum(s.copies, p, 0)} کپی{s.category ? ` · ${CATEGORIES[s.category] ?? ""}` : ""}</div></button>) : <p className="muted">فیلتر عمومی‌ای پیدا نشد.</p>}

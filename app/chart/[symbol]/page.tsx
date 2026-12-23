@@ -22,7 +22,7 @@ function resolve(raw: string): Instrument | undefined {
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
   await syncInstruments();
   const i = resolve((await params).symbol);
-  return { title: i ? `${i.symbol} — ${i.nameFa} | نماگر` : "نماگر" };
+  return { title: i ? `${i.symbol.startsWith("TSE_") ? i.nameFa : `${i.symbol} — ${i.nameFa}`} | نماگر` : "نماگر" };
 }
 export default async function ChartPage({ params }: { params: Promise<{ symbol: string }> }) {
   await syncInstruments();

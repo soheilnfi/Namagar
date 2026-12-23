@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
@@ -44,7 +45,7 @@ export default function PaperPage({ instruments, loggedIn }: { instruments: Inst
           ))}
           <div className="acc-card new">
             <input className="inp" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="نام حساب" />
-            <select className="inp" value={cur} onChange={(e) => setCur(e.target.value as "IRT" | "USDT")}><option value="IRT">تومانی (۱۰۰ میلیون)</option><option value="USDT">تتری (۱۰٬۰۰۰)</option></select>
+            <Select className="inp" value={cur} onChange={(e) => setCur(e.target.value as "IRT" | "USDT")}><option value="IRT">تومانی (۱۰۰ میلیون)</option><option value="USDT">تتری (۱۰٬۰۰۰)</option></Select>
             <button className="btn" style={on} onClick={() => post("/api/paper", { name, currency: cur }).then((j) => { setSel(j.id); list.reload(); setErr(null); }).catch((e) => setErr(e.message))}>ساخت حساب</button>
             {err && <span className="down" style={{ fontSize: 12 }}>{err}</span>}
           </div>
@@ -116,7 +117,7 @@ function Ticket({ id, instruments, positions, onDone }: { id: number; instrument
         <button className="pill" style={type === "limit" ? on : undefined} onClick={() => setType("limit")}>محدود</button>
       </div>
       <div className="fgrid">
-        <label className="field"><span>نماد</span><select className="inp" value={symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</select></label>
+        <label className="field"><span>نماد</span><Select className="inp" value={symbol} onChange={(e) => setSymbol(e.target.value)}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</Select></label>
         <label className="field"><span>مقدار{held ? ` (دارایی: ${held.toLocaleString("fa-IR")})` : ""}</span><input className="ltr" type="number" min={0} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
         {type === "limit" && <label className="field"><span>قیمت</span><input className="ltr" type="number" min={0} value={limit} onChange={(e) => setLimit(e.target.value)} /></label>}
       </div>
@@ -152,9 +153,9 @@ function Bots({ id, bots, instruments, onDone }: { id: number; bots: Bot[]; inst
       ))}
       {!scripts.data?.scripts.length ? <p className="note">اول در صفحه‌ی <a href="/script">اسکریپت</a> یک استراتژی ذخیره کنید.</p> : (
         <div className="fgrid" style={{ marginTop: 8 }}>
-          <label className="field"><span>اسکریپت</span><select className="inp" value={f.scriptId} onChange={(e) => setF({ ...f, scriptId: e.target.value })}><option value="">انتخاب…</option>{scripts.data.scripts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}{installed.data?.filter((l) => l.is_strategy && l.mode === "protected").map((l) => <option key={`l${l.id}`} value={`listing:${l.id}`}>{l.name} (بازارچه)</option>)}</select></label>
-          <label className="field"><span>نماد</span><select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</select></label>
-          <label className="field"><span>تایم‌فریم</span><select className="inp ltr" value={tfs.includes(f.tf) ? f.tf : tfs[0]} onChange={(e) => setF({ ...f, tf: e.target.value })}>{tfs.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <label className="field"><span>اسکریپت</span><Select className="inp" value={f.scriptId} onChange={(e) => setF({ ...f, scriptId: e.target.value })}><option value="">انتخاب…</option>{scripts.data.scripts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}{installed.data?.filter((l) => l.is_strategy && l.mode === "protected").map((l) => <option key={`l${l.id}`} value={`listing:${l.id}`}>{l.name} (بازارچه)</option>)}</Select></label>
+          <label className="field"><span>نماد</span><Select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>{instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}</Select></label>
+          <label className="field"><span>تایم‌فریم</span><Select className="inp ltr" value={tfs.includes(f.tf) ? f.tf : tfs[0]} onChange={(e) => setF({ ...f, tf: e.target.value })}>{tfs.map((t) => <option key={t}>{t}</option>)}</Select></label>
           <label className="field"><span>سهم از نقد هر ورود (٪)</span><input className="ltr" type="number" min={1} max={100} value={f.size} onChange={(e) => setF({ ...f, size: Number(e.target.value) })} /></label>
           <button className="btn" style={on} disabled={!f.scriptId} onClick={() => post(`/api/paper/${id}/bots`, { ...f, ...(f.scriptId.startsWith("listing:") ? { scriptId: undefined, listingId: Number(f.scriptId.slice(8)) } : {}), tf: tfs.includes(f.tf) ? f.tf : tfs[0], size: f.size / 100 }).then(() => { setErr(null); onDone(); }).catch((e) => setErr(e.message))}>افزودن ربات</button>
         </div>

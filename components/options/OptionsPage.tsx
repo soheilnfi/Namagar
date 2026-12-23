@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -93,8 +94,8 @@ export default function OptionsPage() {
       <p className="page-sub">زنجیره‌ی آپشن، نوسان ضمنی و یونانی‌ها با مدل بلک‌شولز، استراتژی‌ساز و بازده کاورد کال. قیمت‌ها به تومان برای هر سهم (هر قرارداد ۱۰۰۰ سهم). {data && <>به‌روزرسانی: {fmtDateTime(data.at / 1000, p)}</>}</p>
       {(error || list.error) && <div className="panel down">{error || list.error}</div>}
       <div className="panel" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
-        <label>دارایی پایه <select className="inp" value={u} onChange={(e) => setU(e.target.value)}>{list.data?.unders.map((x) => <option key={x.u} value={x.u}>{x.u} ({fmtInt(x.n, p)} قرارداد)</option>)}</select></label>
-        <label>سررسید <select className="inp" value={exp} onChange={(e) => setExp(e.target.value)}>{exps.map((e) => <option key={e} value={e}>{p.digits === "fa" ? e.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : e}</option>)}</select></label>
+        <label>دارایی پایه <Select className="inp" value={u} onChange={(e) => setU(e.target.value)}>{list.data?.unders.map((x) => <option key={x.u} value={x.u}>{x.u} ({fmtInt(x.n, p)} قرارداد)</option>)}</Select></label>
+        <label>سررسید <Select className="inp" value={exp} onChange={(e) => setExp(e.target.value)}>{exps.map((e) => <option key={e} value={e}>{p.digits === "fa" ? e.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : e}</option>)}</Select></label>
         <label>نرخ بدون ریسک <input className="inp num" type="number" min={0} max={100} value={rate} onChange={(e) => setRate(Math.max(0, Math.min(100, +e.target.value || 0)))} style={{ width: 70 }} />٪</label>
         {data?.spot && <span>قیمت پایه: <b className="num">{N(S)}</b> {data.spot.code && <Link href={`/symbol/${data.spot.code}`} style={{ color: "var(--accent)", fontSize: 12 }}>تابلو</Link>}</span>}
         <span className="muted">{fmtInt(days, p)} روز تا سررسید · میانه‌ی نوسان ضمنی {P(sigma)}</span>

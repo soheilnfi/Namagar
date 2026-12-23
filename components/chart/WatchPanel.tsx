@@ -82,13 +82,13 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
       <div className="wl-list">
         {sorted.map((it) => { const s = it.symbol; const qq = quotes[s]; const ins = instruments.find((i) => i.symbol === s); return (
           <div key={s} className={`wl-row ${s === current ? "sel" : ""}`} onClick={() => onPick(s)} style={it.color ? { boxShadow: `inset 3px 0 0 ${it.color}` } : undefined} title={it.note}>
-            <span className="sym-cell"><SymbolIcon symbol={s} name={ins?.nameFa} market={ins?.market} size={22} /><span style={{ minWidth: 0 }}><span className="ltr" style={{ fontWeight: 600 }}>{s.replace(/^TSE_/, "")}</span>{it.note && <span className="muted" title={it.note}> <Icon n="edit" size={11} /></span>}<br /><span className="muted" style={{ fontSize: 10 }}>{ins ? (ins.market === "stock" ? ins.nameFa.split(" — ")[0] : MARKET_FA[ins.market]) : ""}</span></span></span>
+            <span className="sym-cell"><SymbolIcon symbol={s} name={ins?.nameFa ?? qq?.nameFa} market={ins?.market ?? (s.startsWith("TSE_") ? "stock" : undefined)} size={22} /><span style={{ minWidth: 0 }}><span className="ltr" style={{ fontWeight: 600 }}>{s.startsWith("TSE_") ? qq?.nameFa?.split(" — ")[0] ?? s.slice(4) : s}</span>{it.note && <span className="muted" title={it.note}> <Icon n="edit" size={11} /></span>}<br /><span className="muted" style={{ fontSize: 10 }}>{ins ? (ins.market === "stock" ? ins.nameFa.split(" — ")[0] : MARKET_FA[ins.market]) : ""}</span></span></span>
             <span className="ltr" style={{ textAlign: "left" }}>{qq ? fmtNum(qq.last, prefs, ins && qq.last >= 1000 ? Math.min(ins.decimals, 2) : undefined) : "…"}</span>
             <span style={{ textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span className="wl-act">
                 <button className="x" title="حذف" onClick={(e) => { e.stopPropagation(); del(s); }}><Icon n="close" size={13} /></button>
                 {user && <button className="x" title="یادداشت" onClick={(e) => { e.stopPropagation(); const n = prompt(`یادداشت برای ${s}:`, it.note ?? ""); if (n != null) edit(s, { note: n.slice(0, 300) || undefined }); }}><Icon n="edit" size={13} /></button>}
-                {user && <button className="x" title="پرچم رنگی" onClick={(e) => { e.stopPropagation(); const k = it.color ? FLAGS.indexOf(it.color) : -1; edit(s, { color: k + 1 < FLAGS.length ? FLAGS[k + 1] : undefined }); }}>⚑</button>}
+                {user && <button className="x" title="پرچم رنگی" onClick={(e) => { e.stopPropagation(); const k = it.color ? FLAGS.indexOf(it.color) : -1; edit(s, { color: k + 1 < FLAGS.length ? FLAGS[k + 1] : undefined }); }}><Icon n="flag" size={13} /></button>}
               </span>
               <span className={qq && qq.changePct >= 0 ? "up" : "down"}>{qq ? fmtPct(qq.changePct, prefs) : ""}</span></span>
           </div>); })}

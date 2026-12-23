@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -79,20 +80,20 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
         <form className="panel" onSubmit={create}>
           <h2>هشدار جدید</h2>
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            {isScreener && <label className="field">فیلتر ذخیره‌شده<select className="inp" value={f.screenerId} onChange={(e) => setF({ ...f, screenerId: e.target.value })}><option value="">انتخاب کنید</option>{screeners.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-            {!portfolio && !isScreener && <label className="field">نماد<select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>
-              {instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}<option value="=">فرمول یا نسبت دو دارایی…</option></select></label>}
-            {portfolio && <label className="field">پرتفوی<select className="inp" value={f.portfolioId} onChange={(e) => setF({ ...f, portfolioId: e.target.value })}><option value="">انتخاب کنید</option>{portfolios.data?.portfolios.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-            <label className="field">شرط<select className="inp" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AlertKind })}>
-              {list.data?.groups.map((g) => <optgroup key={g.fa} label={g.fa}>{g.kinds.filter((k) => ok(k) && (k !== "line" || initialLine)).map((k) => <option key={k} value={k}>{kfa?.[k]}</option>)}</optgroup>)}</select></label>
+            {isScreener && <label className="field">فیلتر ذخیره‌شده<Select className="inp" value={f.screenerId} onChange={(e) => setF({ ...f, screenerId: e.target.value })}><option value="">انتخاب کنید</option>{screeners.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></label>}
+            {!portfolio && !isScreener && <label className="field">نماد<Select className="inp" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })}>
+              {instruments.map((i) => <option key={i.symbol} value={i.symbol}>{i.nameFa}</option>)}<option value="=">فرمول یا نسبت دو دارایی…</option></Select></label>}
+            {portfolio && <label className="field">پرتفوی<Select className="inp" value={f.portfolioId} onChange={(e) => setF({ ...f, portfolioId: e.target.value })}><option value="">انتخاب کنید</option>{portfolios.data?.portfolios.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></label>}
+            <label className="field">شرط<Select className="inp" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AlertKind })}>
+              {list.data?.groups.map((g) => <optgroup key={g.fa} label={g.fa}>{g.kinds.filter((k) => ok(k) && (k !== "line" || initialLine)).map((k) => <option key={k} value={k}>{kfa?.[k]}</option>)}</optgroup>)}</Select></label>
             {useFormula && !portfolio && <label className="field" style={{ gridColumn: "1/-1" }}>فرمول (مثلاً SEKKEH/GERAM18 یا USDTIRT/USDIRT)<input className="inp" dir="ltr" value={f.formula} onChange={(e) => setF({ ...f, formula: e.target.value })} placeholder="USDTIRT/USDIRT" /></label>}
             {f.kind === "indicator" && <>
-              <label className="field">اندیکاتور<select className="inp" value={f.ind} onChange={(e) => setF({ ...f, ind: e.target.value })}>{LIBRARY.map((x) => <option key={x.id} value={x.id}>{x.fa}</option>)}</select></label>
-              <label className="field">مقایسه با<select className="inp" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })}><option value="value">یک عدد</option>{ind?.pane === "main" && <option value="price">قیمت (قیمت خط را قطع کند)</option>}</select></label>
-              <label className="field">شرط<select className="inp" value={f.op} onChange={(e) => setF({ ...f, op: e.target.value })}>{Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              <label className="field">اندیکاتور<Select className="inp" value={f.ind} onChange={(e) => setF({ ...f, ind: e.target.value })}>{LIBRARY.map((x) => <option key={x.id} value={x.id}>{x.fa}</option>)}</Select></label>
+              <label className="field">مقایسه با<Select className="inp" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })}><option value="value">یک عدد</option>{ind?.pane === "main" && <option value="price">قیمت (قیمت خط را قطع کند)</option>}</Select></label>
+              <label className="field">شرط<Select className="inp" value={f.op} onChange={(e) => setF({ ...f, op: e.target.value })}>{Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
             </>}
-            {["indicator", "pattern", "script"].includes(f.kind) && <label className="field">بازه‌ی زمانی<select className="inp" value={f.tf} onChange={(e) => setF({ ...f, tf: e.target.value })}>{TFS.map((t) => <option key={t}>{t}</option>)}</select></label>}
-            {f.kind === "script" && <label className="field">اسکریپت (دستور alert)<select className="inp" value={f.scriptId} onChange={(e) => setF({ ...f, scriptId: e.target.value })}><option value="">انتخاب کنید</option>{scripts.data?.scripts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+            {["indicator", "pattern", "script"].includes(f.kind) && <label className="field">بازه‌ی زمانی<Select className="inp" value={f.tf} onChange={(e) => setF({ ...f, tf: e.target.value })}>{TFS.map((t) => <option key={t}>{t}</option>)}</Select></label>}
+            {f.kind === "script" && <label className="field">اسکریپت (دستور alert)<Select className="inp" value={f.scriptId} onChange={(e) => setF({ ...f, scriptId: e.target.value })}><option value="">انتخاب کنید</option>{scripts.data?.scripts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></label>}
             {f.kind === "codal" && <label className="field">فقط عنوان‌های شامل (اختیاری)<input className="inp" value={f.keyword} onChange={(e) => setF({ ...f, keyword: e.target.value })} placeholder="مثلاً: مجمع، صورت‌های مالی، افزایش سرمایه" /></label>}
             {f.kind === "line" && initialLine && <p className="muted" style={{ gridColumn: "1/-1", fontSize: 12 }}>خط از چارت: از {fmtNum(initialLine[1], p)} تا {fmtNum(initialLine[3], p)}؛ وقتی قیمت از یک طرف خط به طرف دیگر برود خبر می‌دهیم.</p>}
             {!(noValue || (f.kind === "indicator" && f.target === "price")) && <label className="field">{unit}<input className="inp" inputMode="decimal" dir="ltr" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></label>}
@@ -121,7 +122,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
       </div>
       <div className="panel scroll-x" style={{ marginTop: 16 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><h2 style={{ margin: 0 }}>هشدارهای من</h2><span style={{ flex: 1 }} />
-          <select className="inp" style={{ width: 180 }} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">همه</option><option value="_on">فقط فعال</option>{groups.filter(Boolean).map((g) => <option key={g} value={g}>گروه: {g}</option>)}</select></div>
+          <Select className="inp" style={{ width: 180 }} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">همه</option><option value="_on">فقط فعال</option>{groups.filter(Boolean).map((g) => <option key={g} value={g}>گروه: {g}</option>)}</Select></div>
         <table className="t">
           <thead><tr><th>نماد</th><th>شرط</th><th className="num">مقدار</th><th>گروه</th><th>کانال</th><th>آخرین ارسال</th><th>وضعیت</th><th /></tr></thead>
           <tbody>

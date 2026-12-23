@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -69,9 +70,9 @@ export default function MarketWatch() {
         <div className="panel">
           <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
             <input className="inp" placeholder="جست‌وجوی نماد یا نام" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 200px" }} />
-            <select className="inp" value={sec} onChange={(e) => setSec(e.target.value)}>
+            <Select className="inp" value={sec} onChange={(e) => setSec(e.target.value)}>
               <option value="">همه‌ی صنایع</option>{data.sectors.map((s) => <option key={s.sector} value={s.sector}>{s.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="scroll-x">
             <table className="t">

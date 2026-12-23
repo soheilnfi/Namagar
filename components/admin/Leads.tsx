@@ -1,4 +1,5 @@
 "use client";
+import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { act, Err, Section, useApi, when } from "./ui";
 
@@ -34,7 +35,7 @@ export function EconCalendar() {
       <label>زمان (تهران)<input type="datetime-local" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} /></label>
       <label>کشور یا بازار<input value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} placeholder="IR، US، OPEC…" /></label>
       <label style={{ gridColumn: "1/-1" }}>عنوان<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="اعلام نرخ تورم مرکز آمار" /></label>
-      <label>اهمیت<select value={f.importance} onChange={(e) => setF({ ...f, importance: Number(e.target.value) })}><option value={1}>کم</option><option value={2}>متوسط</option><option value={3}>زیاد</option></select></label>
+      <label>اهمیت<Select value={f.importance} onChange={(e) => setF({ ...f, importance: Number(e.target.value) })}><option value={1}>کم</option><option value={2}>متوسط</option><option value={3}>زیاد</option></Select></label>
       <label>قبلی<input value={f.previous} onChange={(e) => setF({ ...f, previous: e.target.value })} /></label>
       <label>پیش‌بینی<input value={f.forecast} onChange={(e) => setF({ ...f, forecast: e.target.value })} /></label>
       <label>واقعی<input value={f.actual} onChange={(e) => setF({ ...f, actual: e.target.value })} /></label>
