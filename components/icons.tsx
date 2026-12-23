@@ -115,7 +115,7 @@ export function Icon({ n, size = 18 }: { n: string; size?: number }) {
   if (LICENSED[n]) return <svg className="ic ic-l" width={Math.round(size * 1.12)} height={Math.round(size * 1.12)} viewBox="0 0 24 24" fill="none" aria-hidden dangerouslySetInnerHTML={{ __html: LICENSED[n] }} />;
   const big = n === "trend" || n === "ray";
   return (
-    <svg className="ic" width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={big ? 1.4 : 1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg className="ic" width={Math.round(size * 1.06)} height={Math.round(size * 1.06)} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={big ? 1.4 : 1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={P[n] ?? P[ALIAS[n]] ?? ""} />
       {big && <><circle cx="3" cy={n === "ray" ? 13 : 15} r="1.6" fill="currentColor" /><circle cx={n === "ray" ? 9.5 : 15} cy={n === "ray" ? 8.5 : 3} r="1.6" fill="currentColor" /></>}
     </svg>

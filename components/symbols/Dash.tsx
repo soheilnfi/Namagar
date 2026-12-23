@@ -1,5 +1,5 @@
 "use client";
-// Symbol overview in a dashboard style: a large glowing chart with a range pill, a dotted volume layer, high/low marks
+// Symbol overview in a dashboard style: a large, plain line chart with a range pill, high/low marks
 // and a brush to zoom into part of the range; under it, compact cards with their own little charts.
 import { Icon } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,12 +27,11 @@ export function HeroChart({ symbol, eod, decimals }: { symbol: string; eod: bool
   const W = 1000, H = 300, P = 10;
   const g = useMemo(() => {
     if (!c || c.length < 2) return null;
-    const hi = Math.max(...c.map((k) => k.h)), lo = Math.min(...c.map((k) => k.l)), span = hi - lo || 1; const vmax = Math.max(1, ...c.map((k) => k.v));
+    const hi = Math.max(...c.map((k) => k.c)), lo = Math.min(...c.map((k) => k.c)), span = hi - lo || 1;
     const x = (i: number) => P + (i / (c.length - 1)) * (W - 2 * P), y = (v: number) => 18 + (1 - (v - lo) / span) * (H - 50);
     const line = c.map((k, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(k.c).toFixed(1)}`).join("");
-    const hiI = c.findIndex((k) => k.h === hi), loI = c.findIndex((k) => k.l === lo);
-    const avg = c.reduce((s, k) => s + k.c, 0) / c.length;
-    return { hi, lo, x, y, line, hiI, loI, vmax, avg, up: c[c.length - 1].c >= c[0].c };
+    const hiI = c.findIndex((k) => k.c === hi), loI = c.findIndex((k) => k.c === lo);
+    return { hi, lo, x, y, line, hiI, loI, up: c[c.length - 1].c >= c[0].c };
   }, [c]);
   const h = hov != null && c ? c[hov] : null;
   const col = g?.up ? "#089981" : "#f23645";
@@ -47,20 +46,16 @@ export function HeroChart({ symbol, eod, decimals }: { symbol: string; eod: bool
         <svg key={gen + ":" + win.join()} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onMouseLeave={() => setHov(null)}
           onMouseMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); setHov(Math.max(0, Math.min(c.length - 1, Math.round(((e.clientX - b.left) / b.width) * (c.length - 1))))); }}>
           <defs>
-            <linearGradient id="dhg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={col} stopOpacity=".26" /><stop offset="1" stopColor={col} stopOpacity="0" /></linearGradient>
-            <filter id="dhglow" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="5" /></filter>
+            <linearGradient id="dhg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={col} stopOpacity=".1" /><stop offset="1" stopColor={col} stopOpacity="0" /></linearGradient>
           </defs>
-          {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={W} y1={18 + f * (H - 50)} y2={18 + f * (H - 50)} className="dh-grid" />)}
-          {c.map((k, i) => { const vh = (k.v / g.vmax) * (H * 0.42); return vh > 0.5 ? <line key={i} x1={g.x(i)} x2={g.x(i)} y1={H} y2={H - vh} className="dh-vol" style={{ animationDelay: `${(i / c.length) * 500}ms` }} /> : null; })}
-          <line x1={0} x2={W} y1={g.y(g.avg)} y2={g.y(g.avg)} className="dh-avg" />
+          {[0, 0.5, 1].map((f) => <line key={f} x1={0} x2={W} y1={18 + f * (H - 50)} y2={18 + f * (H - 50)} className="dh-grid" />)}
           <path d={`${g.line}L${g.x(c.length - 1)},${H}L${g.x(0)},${H}Z`} fill="url(#dhg)" className="dh-area" />
-          <path d={g.line} fill="none" stroke={col} strokeWidth={5} opacity={0.35} filter="url(#dhglow)" pathLength={1} className="dh-draw" />
-          <path d={g.line} fill="none" stroke={col} strokeWidth={2} vectorEffect="non-scaling-stroke" pathLength={1} className="dh-draw" />
+          <path d={g.line} fill="none" stroke={col} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" className="dh-draw" />
           {hov != null && <><line x1={g.x(hov)} x2={g.x(hov)} y1={0} y2={H} className="dh-cross" /><circle cx={g.x(hov)} cy={g.y(c[hov].c)} r={5} fill={col} stroke="var(--card)" strokeWidth={2} /></>}
         </svg>}
       {g && c && hov == null && <>
-        <span className={`dh-mark hi ${g.y(g.hi) / H < 0.3 ? "flip" : ""}`} style={{ left: `${(g.x(g.hiI) / W) * 100}%`, top: `${(g.y(g.hi) / H) * 100}%` }}><em>سقف</em>{nf(g.hi, decimals)}</span>
-        <span className="dh-mark lo" style={{ left: `${(g.x(g.loI) / W) * 100}%`, top: `${(g.y(g.lo) / H) * 100}%` }}><em>کف</em>{nf(g.lo, decimals)}</span></>}
+        {([["hi", "بیشترین", g.hi, g.hiI], ["lo", "کمترین", g.lo, g.loI]] as const).map(([k, fa, v, i]) => { const x = g.x(i) / W;
+          return <span key={k} className={`dh-mark ${k}`} style={{ left: `${x * 100}%`, top: `${(g.y(v) / H) * 100}%`, ["--ax" as string]: x < 0.08 ? "0%" : x > 0.92 ? "-100%" : "-50%" }}><em>{fa}</em> <bdi>{nf(v, decimals)}</bdi></span>; })}</>}
     </div>
     {all && all.length > 20 && <Brush data={all} win={win} setWin={setWin} up={!!g?.up} rangeKey={range} />}
   </section>;
@@ -102,7 +97,7 @@ function Spark({ c, up }: { c: number[]; up: boolean }) {
   const d = c.map((v, i) => (i ? `H${(i * dx).toFixed(1)}V${y(v).toFixed(1)}` : `M0,${y(v).toFixed(1)}`)).join("");
   return <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="dk-spark">
     <defs><pattern id={`dots${up ? "u" : "d"}`} width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill={up ? "#089981" : "#f23645"} opacity=".45" /></pattern></defs>
-    <path d={`${d}V${H}H0Z`} fill={`url(#dots${up ? "u" : "d"})`} /><path d={d} fill="none" stroke={up ? "#089981" : "#f23645"} strokeWidth={1.6} vectorEffect="non-scaling-stroke" pathLength={1} className="dh-draw" />
+    <path d={`${d}V${H}H0Z`} fill={`url(#dots${up ? "u" : "d"})`} /><path d={d} fill="none" stroke={up ? "#089981" : "#f23645"} strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" className="dh-draw" />
   </svg>;
 }
 
