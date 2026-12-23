@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { act, Err, Section, useApi, when } from "./ui";
@@ -17,7 +18,7 @@ export default function Leads() {
       <p style={{ whiteSpace: "pre-wrap", margin: "8px 0" }}>{l.message}</p>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
         {(["new", "contacted", "closed"] as const).filter((x) => x !== l.status).map((x) => <button key={x} className="btn sm" onClick={() => act("/api/admin/leads", { id: l.id, status: x }, "ثبت شد", reload)}>{ST[x]}</button>)}
-        <button className="btn sm" onClick={() => { const n = prompt("یادداشت داخلی:", l.note); if (n != null) act("/api/admin/leads", { id: l.id, note: n }, "ذخیره شد", reload); }}>یادداشت{l.note ? " ✎" : ""}</button>
+        <button className="btn sm" onClick={async () => { const n = await askText("یادداشت داخلی", l.note, { empty: true, multiline: true, ok: "ذخیره" }); if (n != null) act("/api/admin/leads", { id: l.id, note: n }, "ذخیره شد", reload); }}>یادداشت{l.note ? " ✎" : ""}</button>
       </div>
       {l.note && <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>یادداشت: {l.note}</div>}
     </div>)}{data && !data.rows.length && <p className="muted">درخواستی نیست.</p>}</div>
@@ -44,6 +45,6 @@ export function EconCalendar() {
     <Err e={error} />
     <table className="tbl"><thead><tr><th>زمان</th><th>عنوان</th><th>اهمیت</th><th>قبلی / پیش‌بینی / واقعی</th><th /></tr></thead>
       <tbody>{data?.rows.map((e) => <tr key={e.id}><td>{when(e.at)}</td><td>{e.country} · {e.title}</td><td>{"●".repeat(e.importance)}</td><td>{e.previous || "—"} / {e.forecast || "—"} / {e.actual || "—"}</td>
-        <td><button className="btn sm" onClick={() => setF({ ...e, at: tehranLocal(e.at) })}>ویرایش</button> <button className="btn sm" onClick={() => confirm("حذف شود؟") && act("/api/admin/calendar", { delete: e.id }, "حذف شد", reload)}>حذف</button></td></tr>)}</tbody></table>
+        <td><button className="btn sm" onClick={() => setF({ ...e, at: tehranLocal(e.at) })}>ویرایش</button> <button className="btn sm" onClick={async () => (await askYes("حذف شود؟")) && act("/api/admin/calendar", { delete: e.id }, "حذف شد", reload)}>حذف</button></td></tr>)}</tbody></table>
   </Section>;
 }

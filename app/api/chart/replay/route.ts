@@ -16,7 +16,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success || !p.data.trades.length) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success || !p.data.trades.length) return bad("درخواست نامعتبر است");
   const v = pnl(p.data.trades) * 100;
   await db.query("INSERT INTO replay_sessions(user_id,symbol,tf,start_t,trades,pnl_pct) VALUES($1,$2,$3,$4,$5,$6)", [u.id, p.data.symbol.toUpperCase(), p.data.tf, Math.floor(p.data.startT), JSON.stringify(p.data.trades), v]);
   return NextResponse.json({ ok: true, pnlPct: v });

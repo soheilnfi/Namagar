@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartEngine, CARD_DARK, LIGHT, type CustomLine, type Marker } from "@/lib/chart/engine";
@@ -93,7 +94,7 @@ export default function ScriptStudio({ instruments, loggedIn }: { instruments: I
     setSid(id); setName(j.name); setCode(j.code); setVersion(j.version); setVersions(j.versions); setOverrides({}); setMsg(v ? `نسخه‌ی ${v.toLocaleString("fa-IR")} باز شد؛ با ذخیره، نسخه‌ی تازه ساخته می‌شود` : null);
   };
   const remove = async (id: string) => {
-    if (!confirm("این اسکریپت و همه‌ی نسخه‌هایش پاک شود؟")) return;
+    if (!(await askYes("این اسکریپت و همه‌ی نسخه‌هایش پاک شود؟"))) return;
     await fetch(`/api/scripts/${id}`, { method: "DELETE" }); if (id === sid) { setSid(null); setVersions([]); } loadSaved();
   };
 

@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import Link from "next/link";
@@ -76,7 +77,7 @@ export function ListingPage({ id, loggedIn, instruments }: { id: number; loggedI
         <span className="muted">⬇ {fmtNum(l.installs, p, 0)} نصب</span><span className="grow" />
         <button className={`btn ${(liked ?? l.liked) ? "primary-b" : ""}`} disabled={!loggedIn} onClick={async () => { const r = await fetch(`/api/listings/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "like" }) }); setLiked((await r.json()).liked); }}><Icon n="heart" size={15} /> پسند</button>
         {!l.mine && <button className="btn primary-b" onClick={install}>{l.mode === "open" ? "کپی در اسکریپت‌های من" : l.access && loggedIn ? <>نصب‌شده <Icon n="check" size={14} /></> : l.price_toman > 0 ? `خرید (${fmtNum(l.price_toman, p, 0)} تومان)` : "نصب"}</button>}
-        {l.mine && <button className="btn" onClick={async () => { if (confirm("از بازارچه برداشته شود؟")) { await fetch(`/api/listings/${id}`, { method: "DELETE" }); router.push("/market-scripts"); } }}>برداشتن از بازارچه</button>}
+        {l.mine && <button className="btn" onClick={async () => { if (await askYes("از بازارچه برداشته شود؟")) { await fetch(`/api/listings/${id}`, { method: "DELETE" }); router.push("/market-scripts"); } }}>برداشتن از بازارچه</button>}
         {loggedIn && !l.mine && <span className="cmt-acts"><ReportBtn kind="listing" refId={String(id)} /></span>}
       </div>
       {msg && <div className="warn-box">{msg} {msg.includes("اسکریپت‌های من") && <Link href="/script">باز کردن ویرایشگر</Link>}</div>}

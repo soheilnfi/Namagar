@@ -14,7 +14,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   await db.query("INSERT INTO chart_multi(user_id,name,data) VALUES($1,$2,$3) ON CONFLICT (user_id,name) DO UPDATE SET data=EXCLUDED.data, updated_at=now()", [u.id, p.data.name, JSON.stringify(p.data.data)]);
   return NextResponse.json({ ok: true });
 }

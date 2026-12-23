@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { act, ago, Err, fa, Section, useApi, when } from "./ui";
@@ -59,17 +60,17 @@ function UserDetail({ id, canWrite, plans, roles, onBack }: { id: number; canWri
       </Section>
       {canWrite && <Section title="عملیات">
         <div className="stack">
-          <div className="row"><span style={{ minWidth: 90 }}>نقش</span><Select value={u.role} onChange={(e) => confirm(`نقش به «${roles[e.target.value]}» تغییر کند؟`) && run({ act: "role", role: e.target.value }, "نقش تغییر کرد")}>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+          <div className="row"><span style={{ minWidth: 90 }}>نقش</span><Select value={u.role} onChange={async (e) => { const role = e.target.value; if (await askYes(`نقش به «${roles[role]}» تغییر کند؟`)) run({ act: "role", role }, "نقش تغییر کرد"); }}>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
             <button className="btn sm" onClick={() => run({ act: "verify", on: !u.verified }, "ذخیره شد")}>{u.verified ? "برداشتن نشان تأیید" : "نشان تأیید"}</button></div>
           <div className="row"><span style={{ minWidth: 90 }}>هدیه‌ی اشتراک</span><Select value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>{plans.map((p) => <option key={p.id} value={p.id}>{p.fa}</option>)}</Select>
             <input type="number" value={grant.days} min={1} max={3650} onChange={(e) => setGrant({ ...grant, days: Number(e.target.value) })} style={{ width: 70 }} /> روز
             <input value={grant.reason} onChange={(e) => setGrant({ ...grant, reason: e.target.value })} placeholder="دلیل" style={{ flex: 1, minWidth: 100 }} />
             <button className="btn sm primary" onClick={() => run({ act: "grant", ...grant }, "اشتراک اضافه شد")}>اعمال</button></div>
-          <div className="row"><button className="btn sm" onClick={() => confirm("همه‌ی نشست‌های این کاربر بسته شود؟") && run({ act: "signout" }, "خارج شد")}>خروج از همه‌ی دستگاه‌ها</button>
-            {u.totp && <button className="btn sm" onClick={() => confirm("ورود دومرحله‌ای این کاربر پاک شود؟ فقط بعد از احراز هویت کامل.") && run({ act: "reset2fa" }, "ورود دومرحله‌ای پاک شد")}>بازنشانی ورود دومرحله‌ای</button>}
-            {d.plan.expiresAt && d.plan.via !== "org" && <button className="btn sm" onClick={() => confirm("اشتراک لغو شود؟") && run({ act: "revokePlan" }, "اشتراک لغو شد")}>لغو اشتراک</button>}
+          <div className="row"><button className="btn sm" onClick={async () => (await askYes("همه‌ی نشست‌های این کاربر بسته شود؟")) && run({ act: "signout" }, "خارج شد")}>خروج از همه‌ی دستگاه‌ها</button>
+            {u.totp && <button className="btn sm" onClick={async () => (await askYes("ورود دومرحله‌ای این کاربر پاک شود؟ فقط بعد از احراز هویت کامل.")) && run({ act: "reset2fa" }, "ورود دومرحله‌ای پاک شد")}>بازنشانی ورود دومرحله‌ای</button>}
+            {d.plan.expiresAt && d.plan.via !== "org" && <button className="btn sm" onClick={async () => (await askYes("اشتراک لغو شود؟")) && run({ act: "revokePlan" }, "اشتراک لغو شد")}>لغو اشتراک</button>}
             {u.banned_at ? <button className="btn sm" onClick={() => run({ act: "unban" }, "رفع مسدودی")}>رفع مسدودی</button>
-              : <button className="btn sm danger" onClick={() => { const r = prompt("دلیل مسدود کردن:"); if (r != null) run({ act: "ban", reason: r }, "مسدود شد"); }}>مسدود کردن</button>}</div>
+              : <button className="btn sm danger" onClick={async () => { const r = await askText("دلیل مسدود کردن", "", { empty: true, ok: "مسدود شود", danger: true }); if (r != null) run({ act: "ban", reason: r }, "مسدود شد"); }}>مسدود کردن</button>}</div>
           <form className="row" onSubmit={(e) => { e.preventDefault(); run({ act: "message", text: msg }, "اعلان فرستاده شد").then(() => setMsg("")); }}><input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="پیام (اعلان درون‌برنامه)" maxLength={300} required style={{ flex: 1 }} /><button className="btn sm">ارسال</button></form>
           <form className="row" onSubmit={(e) => { e.preventDefault(); run({ act: "note", text: note }, "یادداشت ثبت شد").then(() => setNote("")); }}><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="یادداشت داخلی (فقط کارکنان)" maxLength={1000} required style={{ flex: 1 }} /><button className="btn sm">ثبت</button></form>
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { askYes, tell } from "@/components/ui/Dialog";
 import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -25,7 +26,7 @@ export default function IdeaPage({ id, loggedIn }: { id: number; loggedIn: boole
   const act = async (action: "like" | "save" | "reshare") => {
     if (!loggedIn) { location.href = `/login?next=/ideas/${id}`; return; }
     const r = await fetch(`/api/ideas/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }); const j = await r.json();
-    if (j.error) { alert(j.error); return; }
+    if (j.error) { await tell(j.error); return; }
     if (action === "reshare") { setReshared(j.reshared); setReshares((reshares ?? i.reshares ?? 0) + (j.reshared ? 1 : -1)); return; }
     if (action === "like") { setLiked(j.liked); setLikes((likes ?? i.likes) + (j.liked ? 1 : -1)); } else setSaved(j.saved);
   };
@@ -68,7 +69,7 @@ export default function IdeaPage({ id, loggedIn }: { id: number; loggedIn: boole
             <Revisions revs={i.revisions} />
             {i.mine && !edit && !i.deleted && <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
               <button className="btn" onClick={() => setEdit({ title: i.title, body: i.body })}>ویرایش متن</button>
-              <button className="btn" onClick={async () => { if (confirm("تحلیل حذف شود؟ در آمار عملکرد شما باقی می‌ماند.")) { await fetch(`/api/ideas/${id}`, { method: "DELETE" }); location.href = "/ideas"; } }}>حذف</button>
+              <button className="btn" onClick={async () => { if (await askYes("تحلیل حذف شود؟ در آمار عملکرد شما باقی می‌ماند.")) { await fetch(`/api/ideas/${id}`, { method: "DELETE" }); location.href = "/ideas"; } }}>حذف</button>
             </div>}
           </div>
           {(i.updates.length > 0 || i.mine) && (

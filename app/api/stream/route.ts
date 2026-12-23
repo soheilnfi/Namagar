@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   // ?symbol= for the chart itself; ?symbols=A,B for the compared ones, all on one connection (browsers allow six per site)
   const many = req.nextUrl.searchParams.get("symbols"); const symbols = [...new Set((many ?? req.nextUrl.searchParams.get("symbol") ?? "").toUpperCase().split(","))];
   const tf = req.nextUrl.searchParams.get("tf") as Timeframe;
-  if (symbols.length > (many ? 5 : 1) || symbols.some((s) => !findInstrument(s)) || !TIMEFRAMES.includes(tf)) return new Response("bad request", { status: 400 });
+  if (symbols.length > (many ? 5 : 1) || symbols.some((s) => !findInstrument(s)) || !TIMEFRAMES.includes(tf)) return new Response("درخواست نامعتبر است", { status: 400 });
 
   const enc = new TextEncoder();
   let cleanup = () => {};

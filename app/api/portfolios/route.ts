@@ -23,7 +23,7 @@ export async function DELETE(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
   if (limited(`pdel:${u.id}`, 5, 900_000)) return bad("تلاش زیاد؛ بعداً امتحان کنید", 429);
-  const p = z.object({ id: z.string(), password: z.string().min(1).max(200) }).safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = z.object({ id: z.string(), password: z.string().min(1).max(200) }).safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   const row = (await db.query("SELECT password_hash FROM users WHERE id=$1", [u.id])).rows[0];
   if (!row || !(await verifyPassword(p.data.password, row.password_hash))) return bad("رمز نادرست است", 401);
   if (!(await owned(u.id, p.data.id))) return bad("not found", 404);

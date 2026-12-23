@@ -19,13 +19,13 @@ async function list(userId: number, kind: string) {
 }
 export async function GET(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const k = Kind.safeParse(req.nextUrl.searchParams.get("kind")); if (!k.success) return bad("bad request");
+  const k = Kind.safeParse(req.nextUrl.searchParams.get("kind")); if (!k.success) return bad("درخواست نامعتبر است");
   return list(u.id, k.data);
 }
 export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   const { kind, name, data } = p.data;
   const n = await db.query("SELECT count(*)::int n FROM chart_saved WHERE user_id=$1 AND kind=$2 AND name<>$3", [u.id, kind, name]);
   if (n.rows[0].n >= LIMIT) return bad(`حداکثر ${LIMIT} مورد`);
@@ -37,7 +37,7 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const k = Kind.safeParse(req.nextUrl.searchParams.get("kind")); if (!k.success) return bad("bad request");
+  const k = Kind.safeParse(req.nextUrl.searchParams.get("kind")); if (!k.success) return bad("درخواست نامعتبر است");
   await db.query("DELETE FROM chart_saved WHERE user_id=$1 AND kind=$2 AND name=$3", [u.id, k.data, req.nextUrl.searchParams.get("name") ?? ""]);
   return list(u.id, k.data);
 }

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // anyone may preview a free listing; paid ones need access
   if (!(m ? await canRun(id, m.id) : true)) return bad("دسترسی ندارید", 403);
   const q = req.nextUrl.searchParams; const inst = findInstrument(q.get("symbol") || "BTCUSDT"); const tf = (q.get("tf") || "1D") as Timeframe;
-  if (!inst || !TIMEFRAMES.includes(tf)) return bad("bad request");
+  if (!inst || !TIMEFRAMES.includes(tf)) return bad("درخواست نامعتبر است");
   const code = await runCode(id); if (!code) return bad("پیدا نشد", 404);
   try {
     const prog = compile(code); const s = await getSeries(inst.symbol, tf, 500);

@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes, tell } from "@/components/ui/Dialog";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Instrument, Quote } from "@/lib/market/types";
@@ -41,16 +42,16 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [local]);
   const choose = (id: number) => { const l = lists.find((x) => x.id === id); if (!l) return; setCur(id); localStorage.setItem("ng.wl.cur", String(id)); setLocal(l.items.map((i) => i.symbol)); setMenu(false); };
-  const create = async () => { const n = prompt("نام واچ‌لیست جدید:"); if (!n?.trim()) return; const r = await send("/api/watchlists", { name: n.trim(), items: [] }); if (r.ok) { const ls: WL[] = await r.json(); setLists(ls); const nl = ls[ls.length - 1]; setCur(nl.id); localStorage.setItem("ng.wl.cur", String(nl.id)); setLocal([]); } setMenu(false); };
-  const rename = () => { if (!list) return; const n = prompt("نام تازه:", list.name); if (n?.trim()) save({ ...list, name: n.trim() }); setMenu(false); };
-  const remove = async () => { if (!list || !confirm(`واچ‌لیست «${list.name}» حذف شود؟`)) return; const r = await fetch(`/api/watchlists?id=${list.id}`, { method: "DELETE" }); const j = await r.json(); if (!r.ok) return alert(j.error); setLists(j); choose(j[0].id); };
+  const create = async () => { const n = await askText("نام واچ‌لیست جدید:"); if (!n?.trim()) return; const r = await send("/api/watchlists", { name: n.trim(), items: [] }); if (r.ok) { const ls: WL[] = await r.json(); setLists(ls); const nl = ls[ls.length - 1]; setCur(nl.id); localStorage.setItem("ng.wl.cur", String(nl.id)); setLocal([]); } setMenu(false); };
+  const rename = async () => { if (!list) return; const n = await askText("نام تازه:", list.name); if (n?.trim()) save({ ...list, name: n.trim() }); setMenu(false); };
+  const remove = async () => { if (!list || !(await askYes(`واچ‌لیست «${list.name}» حذف شود؟`))) return; const r = await fetch(`/api/watchlists?id=${list.id}`, { method: "DELETE" }); const j = await r.json(); if (!r.ok) return await tell(j.error); setLists(j); choose(j[0].id); };
   const exportCsv = () => { const rows = (list?.items ?? local.map((symbol) => ({ symbol } as Item))).map((i) => `${i.symbol},${(i.note ?? "").replace(/[,\n]/g, " ")}`); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["symbol,note\n" + rows.join("\n")], { type: "text/csv" })); a.download = `${list?.name ?? "watchlist"}.csv`; a.click(); setMenu(false); };
   const importCsv = () => {
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".csv,.txt";
     inp.onchange = async () => {
       const f = inp.files?.[0]; if (!f || f.size > 200_000) return;
       const syms = (await f.text()).split(/[\n,;\t ]+/).map((s) => s.trim().toUpperCase()).filter((s) => instruments.some((i) => i.symbol === s));
-      if (!syms.length) return alert("نماد معتبری در فایل پیدا نشد");
+      if (!syms.length) return await tell("نماد معتبری در فایل پیدا نشد");
       if (list) save({ ...list, items: [...list.items, ...syms.filter((s) => !list.items.some((i) => i.symbol === s)).map((symbol) => ({ symbol }))] }); else setLocal([...new Set([...local, ...syms])]);
     };
     inp.click(); setMenu(false);
@@ -87,7 +88,7 @@ export function WatchPanel({ user, instruments, quotes, prefs, current, local, s
             <span style={{ textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span className="wl-act">
                 <button className="x" title="حذف" onClick={(e) => { e.stopPropagation(); del(s); }}><Icon n="close" size={13} /></button>
-                {user && <button className="x" title="یادداشت" onClick={(e) => { e.stopPropagation(); const n = prompt(`یادداشت برای ${s}:`, it.note ?? ""); if (n != null) edit(s, { note: n.slice(0, 300) || undefined }); }}><Icon n="edit" size={13} /></button>}
+                {user && <button className="x" title="یادداشت" onClick={async (e) => { e.stopPropagation(); const n = await askText(`یادداشت برای ${s}:`, it.note ?? "", { empty: true, max: 300, multiline: true, ok: "ذخیره" }); if (n != null) edit(s, { note: n.slice(0, 300) || undefined }); }}><Icon n="edit" size={13} /></button>}
                 {user && <button className="x" title="پرچم رنگی" onClick={(e) => { e.stopPropagation(); const k = it.color ? FLAGS.indexOf(it.color) : -1; edit(s, { color: k + 1 < FLAGS.length ? FLAGS[k + 1] : undefined }); }}><Icon n="flag" size={13} /></button>}
               </span>
               <span className={qq && qq.changePct >= 0 ? "up" : "down"}>{qq ? fmtPct(qq.changePct, prefs) : ""}</span></span>

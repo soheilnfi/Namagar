@@ -14,7 +14,7 @@ const Body = z.object({ symbols: z.array(z.string()).max(200) });
 export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   const syms = [...new Set(p.data.symbols.map((s) => s.toUpperCase()))].filter((s) => findInstrument(s));
   const c = await db.connect();
   try {

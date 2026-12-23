@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
@@ -48,7 +49,7 @@ export default function DevelopersPage({ loggedIn, origin }: { loggedIn: boolean
               <div key={k.id} className="row-line">
                 <span><b>{k.name}</b> <code className="ltr">{k.prefix}…</code><br /><span className="muted" style={{ fontSize: 12 }}>{k.scopes.map((s) => SCOPE_FA[s]).join("، ")}{k.ips.length ? ` · فقط از ${k.ips.join("، ")}` : ""}</span></span>
                 <span className="muted" style={{ fontSize: 12 }}>امروز {fmtNum(k.today, p, 0)} · ۳۰ روز {fmtNum(k.used30, p, 0)}<br />{k.last_used_at ? `آخرین استفاده ${fmtDateTime(Date.parse(k.last_used_at) / 1000, p)}` : "استفاده نشده"}</span>
-                <button className="linkish down" onClick={() => { if (confirm("این کلید باطل شود؟ برنامه‌هایی که از آن استفاده می‌کنند دیگر کار نمی‌کنند.")) fetch(`/api/keys?id=${k.id}`, { method: "DELETE" }).then(keys.reload); }}>ابطال</button>
+                <button className="linkish down" onClick={async () => { if (await askYes("این کلید باطل شود؟ برنامه‌هایی که از آن استفاده می‌کنند دیگر کار نمی‌کنند.")) fetch(`/api/keys?id=${k.id}`, { method: "DELETE" }).then(keys.reload); }}>ابطال</button>
               </div>
             ))}
             <div className="fgrid" style={{ marginTop: 12 }}>

@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useEffect, useState } from "react";
@@ -75,7 +76,7 @@ function Account({ id, instruments, onChange, onDeleted }: { id: number; instrum
         </div>
         <Ticket id={id} instruments={eligible} positions={x.positions} onDone={reload} />
         {x.account.contest && x.account.contestEnds && <p className="note">مسابقه‌ی «{x.account.contest}» تا {fmtDateTime(Date.parse(x.account.contestEnds) / 1000, p)}</p>}
-        {!x.account.contest && <button className="linkish down" style={{ marginTop: 10 }} onClick={() => { if (confirm("این حساب مجازی و همه‌ی سفارش‌هایش پاک شود؟")) fetch(`/api/paper/${id}`, { method: "DELETE" }).then(onDeleted); }}>حذف حساب</button>}
+        {!x.account.contest && <button className="linkish down" style={{ marginTop: 10 }} onClick={async () => { if (await askYes("این حساب مجازی و همه‌ی سفارش‌هایش پاک شود؟")) fetch(`/api/paper/${id}`, { method: "DELETE" }).then(onDeleted); }}>حذف حساب</button>}
       </div>
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>دارایی‌ها</h3>

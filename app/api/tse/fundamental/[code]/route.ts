@@ -1,3 +1,4 @@
+import { exchangeWhy } from "@/lib/market/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { watch, statements, monthly, instrumentInfo } from "@/lib/tse/server";
 import { keyFigures } from "@/lib/tse/fundamental";
@@ -18,5 +19,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
       .sort((a, b) => b.marketCap - a.marketCap).slice(0, 15)
       .map((x) => ({ c: x.insCode, s: x.symbol, n: x.name, close: x.close, cp: x.closePct, cap: x.marketCap, pe: x.pe, eps: x.eps, val: x.value }));
     return NextResponse.json({ symbol: r.symbol, price: r.close || r.last, shares, statements: st, figures: st ? keyFigures(st, r.close || r.last, shares) : null, monthly: ma, peers, sectorPE: info?.sectorPE ?? null });
-  } catch (e) { return bad(`دیتای بنیادی در دسترس نیست (${(e as Error).message})`, 502); }
+  } catch (e) { return bad(`دیتای بنیادی در دسترس نیست (${exchangeWhy(e)})`, 502); }
 }

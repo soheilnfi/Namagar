@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ following: !!ins.rowCount });
   }
   if (a.act === "block") {
-    if (a.user === m.id) return bad("bad request");
+    if (a.user === m.id) return bad("درخواست نامعتبر است");
     const ins = await db.query("INSERT INTO blocks(user_id,blocked_id) SELECT $1,$2 WHERE EXISTS(SELECT 1 FROM users WHERE id=$2) ON CONFLICT DO NOTHING RETURNING 1", [m.id, a.user]);
     if (!ins.rowCount) await db.query("DELETE FROM blocks WHERE user_id=$1 AND blocked_id=$2", [m.id, a.user]);
     else await db.query("DELETE FROM follows WHERE (follower_id=$1 AND kind='user' AND target=$2) OR (follower_id=$3 AND kind='user' AND target=$4)", [m.id, String(a.user), a.user, String(m.id)]);

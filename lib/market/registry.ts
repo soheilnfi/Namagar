@@ -2,6 +2,7 @@ import type { Provider, SeriesResult, Timeframe, Quote } from "./types";
 import { TF_SECONDS, tfAvailable } from "./types";
 import { findInstrument } from "./instruments";
 import { claimRetry, isBackup, markDown, markUp, orderSources, unreachable } from "./failover";
+import { DataError, whyOf, type Why } from "./errors";
 import { binance } from "./providers/binance";
 import { nobitex } from "./providers/nobitex";
 import { wallex } from "./providers/wallex";
@@ -22,12 +23,12 @@ const EOD_TTL = 10 * 60_000;
 export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Promise<SeriesResult> {
   await syncInstruments();
   const inst = findInstrument(symbol);
-  if (!inst) throw new Error("unknown symbol");
-  if (!tfAvailable(inst, tf)) throw new Error("timeframe not available for this symbol");
+  if (!inst) throw new DataError("unknown");
+  if (!tfAvailable(inst, tf)) throw new DataError("timeframe");
   const key = `${inst.symbol}:${tf}:${limit}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < (inst.timeframes ? EOD_TTL : TTL(tf))) return hit.v;
-  const errors: string[] = [];
+  const errors: string[] = []; let why: Why = "other";
   for (const src of orderSources(inst.sources)) {
     const p = PROVIDERS[src.provider];
     if (!p) continue;
@@ -44,6 +45,7 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
       return v;
     } catch (e) {
       if (unreachable(e)) markDown(src.provider);
+      if (!errors.length) why = whyOf(e); // the main source's reason is the one worth telling
       errors.push(`${src.provider}: ${(e as Error).message}`);
       (health[src.provider] ??= {}).lastError = { at: Date.now(), message: (e as Error).message }; recordProvider(src.provider, false, Date.now() - t0, (e as Error).message);
     }
@@ -54,7 +56,8 @@ export async function getSeries(symbol: string, tf: Timeframe, limit = 500): Pro
     const last = archived.candles[archived.candles.length - 1];
     return { symbol: inst.symbol, tf, candles: archived.candles, source: `${archived.source} (آرشیو)`, freshness: "eod", asOf: last.t + TF_SECONDS[tf] };
   }
-  throw new Error(`no source available (${errors.join("; ")})`);
+  const cause = errors.join("; "); console.error("no data:", inst.symbol, tf, cause);
+  throw new DataError(why, inst.sources[0]?.provider === "tsetmc", cause);
 }
 
 export async function getQuote(symbol: string): Promise<Quote> {

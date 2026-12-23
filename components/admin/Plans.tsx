@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import { useEffect, useState } from "react";
 import { act, Err, fa, Num, Section, Switch, useApi, when } from "./ui";
 
@@ -17,7 +18,7 @@ export default function Plans() {
       <p className="muted" style={{ fontSize: 13 }}>قیمت‌ها و محدودیت‌ها بلافاصله (حداکثر ۱۵ ثانیه) روی سایت اعمال می‌شوند. پلنی که مشترک دارد حذف نمی‌شود؛ «قابل خرید» را خاموش کنید. پلن با قیمت صفر، سطح رایگان است.</p>
       <div className="scroll-x"><table className="tbl"><thead><tr><th>ترتیب</th><th>شناسه</th><th>نام</th><th>قیمت ماهانه (تومان)</th><th>مشترک فعال</th><th>قابل خرید</th><th>نمایش</th><th /></tr></thead><tbody>
         {data.plans.map((p) => <tr key={p.id}><td>{fa(p.position)}</td><td dir="ltr">{p.id}</td><td>{p.fa}</td><td>{p.monthlyToman ? fa(p.monthlyToman) : "رایگان"}</td><td>{fa(p.subscribers)}</td><td>{p.active ? "✓" : "—"}</td><td>{p.public ? "✓" : "—"}</td>
-          <td><button className="btn sm" onClick={() => setEdit(p)}>ویرایش</button> <button className="btn sm" onClick={() => confirm(`پلن «${p.fa}» حذف شود؟`) && act("/api/admin/plans", { act: "delete", id: p.id }, "حذف شد", reload)}>حذف</button></td></tr>)}
+          <td><button className="btn sm" onClick={() => setEdit(p)}>ویرایش</button> <button className="btn sm" onClick={async () => (await askYes(`پلن «${p.fa}» حذف شود؟`)) && act("/api/admin/plans", { act: "delete", id: p.id }, "حذف شد", reload)}>حذف</button></td></tr>)}
       </tbody></table></div>
     </Section>
     {edit && <PlanForm p={edit} limitFa={data.limitFa} isNew={!data.plans.some((x) => x.id === edit.id)} onDone={() => { setEdit(null); reload(); }} />}
@@ -88,7 +89,7 @@ function Discounts({ plans }: { plans: Plan[] }) {
         {data?.rows.map((c) => <tr key={c.code}><td dir="ltr">{c.code}</td><td>{fa(c.percent)}</td><td>{c.plans ? c.plans.map((x) => plans.find((p) => p.id === x)?.fa ?? x).join("، ") : "همه"}</td>
           <td>{fa(c.used)}{c.max_uses ? ` / ${fa(c.max_uses)}` : ""}</td><td>{fa(Number(c.given_rial) / 10)}</td><td>{fa(Number(c.revenue_rial) / 10)}</td><td>{c.expires_at ? when(c.expires_at) : "—"}</td><td>{c.active ? "فعال" : "خاموش"}</td>
           <td><button className="btn sm" onClick={() => setF({ code: c.code, percent: c.percent, plans: c.plans, minMonths: c.min_months, maxUses: c.max_uses, perUser: c.per_user, startsAt: c.starts_at, expiresAt: c.expires_at, active: c.active, note: c.note })}>ویرایش</button>
-            {!c.used && <button className="btn sm" onClick={() => confirm("حذف شود؟") && act("/api/admin/discounts", { act: "delete", code: c.code }, "حذف شد", reload)}>حذف</button>}</td></tr>)}
+            {!c.used && <button className="btn sm" onClick={async () => (await askYes("حذف شود؟")) && act("/api/admin/discounts", { act: "delete", code: c.code }, "حذف شد", reload)}>حذف</button>}</td></tr>)}
       </tbody></table></div>
     </Section>
   );

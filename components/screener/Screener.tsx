@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
@@ -79,10 +80,10 @@ export default function Screener() {
   const COLS = useMemo(() => ALL_COLS.filter((k) => !res || res.rows.some((r) => r.m[k] != null)), [res]);
   const rows = useMemo(() => [...(res?.rows ?? [])].sort((a, b) => ((a.m[sort.k] ?? -Infinity) - (b.m[sort.k] ?? -Infinity)) * (sort.desc ? -1 : 1)), [res, sort]);
   const save = async () => {
-    if (current && confirm("فیلتر فعلی با همین تغییرات به‌روز شود؟ (انصراف = ذخیره به‌عنوان فیلتر تازه)")) {
+    if (current && (await askYes("این تغییرات روی فیلتر فعلی ذخیره شود؟", { ok: "ذخیره روی همین", cancel: "فیلتر تازه" }))) {
       const r = await post("/api/screener/saved", { id: current, definition: def() }, "PATCH"); if (!r.ok) setErr((await r.json()).error); else { setInfo("ذخیره شد"); saved.reload(); } return;
     }
-    const name = prompt("نام این فیلتر:"); if (!name) return;
+    const name = await askText("نام این فیلتر:"); if (!name) return;
     const r = await post("/api/screener/saved", { name, definition: def() }); const j = await r.json();
     if (!r.ok) setErr(j.error); else { setCurrent(j.id); setInfo("ذخیره شد"); saved.reload(); setSide("saved"); }
   };
@@ -94,7 +95,7 @@ export default function Screener() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `namagar-screener-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
   const toWatchlist = async () => {
-    const name = prompt("نام واچ‌لیست تازه:", "نتیجه‌ی فیلتر"); if (!name) return;
+    const name = await askText("نام واچ‌لیست تازه:", "نتیجه‌ی فیلتر"); if (!name) return;
     const r = await post("/api/watchlists", { name: name.slice(0, 40), items: rows.slice(0, 300).map((x) => ({ symbol: x.symbol })) }, "PUT");
     if (!r.ok) setErr((await r.json()).error ?? "ساخت واچ‌لیست نشد"); else setInfo(`واچ‌لیست «${name}» با ${fmtNum(Math.min(rows.length, 300), p, 0)} نماد ساخته شد`);
   };
@@ -107,7 +108,7 @@ export default function Screener() {
   };
   const share = async (s: Saved, visibility: Saved["visibility"]) => {
     let description = s.description; let category = s.category;
-    if (visibility === "public") { description = prompt("توضیح کوتاه برای کتابخانه‌ی عمومی (متن ساده):", s.description) ?? s.description; category = prompt(`دسته (${Object.keys(CATEGORIES).join("، ")}):`, s.category ?? "other") ?? "other"; if (!CATEGORIES[category]) category = "other"; }
+    if (visibility === "public") { const text = await askText("توضیح کوتاه برای کتابخانه‌ی عمومی", s.description, { multiline: true, max: 300, empty: true, ok: "ادامه" }); if (text == null) return; const cat = await askText("دسته‌ی این فیلتر", s.category ?? "other", { options: Object.entries(CATEGORIES), ok: "انتشار" }); if (cat == null) return; description = text; category = cat; if (!CATEGORIES[category]) category = "other"; }
     const r = await post("/api/screener/saved", { id: s.id, visibility, description, category }, "PATCH"); const j = await r.json();
     if (!r.ok) return setErr(j.error);
     if (j.share_token) { const url = `${location.origin}/screener?s=${j.share_token}`; await navigator.clipboard?.writeText(url).catch(() => 0); setInfo(`لینک کپی شد: ${url}`); } else setInfo("اشتراک‌گذاری خاموش شد");
@@ -160,7 +161,7 @@ export default function Screener() {
             <div key={s.id} style={{ borderBottom: "1px solid var(--border)", padding: "6px 0" }}>
               <div style={{ display: "flex", gap: 6 }}>
                 <button className="btn" style={{ flex: 1, textAlign: "start", fontWeight: current === s.id ? 700 : 400 }} onClick={() => load(s.definition, s.id)}>{s.name}</button>
-                <button className="muted" onClick={async () => { if (!confirm("حذف شود؟")) return; await fetch(`/api/screener/saved?id=${s.id}`, { method: "DELETE" }); if (current === s.id) setCurrent(null); saved.reload(); }}><Icon n="close" size={13} /></button>
+                <button className="muted" onClick={async () => { if (!(await askYes("حذف شود؟"))) return; await fetch(`/api/screener/saved?id=${s.id}`, { method: "DELETE" }); if (current === s.id) setCurrent(null); saved.reload(); }}><Icon n="close" size={13} /></button>
               </div>
               <div style={{ display: "flex", gap: 4, fontSize: 12, marginTop: 4, alignItems: "center", flexWrap: "wrap" }}>
                 <span className="muted">اشتراک:</span>

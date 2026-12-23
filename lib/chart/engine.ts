@@ -67,11 +67,13 @@ type Opts = {
   /** Visible time span changed (scroll or zoom), for syncing other charts. */
   onRange?: (from: number, to: number) => void;
   /** Ask the host for text (text/label tools); return null to cancel. */
-  askText?: (initial: string) => string | null;
+  askText?: (initial: string, tool: Drawing["tool"]) => Promise<string | null>;
   onSelect?: (d: Drawing | null) => void;
 };
 type Line = { label: string; color: string; values: number[]; dash?: boolean; dots?: boolean; owner?: string };
 
+/** Drawings that carry the user's own words. */
+const WITH_TEXT = ["text", "label", "callout", "note"] as const;
 export class ChartEngine {
   private ctx: CanvasRenderingContext2D;
   private w = 0; private h = 0; private dpr = 1;
@@ -893,20 +895,19 @@ export class ChartEngine {
     const tool = this.tool as Exclude<Tool, "cursor">; const need = TOOL_POINTS[tool];
     if (!this.pending) {
       const d: Drawing = { id: Math.random().toString(36).slice(2), tool, a: tp, b: { ...tp }, ...(this.toolStyle[tool] ?? {}) };
-      if (tool === "text" || tool === "label") { const t = this.opts.askText?.(tool === "label" ? "" : "متن") ?? (tool === "label" ? "" : null); if (t == null) return; d.text = t.slice(0, 200); }
-      if (need === 1) { this.pending = d; this.commit(); return; }
+      if (need === 1) { this.pending = d; void this.commit(); return; }
       this.pending = d; this.pendingN = 1; return;
     }
     if (this.pendingN === 1) this.pending.b = tp; else { const m = [...(this.pending.more ?? [])]; m[this.pendingN - 2] = tp; this.pending.more = m; }
     this.pendingN++;
-    if (this.pendingN >= need) this.commit();
+    if (this.pendingN >= need) void this.commit();
     else { const m = [...(this.pending.more ?? [])]; m[this.pendingN - 2] = { ...tp }; this.pending.more = m; }
   }
-  private commit() {
-    if (!this.pending) return;
+  private async commit() {
+    const d = this.pending; if (!d) return; this.pending = null; this.pendingN = 0;
     // drop the trailing rubber-band point of unfinished free paths
-    if ((this.pending.tool === "callout" || this.pending.tool === "note") && !this.pending.text) { const t = this.opts.askText?.(this.pending.tool === "note" ? "یادداشت" : "متن"); if (t == null) { this.pending = null; this.pendingN = 0; this.request(); return; } this.pending.text = t.slice(0, 200); }
-    this.drawings = [...this.drawings, this.pending]; this.sel = this.pending.id; this.pending = null; this.pendingN = 0;
+    if ((WITH_TEXT as readonly string[]).includes(d.tool) && !d.text) { this.request(); const t = await this.opts.askText?.("", d.tool); if (t == null) return; d.text = t.slice(0, 200); }
+    this.drawings = [...this.drawings, d]; this.sel = d.id;
     this.opts.onDrawingsChange?.(this.drawings); this.opts.onSelect?.(this.selected()); this.request();
   }
   private onUp = (e: PointerEvent) => {
@@ -917,9 +918,9 @@ export class ChartEngine {
   };
   private onDbl = (e: MouseEvent) => {
     const p = this.pt(e);
-    if (this.pending && (this.pending.tool === "path" || this.pending.tool === "highlighter")) { const m = this.pending.more ?? []; this.pending.more = m.slice(0, -1); this.commit(); return; }
+    if (this.pending && (this.pending.tool === "path" || this.pending.tool === "highlighter")) { const m = this.pending.more ?? []; this.pending.more = m.slice(0, -1); void this.commit(); return; }
     if (p.x > this.plotW) { this.priceLock = null; this.request(); return; }
-    const d = this.selected(); if (d && (d.tool === "text" || d.tool === "label" || d.tool === "callout" || d.tool === "note")) { const t = this.opts.askText?.(d.text ?? ""); if (t != null) this.updateSelected({ text: t.slice(0, 200) }); return; }
+    const d = this.selected(); if (d && (WITH_TEXT as readonly string[]).includes(d.tool)) { void this.opts.askText?.(d.text ?? "", d.tool).then((t) => { if (t != null) { this.sel = d.id; this.updateSelected({ text: t.slice(0, 200) }); } }); return; }
     this.fit();
   };
   private onLeave = () => { this.mouse = null; this.lastHover = -2; this.opts.onCrosshair?.(null); this.request(); };

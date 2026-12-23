@@ -1,4 +1,5 @@
 "use client";
+import { askYes, tell } from "@/components/ui/Dialog";
 import { useCallback, useEffect, useState } from "react";
 
 type Session = { id: number; ip: string | null; user_agent: string | null; created_at: string; last_seen: string; current: boolean };
@@ -97,7 +98,7 @@ function PasswordForm({ onSave }: { onSave: (c: string, n: string) => Promise<un
   const [open, setOpen] = useState(false); const [c, setC] = useState(""); const [n, setN] = useState(""); const [n2, setN2] = useState("");
   if (!open) return <div className="kv"><span>رمز عبور</span><b>••••••••</b><button className="btn sm" onClick={() => setOpen(true)}>تغییر رمز</button></div>;
   return (
-    <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (n !== n2) return alert("تکرار رمز یکی نیست"); if (await onSave(c, n)) { setOpen(false); setC(""); setN(""); setN2(""); } }}>
+    <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (n !== n2) return await tell("تکرار رمز یکی نیست"); if (await onSave(c, n)) { setOpen(false); setC(""); setN(""); setN2(""); } }}>
       <input type="password" placeholder="رمز فعلی" value={c} onChange={(e) => setC(e.target.value)} required dir="ltr" autoComplete="current-password" />
       <input type="password" placeholder="رمز تازه (حداقل ۸ نویسه)" value={n} onChange={(e) => setN(e.target.value)} minLength={8} required dir="ltr" autoComplete="new-password" />
       <input type="password" placeholder="تکرار رمز تازه" value={n2} onChange={(e) => setN2(e.target.value)} minLength={8} required dir="ltr" autoComplete="new-password" />
@@ -135,7 +136,7 @@ function Totp({ d, act, flash }: { d: Data; act: Act; flash: (ok: boolean, t: st
       {d.totp && <div className="kv"><span>کدهای پشتیبان</span><b>{d.backupLeft} کد مانده</b>
         <form className="row" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const j = await act({ act: "backup", code: String(f.get("c")) }); if (j?.codes) setCodes(j.codes as string[]); (e.target as HTMLFormElement).reset(); }}>
           <input name="c" placeholder="کد ۶ رقمی" inputMode="numeric" dir="ltr" maxLength={6} required style={{ width: 110 }} /><button className="btn sm">ساخت کدهای تازه</button></form></div>}
-      {d.totp && <form className="kv" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); if (!confirm("ورود دومرحله‌ای خاموش شود؟ معامله هم تا روشن کردن دوباره ممکن نیست.")) return; if (await totp({ act: "disable", code: String(f.get("c")) })) { flash(true, "غیرفعال شد"); location.reload(); } }}>
+      {d.totp && <form className="kv" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); if (!(await askYes("ورود دومرحله‌ای خاموش شود؟ معامله هم تا روشن کردن دوباره ممکن نیست."))) return; if (await totp({ act: "disable", code: String(f.get("c")) })) { flash(true, "غیرفعال شد"); location.reload(); } }}>
         <span>غیرفعال‌سازی</span><input name="c" placeholder="کد ۶ رقمی" inputMode="numeric" dir="ltr" maxLength={6} required style={{ width: 110 }} /><button className="btn sm danger">غیرفعال کن</button></form>}
       {codes && <Codes codes={codes} onClose={() => setCodes(null)} />}
     </div>
@@ -145,7 +146,7 @@ function Phone({ d, act }: { d: Data; act: Act }) {
   const [ph, setPh] = useState(""); const [sent, setSent] = useState(false); const [code, setCode] = useState("");
   return (
     <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
-      {d.phone ? <div className="kv"><span>موبایل</span><b dir="ltr">0{d.phone.slice(2)}</b><button className="btn sm" onClick={() => confirm("شماره حذف شود؟ ورود با پیامک دیگر کار نمی‌کند.") && act({ act: "phoneRemove" }, "حذف شد")}>حذف</button></div>
+      {d.phone ? <div className="kv"><span>موبایل</span><b dir="ltr">0{d.phone.slice(2)}</b><button className="btn sm" onClick={async () => (await askYes("شماره حذف شود؟ ورود با پیامک دیگر کار نمی‌کند.")) && act({ act: "phoneRemove" }, "حذف شد")}>حذف</button></div>
         : !d.smsAvailable ? <div className="kv"><span>موبایل</span><span className="muted">سرویس پیامک هنوز راه‌اندازی نشده است.</span></div>
         : <form className="kv" onSubmit={async (e) => { e.preventDefault(); if (!sent) { if (await act({ act: "phoneStart", phone: ph })) setSent(true); } else if (await act({ act: "phoneVerify", phone: ph, code }, "موبایل تأیید شد؛ حالا می‌توانید با پیامک وارد شوید")) { setSent(false); setCode(""); } }}>
           <span>موبایل</span><input value={ph} onChange={(e) => setPh(e.target.value)} placeholder="09121234567" dir="ltr" inputMode="tel" required readOnly={sent} style={{ width: 150 }} />

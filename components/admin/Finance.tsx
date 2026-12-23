@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useState } from "react";
 import { act, Err, fa, Section, Tile, useApi, when } from "./ui";
@@ -43,7 +44,7 @@ export default function Finance({ plans }: { plans: { id: string; fa: string }[]
         <div className="scroll-x"><table className="tbl"><thead><tr><th>#</th><th>تاریخ</th><th>کاربر</th><th>پلن</th><th>مبلغ</th><th>تخفیف</th><th>وضعیت</th><th>کد پیگیری</th><th /></tr></thead><tbody>
           {d.rows.map((p) => <tr key={p.id}><td>{p.id}</td><td>{when(p.created_at)}</td><td dir="ltr">{p.email}</td><td>{name(p.plan)} · {fa(p.months)} ماه{p.org_id ? " · سازمانی" : ""}</td><td>{fa(p.toman)}</td>
             <td>{p.discount_code ? `${p.discount_code} (−${fa(p.list_toman - p.toman)})` : ""}</td><td className={p.status === "paid" ? "pos" : p.status === "failed" ? "neg" : "muted"}>{ST[p.status] ?? p.status}</td><td dir="ltr">{p.ref_id ?? ""}</td>
-            <td>{p.status === "paid" && <button className="btn sm" onClick={() => { const note = prompt("بازگشت وجه از طریق درگاه یا کارت انجام شده؟ توضیح بنویسید (مثلاً شماره‌ی پیگیری بانک):"); if (!note) return; const revoke = confirm("اشتراک این خرید هم لغو شود؟"); act("/api/admin/finance", { act: "refund", id: p.id, note, revoke }, "به‌عنوان بازگشت‌خورده ثبت شد", reload); }}>ثبت بازگشت وجه</button>}</td></tr>)}
+            <td>{p.status === "paid" && <button className="btn sm" onClick={async () => { const note = await askText("بازگشت وجه از طریق درگاه یا کارت انجام شده؟ توضیح بنویسید", "", { placeholder: "مثلاً شماره‌ی پیگیری بانک", ok: "ادامه" }); if (!note) return; const revoke = await askYes("اشتراک این خرید هم لغو شود؟", { cancel: "نه، بماند" }); act("/api/admin/finance", { act: "refund", id: p.id, note, revoke }, "به‌عنوان بازگشت‌خورده ثبت شد", reload); }}>ثبت بازگشت وجه</button>}</td></tr>)}
         </tbody></table></div>
       </Section>
     </>}

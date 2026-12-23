@@ -1,3 +1,4 @@
+import { exchangeWhy } from "@/lib/market/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { watch, clientHistory, codal, shareholders, instrumentInfo, capitalChanges } from "@/lib/tse/server";
 import { guardBulk } from "@/lib/tse/guard";
@@ -15,5 +16,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
     const [hist, letters, holders, info] = await Promise.all([clientHistory(code).catch(() => []), codal(r.symbol).catch(() => []), shareholders(code).catch(() => []), instrumentInfo(code).catch(() => null)]);
     const capital = await capitalChanges(code).catch(() => []);
     return NextResponse.json({ at: s.at, row: r, history: hist, codal: letters.slice(0, 20), chart: tseSymbol(code), holders, info, capital });
-  } catch (e) { return bad(`دیتای نماد در دسترس نیست (${(e as Error).message})`, 502); }
+  } catch (e) { return bad(`دیتای نماد در دسترس نیست (${exchangeWhy(e)})`, 502); }
 }

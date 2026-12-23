@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -67,7 +68,7 @@ export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate
               {!list.length && <p className="muted ip-none">اندیکاتوری با «{q}» پیدا نشد.</p>}
             </> : g === "iran" ? IRAN_INDICATORS.map((i) => <button key={i.id} className="ip-row" onClick={() => onAdd(i.id)}><span className="ip-ic"><Icon n="users" size={18} /></span><span className="ip-n"><b>{i.fa}</b><em><bdi>{i.en}</bdi> · پنل جدا</em></span><span className="ip-add"><Icon n="plus" size={15} /></span></button>)
               : <>
-                {!loggedIn ? <p className="muted ip-none">برای ذخیره‌ی مجموعه‌ی اندیکاتورها، وارد حساب شوید.</p> : <button className="ip-row" onClick={() => { const n = prompt("نام قالب (مجموعه‌ی فعلی اندیکاتورها ذخیره می‌شود)"); if (n?.trim()) onSaveTemplate(n.trim()); }}><span className="ip-ic"><Icon n="plus" size={17} /></span><span className="ip-n"><b>ذخیره‌ی اندیکاتورهای فعلی</b><em>به‌عنوان یک قالب تازه</em></span></button>}
+                {!loggedIn ? <p className="muted ip-none">برای ذخیره‌ی مجموعه‌ی اندیکاتورها، وارد حساب شوید.</p> : <button className="ip-row" onClick={async () => { const n = await askText("نام قالب (مجموعه‌ی فعلی اندیکاتورها ذخیره می‌شود)"); if (n?.trim()) onSaveTemplate(n.trim()); }}><span className="ip-ic"><Icon n="plus" size={17} /></span><span className="ip-n"><b>ذخیره‌ی اندیکاتورهای فعلی</b><em>به‌عنوان یک قالب تازه</em></span></button>}
                 {templates.map((t) => <div key={t.id} className="ip-tpl"><button className="ip-row" onClick={() => onApplyTemplate(t)}><span className="ip-ic"><Icon n="star" size={17} /></span><span className="ip-n"><b>{t.name}</b><em>{(t.data.overlays.length + t.data.studies.length).toLocaleString("fa-IR")} اندیکاتور</em></span></button><button className="ip-x" title="حذف قالب" onClick={() => onDeleteTemplate(t.id)}><Icon n="trash" size={15} /></button></div>)}
               </>}
           </div>

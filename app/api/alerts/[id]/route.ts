@@ -29,7 +29,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ ok: true });
   }
   const p = z.object({ active: z.boolean().optional(), paused: z.boolean().optional(), group: z.string().trim().max(40).nullable().optional(), duplicate: z.boolean().optional(),
-    note: z.string().max(300).optional(), channels: z.array(z.enum(CHANNELS)).min(1).max(9).optional() }).safeParse(body); if (!p.success) return bad("bad request");
+    note: z.string().max(300).optional(), channels: z.array(z.enum(CHANNELS)).min(1).max(9).optional() }).safeParse(body); if (!p.success) return bad("درخواست نامعتبر است");
   if (p.data.duplicate) { // copy as a new, active alert (counts toward the cap)
     const plan = await userPlan(u.id);
     const r = await db.query(`INSERT INTO alerts(user_id,symbol,kind,value,note,repeat,cooldown_sec,expires_at,channels,params,group_name,portfolio_id)

@@ -1,3 +1,4 @@
+import { exchangeWhy } from "@/lib/market/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { options, watch } from "@/lib/tse/server";
 import { guardBulk } from "@/lib/tse/guard";
@@ -19,5 +20,5 @@ export async function GET(req: NextRequest) {
       at, unders, spot: spot ? { price: spot.close || spot.last, last: spot.last, code: spot.insCode } : null,
       rows: under ? sel.map((r) => ({ c: r.insCode, s: r.symbol, type: r.type, k: r.strike, exp: r.expiry, days: r.days, last: r.last, close: r.close, yest: r.yesterday, vol: r.volume, val: r.value, bid: r.levels[0]?.bid ?? 0, ask: r.levels[0]?.ask ?? 0, bidQ: r.levels[0]?.bidQty ?? 0, askQ: r.levels[0]?.askQty ?? 0 })) : [],
     });
-  } catch (e) { return bad(`بازار آپشن در دسترس نیست (${(e as Error).message})`, 502); }
+  } catch (e) { return bad(`بازار آپشن در دسترس نیست (${exchangeWhy(e)})`, 502); }
 }

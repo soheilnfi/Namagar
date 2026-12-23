@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import SymbolIcon from "@/components/SymbolIcon";
@@ -42,15 +43,15 @@ export default function Portfolio({ instruments }: { instruments: Inst[] }) {
   const reload = () => { d.reload(); a.reload(); };
 
   const create = async () => {
-    const name = prompt("نام پرتفوی:", "پرتفوی من"); if (!name) return;
+    const name = await askText("نام پرتفوی:", "پرتفوی من"); if (!name) return;
     const r = await post("/api/portfolios", { name }); const j = await r.json(); if (!r.ok) return setMsg({ ok: false, t: j.error }); setPid(j.id); list.reload();
   };
   const remove = async () => {
-    if (!pid) return; const password = prompt("برای حذف این پرتفوی و همه‌ی معاملاتش، رمز حساب را وارد کنید:"); if (!password) return;
+    if (!pid) return; const password = await askText("برای حذف این پرتفوی و همه‌ی معاملاتش، رمز حساب را وارد کنید", "", { secret: true, ok: "حذف پرتفوی", danger: true }); if (!password) return;
     const r = await post("/api/portfolios", { id: pid, password }, "DELETE"); if (!r.ok) return setMsg({ ok: false, t: (await r.json()).error }); setPid(null); list.reload();
   };
   const exportCsv = async () => {
-    const password = prompt("برای خروجی کامل معاملات، رمز حساب را وارد کنید:"); if (!password || !pid) return;
+    const password = await askText("برای خروجی کامل معاملات، رمز حساب را وارد کنید", "", { secret: true }); if (!password || !pid) return;
     const r = await post(`/api/portfolios/${pid}/export`, { password }); if (!r.ok) return setMsg({ ok: false, t: (await r.json()).error });
     const blob = await r.blob(); const u = URL.createObjectURL(blob); const el = document.createElement("a"); el.href = u; el.download = "portfolio.csv"; el.click(); URL.revokeObjectURL(u);
   };
@@ -147,7 +148,7 @@ function Txs({ d, N, p, pid, instruments, reload, setMsg }: { d: Detail; N: NF; 
   };
   const saveEdit = async () => { if (!edit) return; const r = await post(`/api/portfolios/${pid}`, { tx: edit.id, note: edit.note, strategy: edit.strategy, reason: edit.reason, tags: edit.tags, chart: edit.chart || undefined }, "PATCH");
     if (!r.ok) return setMsg({ ok: false, t: (await r.json()).error }); setEdit(null); reload(); };
-  const del = async (id: string) => { if (!confirm("این معامله حذف شود؟")) return; await fetch(`/api/portfolios/${pid}?tx=${id}`, { method: "DELETE" }); reload(); };
+  const del = async (id: string) => { if (!(await askYes("این معامله حذف شود؟"))) return; await fetch(`/api/portfolios/${pid}?tx=${id}`, { method: "DELETE" }); reload(); };
   const unitLabel = f.side === "dividend" ? "سود هر سهم" : f.side === "mark" ? "ارزش فعلی هر واحد" : "قیمت هر واحد";
   const shown = d.txs.filter((x) => !q || x.nameFa.includes(q) || x.symbol.includes(q.toUpperCase()) || (x.tags ?? []).some((t) => t.includes(q)) || (x.strategy ?? "").includes(q));
   return <div className="grid g2">

@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { TIMEFRAMES } from "@/lib/market/types";
 import { useState } from "react";
@@ -35,7 +36,7 @@ export default function Symbols() {
           <td><Switch on={r.enabled} onChange={(v) => act("/api/admin/symbols", { act: "toggle", symbol: r.symbol, enabled: v }, v ? "نمایش داده می‌شود" : "پنهان شد", reload)} /></td>
           <td><button className="btn sm" onClick={() => setEdit({ symbol: r.symbol, inst: { ...r.inst, sources: r.inst.sources.map((s) => ({ ...s })) }, enabled: r.enabled, position: r.position ?? data.rows.indexOf(r), isNew: false })}>ویرایش</button>
             <button className="btn sm" onClick={async () => { try { const j = await api<{ ok: boolean; source?: string; error?: string; last?: { c: number } }>("/api/admin/symbols", { act: "test", symbol: r.symbol }); toast(j.ok, j.ok ? `سالم — ${j.source}، آخرین قیمت ${fa(j.last?.c, 4)}` : `خطا: ${j.error}`); } catch (e) { toast(false, (e as Error).message); } }}>آزمایش</button>
-            {r.overridden && <button className="btn sm" onClick={() => confirm(r.builtin ? "تغییرات پاک و نماد به حالت پیش‌فرض برگردد؟" : "این نماد حذف شود؟") && act("/api/admin/symbols", { act: "reset", symbol: r.symbol }, "انجام شد", reload)}>{r.builtin ? "بازگردانی" : "حذف"}</button>}</td></tr>; })}
+            {r.overridden && <button className="btn sm" onClick={async () => (await askYes(r.builtin ? "تغییرات پاک و نماد به حالت پیش‌فرض برگردد؟" : "این نماد حذف شود؟")) && act("/api/admin/symbols", { act: "reset", symbol: r.symbol }, "انجام شد", reload)}>{r.builtin ? "بازگردانی" : "حذف"}</button>}</td></tr>; })}
       </tbody></table></div>
     </Section>
     {edit && <Section title={edit.isNew ? "نماد تازه" : `ویرایش ${edit.symbol}`} actions={<><button className="btn sm primary" onClick={async () => { if (await act("/api/admin/symbols", { act: "save", symbol: edit.symbol, data: edit.inst, enabled: edit.enabled, position: edit.position }, "ذخیره شد", reload)) setEdit(null); }}>ذخیره</button><button className="btn sm" onClick={() => setEdit(null)}>انصراف</button></>}>

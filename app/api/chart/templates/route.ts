@@ -14,7 +14,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   const n = await db.query("SELECT count(*)::int n FROM chart_templates WHERE user_id=$1", [u.id]); if (n.rows[0].n >= 50) return bad("حداکثر ۵۰ قالب");
   await db.query("INSERT INTO chart_templates(user_id,name,data) VALUES($1,$2,$3) ON CONFLICT (user_id,name) DO UPDATE SET data=EXCLUDED.data", [u.id, p.data.name, JSON.stringify(p.data.data)]);
   return GET();

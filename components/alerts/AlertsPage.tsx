@@ -1,4 +1,5 @@
 "use client";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useEffect, useMemo, useState } from "react";
@@ -133,7 +134,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
                 <td style={{ fontSize: 12 }}>{a.channels.map((c) => ch?.fa[c] ?? c).join("، ")}</td>
                 <td>{a.last_fired_at ? fmtDateTime(new Date(a.last_fired_at).getTime() / 1000, p) : "—"}</td>
                 <td><button className="pill" onClick={() => act(a, a.active ? { paused: !a.paused } : { active: true })} style={{ color: a.active && !a.paused ? "var(--up)" : "var(--muted)" }}>{!a.active ? "تمام‌شده (فعال‌سازی)" : a.paused ? "متوقف (ادامه)" : "فعال"}</button></td>
-                <td style={{ whiteSpace: "nowrap" }}><button className="muted" onClick={() => act(a, { duplicate: true })}>کپی</button> · <button className="muted" onClick={() => { const g = prompt("نام گروه (خالی = بدون گروه):", a.group_name ?? ""); if (g != null) act(a, { group: g }); }}>گروه</button> · <button className="muted" onClick={() => confirm("این هشدار حذف شود؟") && act(a, null)}>حذف</button></td>
+                <td style={{ whiteSpace: "nowrap" }}><button className="muted" onClick={() => act(a, { duplicate: true })}>کپی</button> · <button className="muted" onClick={async () => { const g = await askText("نام گروه", a.group_name ?? "", { empty: true, note: "خالی یعنی بدون گروه" }); if (g != null) act(a, { group: g }); }}>گروه</button> · <button className="muted" onClick={async () => (await askYes("این هشدار حذف شود؟")) && act(a, null)}>حذف</button></td>
               </tr>))}
             {list.data && !shown.length && <tr><td colSpan={8} className="muted">هشداری نیست.</td></tr>}
           </tbody>

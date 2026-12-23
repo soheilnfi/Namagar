@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (limited(`cm:${ip(req)}`, 120, 60_000)) return bad("too many requests", 429);
   const q = req.nextUrl.searchParams; const kind = q.get("kind") || ""; const ref = (q.get("ref") || "").toUpperCase().replace(/^(\d+)$/, "$1");
   const r0 = kind === "article" ? (q.get("ref") || "") : ref;
-  if (!(KINDS as readonly string[]).includes(kind) || !refOk(kind, r0)) return bad("bad request");
+  if (!(KINDS as readonly string[]).includes(kind) || !refOk(kind, r0)) return bad("درخواست نامعتبر است");
   const m = await member(); const after = Number(q.get("after")) || 0;
   const r = await db.query(`SELECT c.id,c.parent_id,c.body,c.likes,c.created_at,c.deleted_at IS NOT NULL AS deleted,u.id AS uid,u.handle,u.display_name,u.verified,
       ${m ? `EXISTS(SELECT 1 FROM likes l WHERE l.user_id=${Number(m.id)} AND l.kind='comment' AND l.ref_id=c.id)` : "false"} AS liked
@@ -69,7 +69,7 @@ export async function DELETE(req: NextRequest) {
 export async function PUT(req: NextRequest) { // like toggle
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const m = await member(); if (!m) return bad("وارد شوید", 401);
-  const id = Number(req.nextUrl.searchParams.get("like")); if (!id) return bad("bad request");
+  const id = Number(req.nextUrl.searchParams.get("like")); if (!id) return bad("درخواست نامعتبر است");
   const ins = await db.query("INSERT INTO likes(user_id,kind,ref_id) SELECT $1,'comment',$2 WHERE EXISTS(SELECT 1 FROM comments WHERE id=$2) ON CONFLICT DO NOTHING RETURNING 1", [m.id, id]);
   if (ins.rowCount) await db.query("UPDATE comments SET likes=likes+1 WHERE id=$1", [id]);
   else { await db.query("DELETE FROM likes WHERE user_id=$1 AND kind='comment' AND ref_id=$2", [m.id, id]); await db.query("UPDATE comments SET likes=greatest(0,likes-1) WHERE id=$1", [id]); }

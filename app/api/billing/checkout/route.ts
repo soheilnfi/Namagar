@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("ابتدا وارد شوید", 401);
   if (limited(`pay:${u.id}`, 30, 3600_000)) return bad("تلاش زیاد؛ بعداً امتحان کنید", 429);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   if (!(await getSetting("billing")).gatewayOpen && !p.data.preview) return bad("خرید اشتراک موقتاً بسته است", 503);
   if (!(await periods()).some((x) => x.months === p.data.months)) return bad("این دوره فروخته نمی‌شود");
   const list = await priceToman(p.data.plan, p.data.months); if (!list) return bad("این طرح فروخته نمی‌شود");

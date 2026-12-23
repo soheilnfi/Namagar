@@ -1,3 +1,4 @@
+import { exchangeWhy } from "@/lib/market/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { watch, breadth, sectors, queueOf, indices, overallIntraday } from "@/lib/tse/server";
 import { guardBulk } from "@/lib/tse/guard";
@@ -18,5 +19,5 @@ export async function GET(req: NextRequest) {
     }));
     const [idx, day] = await Promise.all([indices().catch(() => []), overallIntraday().catch(() => [])]);
     return NextResponse.json({ at: s.at, breadth: breadth(s.rows), sectors: sectors(s.rows), rows, indices: idx, overall: day }, { headers: { "Cache-Control": "private, max-age=15" } });
-  } catch (e) { return bad(`دیده‌بان در دسترس نیست (${(e as Error).message})`, 502); }
+  } catch (e) { return bad(`دیده‌بان در دسترس نیست (${exchangeWhy(e)})`, 502); }
 }

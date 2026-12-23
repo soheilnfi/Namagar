@@ -26,7 +26,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = List.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = List.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   if (p.data.items.some((i) => /^TSE_/i.test(i.symbol))) { await watch().catch(() => null); }
   const items = p.data.items.map((i) => ({ ...i, symbol: i.symbol.toUpperCase() })).filter((i, k, a) => findInstrument(i.symbol) && a.findIndex((x) => x.symbol === i.symbol) === k);
   if (p.data.id) {

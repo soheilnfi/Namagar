@@ -1,4 +1,6 @@
 "use client";
+import { jalaliToGregorian } from "@/lib/tse/jalali";
+import { askText, askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import SymbolIcon from "@/components/SymbolIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -52,6 +54,10 @@ const KEYS: [string, string][] = [["Alt T", "خط روند"], ["Alt H", "خط ا
 type RTrade = { side: "long" | "short"; t: number; price: number; exitT: number; exitPrice: number };
 type Replay = { start: number; idx: number; playing: boolean; speed: number; pos: { side: "long" | "short"; t: number; price: number } | null; trades: RTrade[] };
 
+/** A typed date, Jalali (year below 1700) or Gregorian, Persian digits allowed. */
+const anyDate = (v: string) => { const m = v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/); if (!m) return NaN; const [y, mo, d] = [+m[1], +m[2], +m[3]]; if (mo < 1 || mo > 12 || d < 1 || d > 31) return NaN; return y < 1700 ? +jalaliToGregorian(y, mo, d) : Date.UTC(y, mo - 1, d); };
+const DRAW_TEXT: Record<string, [string, string]> = { text: ["متن روی چارت", "مثلاً سقف سال قبل"], label: ["برچسب قیمت", "خالی بماند، فقط قیمت نوشته می‌شود"], callout: ["حباب متن", "مثلاً شکست مقاومت با حجم بالا"], note: ["یادداشت", "این یادداشت کنار همین نقطه می‌ماند"] };
+const drawText = (init: string, tool: string) => { const [title, placeholder] = DRAW_TEXT[tool] ?? DRAW_TEXT.text; return askText(title, init, { placeholder, max: 200, empty: tool === "label", ok: init ? "ذخیره" : "گذاشتن روی چارت" }); };
 export default function Workspace({ instrument: inst, instruments, user }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -124,7 +130,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       onHover: setHover,
       onDrawingsChange: (d) => { redoRef.current = []; undoRef.current.push(drawingsRef.current); if (undoRef.current.length > 50) undoRef.current.shift(); setDrawings(d); setTool("cursor"); },
       onSelect: setSel,
-      askText: (init) => prompt("متن:", init),
+      askText: drawText,
     });
     engine.current = e;
     if (process.env.NODE_ENV !== "production") (window as unknown as { __chart?: ChartEngine }).__chart = e; // for checks in development
@@ -148,11 +154,11 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   useEffect(() => { engine.current?.setViewOpts({ countdown: vo.countdown, sessions: vo.sessions, grid: vo.grid, priceLine: vo.priceLine, drawingsHidden: allHidden, watermark, fontPx: vo.fontPx ?? 11 }); }, [vo, allHidden, watermark]);
 
   // data: full load, then a live stream (SSE); after a reconnect, refetch to fill the gap. Replay ignores live bars.
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState(false); const reloadRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     let dead = false, ready = false; setErr(null); setLive(false); setReplay(null);
     const enc = encodeURIComponent(inst.symbol);
-    let source = "", reloadAt = 0; const base = (x: string) => x.replace(" (آرشیو)", "");
+    let source = "", reloadAt = 0, retry: ReturnType<typeof setTimeout> | undefined; const base = (x: string) => x.replace(" (آرشیو)", "");
     const load = async (full: boolean, keepView = false) => {
       try {
         const r = await fetch(`/api/candles?symbol=${enc}&tf=${tf}&limit=${full ? 1000 : 5}`);
@@ -161,10 +167,14 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
         if (full) { fullRef.current = j.candles; ready = true; source = j.source; if (!replayRef.current) engine.current?.setData(j.candles, TF_SECONDS[tf], keepView); setSeries(j); if (pendingRange.current) { engine.current?.showSince(pendingRange.current.since); pendingRange.current = null; } }
         else if (!replayRef.current) for (const c of j.candles) engine.current?.update(c);
         setErr(null);
-      } catch (e) { if (!dead) setErr((e as Error).message); }
+      } catch (e) {
+        if (dead) return; const x = e as Error; setErr(!navigator.onLine ? "اینترنت شما قطع است." : x.name === "TypeError" || x.name === "SyntaxError" ? "ارتباط با سرور نماگر برقرار نشد." : x.message);
+        // never leave another symbol's candles under this one's name; keep trying until the first load works
+        if (full && !ready) { fullRef.current = []; setSeries(null); engine.current?.setData([], TF_SECONDS[tf]); clearTimeout(retry); retry = setTimeout(() => load(true), 30_000); }
+      }
     };
-    load(true);
-    if (formula) return () => { dead = true; };
+    load(true); reloadRef.current = () => { setErr(null); return load(true); };
+    if (formula) return () => { dead = true; clearTimeout(retry); };
     const es = new EventSource(`/api/stream?symbol=${enc}&tf=${tf}`);
     let dropped = false;
     es.addEventListener("bar", (m) => {
@@ -182,7 +192,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
     es.addEventListener("status", (m) => setLive(JSON.parse((m as MessageEvent).data).live));
     es.onopen = () => { if (dropped) { dropped = false; load(false); } };
     es.onerror = () => { dropped = true; setLive(false); };
-    return () => { dead = true; es.close(); };
+    return () => { dead = true; clearTimeout(retry); es.close(); };
   }, [inst.symbol, tf, formula]);
 
   // compared symbols. One without this timeframe (stocks, gold) is drawn from its daily closes, each shown from the
@@ -379,7 +389,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const share = async () => {
     const r = await send("/api/chart/share", { symbol: inst.symbol, tf, type, overlays: ovs, studies: sts.filter((s) => byId.has(s.kind)), drawings }, "POST");
     const j = await r.json(); if (!r.ok) return flash(j.error ?? "خطا");
-    const url = location.origin + j.url; try { await navigator.clipboard.writeText(url); flash("لینک چارت کپی شد"); } catch { prompt("لینک چارت:", url); }
+    const url = location.origin + j.url; try { await navigator.clipboard.writeText(url); flash("لینک چارت کپی شد"); } catch { await askText("لینک چارت", url, { copy: true }); }
   };
   const snapshot = () => { const u = engine.current?.snapshot(); if (!u) return; const a = document.createElement("a"); a.href = u; a.download = `${inst.symbol.replace(/[^A-Z0-9_]/gi, "_")}-${tf}.png`; a.click(); };
   const undo = () => { const prev = undoRef.current.pop(); if (prev) { redoRef.current.push(drawingsRef.current); setDrawings(prev); } };
@@ -387,7 +397,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   // edits from the object tree go through the same history
   const curSettings = () => ({ tf: tfPref, type, overlays: ovs, studies: sts.filter((s) => s.kind !== "script"), logScale, scaleMode, volumeProfile: vp, box });
   const saveLayout = async () => {
-    const name = prompt("نام این چیدمان:", layouts[0]?.name ?? ""); if (!name?.trim()) return;
+    const name = await askText("نام این چیدمان:", layouts[0]?.name ?? ""); if (!name?.trim()) return;
     const r = await send("/api/chart/saved", { kind: "layout", name: name.trim().slice(0, 40), data: { symbol: inst.symbol, settings: curSettings() } });
     if (r.ok) { setLayouts(await r.json()); flash("چیدمان ذخیره شد"); } else flash((await r.json().catch(() => ({}))).error ?? "ذخیره نشد");
   };
@@ -400,7 +410,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   };
   const deleteLayout = async (name: string) => { const r = await fetch(`/api/chart/saved?kind=layout&name=${encodeURIComponent(name)}`, { method: "DELETE" }); if (r.ok) setLayouts(await r.json()); };
   const saveStyle = async (def: boolean) => {
-    if (!sel) return; const name = prompt("نام قالب:", `${ALL_TOOLS.find((t) => t.id === sel.tool)?.fa ?? sel.tool} ${styles.filter((x) => x.data.tool === sel.tool).length + 1}`); if (!name?.trim()) return;
+    if (!sel) return; const name = await askText("نام قالب:", `${ALL_TOOLS.find((t) => t.id === sel.tool)?.fa ?? sel.tool} ${styles.filter((x) => x.data.tool === sel.tool).length + 1}`); if (!name?.trim()) return;
     const r = await send("/api/chart/saved", { kind: "drawstyle", name: name.trim().slice(0, 40), data: { tool: sel.tool, color: sel.color, dash: sel.dash, width: sel.width, def: def || undefined } });
     if (r.ok) { setStyles(await r.json()); flash("قالب ذخیره شد"); } else flash((await r.json().catch(() => ({}))).error ?? "ذخیره نشد");
   };
@@ -408,7 +418,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const applyStyle = (d: DS) => { const patch = { color: d.color, dash: d.dash, width: d.width }; engine.current?.updateSelected(patch); if (sel) setSel({ ...sel, ...patch }); setMenu(null); };
   useEffect(() => { if (engine.current) engine.current.toolStyle = Object.fromEntries(styles.filter((x) => x.data.def).map((x) => [x.data.tool, { color: x.data.color, dash: x.data.dash, width: x.data.width }])); }, [styles]);
   const editDrawings = (d: Drawing[]) => { redoRef.current = []; undoRef.current.push(drawingsRef.current); setDrawings(d); };
-  const goToDate = () => { const v = prompt("رفتن به تاریخ (میلادی، مثل 2025-03-21):", ""); if (!v) return; const t = Date.parse(v.trim()); if (Number.isNaN(t)) return flash("تاریخ نامعتبر است"); engine.current?.goTo(t / 1000); };
+  const goToDate = async () => { const v = await askText("رفتن به تاریخ", "", { placeholder: "1404-01-15", note: "شمسی یا میلادی، مثلاً 2025-03-21", ltr: true, ok: "برو" }); if (!v) return; const t = anyDate(v); if (Number.isNaN(t)) return flash("تاریخ نامعتبر است"); engine.current?.goTo(t / 1000); };
 
   // keyboard: typing opens symbol search (TradingView habit); Alt+key picks a drawing tool
   useEffect(() => {
@@ -553,7 +563,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           <button className="tool" title="دوباره (Ctrl+Shift+Z)" onClick={redo}><Icon n="redo" /></button>
           <button className={`tool ${allHidden ? "on" : ""}`} title={allHidden ? "نمایش رسم‌ها" : "پنهان کردن همه‌ی رسم‌ها"} onClick={() => setAllHidden(!allHidden)}><Icon n={allHidden ? "eyeoff" : "eye"} /></button>
           <button className={`tool ${drawings.length && drawings.every((d) => d.locked) ? "on" : ""}`} title="قفل همه‌ی رسم‌ها" onClick={() => { const all = drawings.length > 0 && drawings.every((d) => d.locked); editDrawings(drawings.map((d) => ({ ...d, locked: !all }))); }}><Icon n="lockall" /></button>
-          <button className="tool" title="پاک‌کردن همه‌ی رسم‌ها" onClick={() => { if (drawings.length && confirm("همه‌ی رسم‌های این نماد پاک شود؟")) engine.current?.clearDrawings(); }}><Icon n="trash" /></button>
+          <button className="tool" title="پاک‌کردن همه‌ی رسم‌ها" onClick={async () => { if (drawings.length && (await askYes("همه‌ی رسم‌های این نماد پاک شود؟"))) engine.current?.clearDrawings(); }}><Icon n="trash" /></button>
         </nav>
 
         <main className="chartwrap">
@@ -596,15 +606,17 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
               return <div key={c.symbol} className="leg-row" style={{ color: c.color }}><span>{ci?.market === "stock" ? ci.nameFa.split(" — ")[0] : <span className="ltr">{ticker(c.symbol, c.nameFa)}</span>}{st === "daily" && <em className="leg-tag" title="این نماد در این تایم‌فریم دیتا ندارد؛ قیمت پایانی روزانه‌اش کشیده شده است.">روزانه</em>}</span>
                 {!st ? <span className="muted">در حال بارگذاری…</span> : st === "error" ? <span className="down" dir="rtl">دیتا دریافت نشد</span> : pct != null && <span className="ltr">{fmtPct(pct, prefs)}</span>}
                 <span className="leg-act"><button title="حذف مقایسه" onClick={() => removeCompare(c.symbol)}><Icon n="close" size={13} /></button></span></div>; })}
-            {err && <div className="down" dir="rtl">دیتای این نماد الان در دسترس نیست. {series ? "آخرین دیتای دریافتی نمایش داده می‌شود." : ""} <span className="muted">({err})</span></div>}
+            {err && series && <div className="down" dir="rtl">به‌روز نمی‌شود؛ آخرین دیتای دریافتی نمایش داده می‌شود. <span className="muted">{err}</span></div>}
           </div>
+          {err && !series && <div className="ch-err" dir="rtl" role="alert"><span className="ch-err-i"><Icon n="line" size={26} /></span><b>دیتای {ticker(inst.symbol, inst.nameFa)} در دسترس نیست</b><p>{err}</p>
+            <button className="btn primary-b" onClick={() => void reloadRef.current()}>تلاش دوباره</button><small>هر ۳۰ ثانیه هم خودکار امتحان می‌شود.</small></div>}
 
           {sel && (
             <div className="drawbar" dir="rtl" onClick={(e) => e.stopPropagation()}>
               {DRAW_COLORS.map((c) => <button key={c} className="sw" style={{ background: c }} title={c} onClick={() => { engine.current?.updateSelected({ color: c }); setSel({ ...sel, color: c }); }} />)}
               <button className={`tb-btn ${sel.dash ? "on" : ""}`} title="خط‌چین" onClick={() => { engine.current?.updateSelected({ dash: !sel.dash }); setSel({ ...sel, dash: !sel.dash }); }}>┄</button>
               <button className={`tb-btn ${sel.locked ? "on" : ""}`} title="قفل" onClick={() => { engine.current?.updateSelected({ locked: !sel.locked }); setSel({ ...sel, locked: !sel.locked }); }}><Icon n="lock" size={14} /></button>
-              {(sel.tool === "text" || sel.tool === "label") && <button className="tb-btn" title="ویرایش متن" onClick={() => { const t = prompt("متن:", sel.text ?? ""); if (t != null) { engine.current?.updateSelected({ text: t.slice(0, 200) }); setSel({ ...sel, text: t }); } }}>Aa</button>}
+              {(sel.tool === "text" || sel.tool === "label") && <button className="tb-btn" title="ویرایش متن" onClick={async () => { const t = await drawText(sel.text ?? "", sel.tool); if (t != null) { engine.current?.updateSelected({ text: t.slice(0, 200) }); setSel({ ...sel, text: t }); } }}>Aa</button>}
               {(sel.tool === "hline" || sel.tool === "hray") && user && <a className="tb-btn" title="سفارش محدود در قیمت این خط" href={`/trade?symbol=${encodeURIComponent(inst.symbol)}&price=${sel.a.p}`}>سفارش</a>}
               {(sel.tool === "hline" || sel.tool === "hray") && <button className="tb-btn" title="هشدار روی این خط" onClick={() => openAlert({ kind: "cross_above", value: sel.a.p })}><Icon n="bell" size={14} /></button>}
               {(sel.tool === "trend" || sel.tool === "ray" || sel.tool === "extended") && <button className="tb-btn" title="هشدار برخورد قیمت با این خط" onClick={() => openAlert({ kind: "line", params: { a: sel.a, b: sel.b } })}><Icon n="bell" size={14} /></button>}

@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartEngine, DARK, LIGHT, OVERLAY_COLORS, type ChartType } from "@/lib/chart/engine";
@@ -40,7 +41,7 @@ export default function MultiChart({ instruments, loggedIn }: { instruments: Ins
   const activeRef = useRef(active); activeRef.current = active;
   const onRange = useCallback((from: number, a: number, b: number) => { if (!L.sync.time || from !== activeRef.current) return; engines.current.forEach((e, k) => { if (k !== from) e?.setTimeRange(a, b); }); }, [L.sync.time]);
   const onCross = useCallback((from: number, t: number | null) => { if (!L.sync.cross) return; engines.current.forEach((e, k) => { if (k !== from) e?.setCrosshairTime(t); }); }, [L.sync.cross]);
-  const saveAs = async () => { const name = prompt("نام این چیدمان:"); if (!name?.trim()) return; const r = await fetch("/api/chart/multi", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim(), data: { ...L, cells } }) }); if (r.ok) setSaved(await fetch("/api/chart/multi").then((x) => x.json())); };
+  const saveAs = async () => { const name = await askText("نام این چیدمان:"); if (!name?.trim()) return; const r = await fetch("/api/chart/multi", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim(), data: { ...L, cells } }) }); if (r.ok) setSaved(await fetch("/api/chart/multi").then((x) => x.json())); };
 
   return (
     <div className="multi">

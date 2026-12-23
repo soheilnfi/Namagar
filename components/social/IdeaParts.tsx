@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -89,7 +90,7 @@ export function Comments({ kind, refId, loggedIn, canModerate = false, title = "
       {!c.deleted && <div className="cmt-acts">
         <button className={c.liked ? "on" : ""} disabled={!loggedIn} onClick={() => fetch(`/api/comments?like=${c.id}`, { method: "PUT" }).then(load)}><Icon n="heart" size={13} /> {c.likes || ""}</button>
         {loggedIn && !nested && <button onClick={() => setReply(c)}>پاسخ</button>}
-        {(c.mine || canModerate) && <button onClick={() => confirm("نظر حذف شود؟") && fetch(`/api/comments?id=${c.id}`, { method: "DELETE" }).then(load)}>حذف</button>}
+        {(c.mine || canModerate) && <button onClick={async () => (await askYes("نظر حذف شود؟")) && fetch(`/api/comments?id=${c.id}`, { method: "DELETE" }).then(load)}>حذف</button>}
         {loggedIn && !c.mine && <ReportBtn kind="comment" refId={String(c.id)} />}
       </div>}
       {!nested && kids(c.id).map((k) => one(k, true))}

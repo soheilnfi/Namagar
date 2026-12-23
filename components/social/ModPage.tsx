@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Link from "next/link";
 import { useState } from "react";
 import { useJson, usePrefs } from "@/lib/client/usePrefs";
@@ -46,7 +47,7 @@ export default function ModPage() {
               {x.kind !== "user" && (x.item?.hidden ? <button className="btn" onClick={() => act(x, "unhide")}>نمایش دوباره</button> : <button className="btn" style={{ background: "var(--down)", color: "#fff" }} onClick={() => act(x, "hide")}>پنهان کردن</button>)}
               <button className="btn" onClick={() => act(user(x), "mute", { days: 3 })}>بستن انتشار ۳ روز</button>
               <button className="btn" onClick={() => act(user(x), "mute", { days: 30 })}>۳۰ روز</button>
-              <button className="btn" onClick={() => confirm("کاربر برای همیشه از انتشار منع شود؟") && act(user(x), "ban")}>منع دائم</button>
+              <button className="btn" onClick={async () => (await askYes("کاربر برای همیشه از انتشار منع شود؟")) && act(user(x), "ban")}>منع دائم</button>
               {d.data!.admin && x.kind === "user" && <button className="btn" onClick={() => act(x, "verify")}>تأیید هویت</button>}
               <button className="btn" onClick={() => act(x, "dismiss")}>رد گزارش</button>
             </div>

@@ -1,4 +1,5 @@
 "use client";
+import { askYes } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { useEffect, useState } from "react";
 import RichText from "@/components/social/RichText";
@@ -46,7 +47,7 @@ export function Pages() {
       <table className="tbl"><thead><tr><th>نشانی</th><th>عنوان</th><th>وضعیت</th><th>پانویس</th><th>آخرین ویرایش</th><th /></tr></thead><tbody>
         {data?.rows.map((p) => <tr key={p.slug}><td dir="ltr"><a href={`/p/${p.slug}`} target="_blank">/p/{p.slug}</a></td><td>{p.title}</td><td>{p.published ? "منتشرشده" : "پیش‌نویس"}</td><td>{p.in_footer ? "✓" : ""}</td><td>{when(p.updated_at)} {p.editor && `· ${p.editor}`}</td>
           <td><button className="btn sm" onClick={() => setE({ slug: p.slug, title: p.title, body: p.body, published: p.published, inFooter: p.in_footer, position: p.position, isNew: false })}>ویرایش</button>
-            <button className="btn sm" onClick={() => confirm("حذف شود؟") && act("/api/admin/pages", { act: "delete", slug: p.slug }, "حذف شد", reload)}>حذف</button></td></tr>)}
+            <button className="btn sm" onClick={async () => (await askYes("حذف شود؟")) && act("/api/admin/pages", { act: "delete", slug: p.slug }, "حذف شد", reload)}>حذف</button></td></tr>)}
       </tbody></table>
       {data && <div className="row" style={{ marginTop: 8 }}><span className="muted">صفحه‌های رایج:</span>{TEMPLATES.filter(([s]) => !data.rows.some((r) => r.slug === s)).map(([s, t]) => <button key={s} className="btn sm" onClick={() => setE({ slug: s, title: t, body: "", published: false, inFooter: true, position: data.rows.length, isNew: true })}>{t}</button>)}</div>}
     </Section>
@@ -82,7 +83,7 @@ export function Faqs() {
         <div className="row"><button className="btn sm primary" onClick={async () => { if (await act("/api/admin/faq", { act: "save", ...e }, "ذخیره شد", reload)) setE(null); }}>ذخیره</button><button className="btn sm" onClick={() => setE(null)}>انصراف</button></div>
       </div>}
       {cats.map((c) => <div key={c}><h4>{c}</h4><table className="tbl"><tbody>{data!.rows.filter((r) => r.category === c).map((r) => <tr key={r.id} className={r.published ? "" : "muted"}><td>{fa(r.position)}</td><td>{r.q}</td>
-        <td><button className="btn sm" onClick={() => setE(r)}>ویرایش</button><button className="btn sm" onClick={() => confirm("حذف شود؟") && act("/api/admin/faq", { act: "delete", id: r.id }, "حذف شد", reload)}>حذف</button></td></tr>)}</tbody></table></div>)}
+        <td><button className="btn sm" onClick={() => setE(r)}>ویرایش</button><button className="btn sm" onClick={async () => (await askYes("حذف شود؟")) && act("/api/admin/faq", { act: "delete", id: r.id }, "حذف شد", reload)}>حذف</button></td></tr>)}</tbody></table></div>)}
       {data && !data.rows.length && <p className="muted">هنوز پرسشی ثبت نشده. پرسش‌های منتشرشده در صفحه‌ی <a href="/support">پشتیبانی</a> نمایش داده می‌شوند.</p>}
     </Section>
   );

@@ -12,7 +12,7 @@ type Ev = { t: number; kind: "dividend" | "capital" | "codal" | "buy" | "sell"; 
 const toFa = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 export async function GET(req: NextRequest) {
   const symbol = (req.nextUrl.searchParams.get("symbol") || "").toUpperCase();
-  const inst = findInstrument(symbol); if (!inst) return NextResponse.json({ error: "unknown symbol" }, { status: 400 });
+  const inst = findInstrument(symbol); if (!inst) return NextResponse.json({ error: "این نماد پیدا نشد" }, { status: 400 });
   const out: Ev[] = [];
   const code = tseCode(symbol);
   if (code) {

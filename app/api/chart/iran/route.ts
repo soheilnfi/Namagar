@@ -1,3 +1,4 @@
+import { exchangeWhy } from "@/lib/market/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { tseCode } from "@/lib/market/instruments";
 import { clientHistory } from "@/lib/tse/server";
@@ -19,5 +20,5 @@ export async function GET(req: NextRequest) {
       iran_power: { t: rows.map((r) => r.t), lines: [{ key: "قدرت خریدار حقیقی", values: rows.map((r) => r.power), color: "#26a69a" }], levels: [1] },
       iran_flow: { t: rows.map((r) => r.t), lines: [{ key: "ورود پول حقیقی (میلیارد تومان)", values: rows.map((r) => r.flow), hist: true }, { key: "تجمعی", values: cumFlow, color: "#ff9800" }], levels: [0] },
     }, { headers: { "Cache-Control": "public, max-age=600" } });
-  } catch (e) { return NextResponse.json({ error: (e as Error).message }, { status: 502 }); }
+  } catch (e) { return NextResponse.json({ error: exchangeWhy(e) }, { status: 502 }); }
 }

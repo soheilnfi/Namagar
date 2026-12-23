@@ -1,4 +1,5 @@
 "use client";
+import { askYes, tell } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
 import { Icon } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -52,7 +53,7 @@ export default function TradePage() {
     <div className="trade">
       <div className="page-head">
         <div><h1 className="page-title">معامله</h1><p className="page-sub">اتصال به صرافی و کارگزار، سفارش با کنترل ریسک، سفارش‌های شرطی و معاملات خودکار. نماگر هرگز برداشت انجام نمی‌دهد و هیچ خروجی آن توصیه‌ی خرید و فروش نیست.</p></div>
-        {st.configured && !st.error && <button className="btn danger" onClick={() => confirm("همه‌ی سفارش‌های باز و شرطی لغو و معاملات خودکار متوقف شود؟") && act(() => call("kill"), "توقف اضطراری انجام شد")}>■ توقف اضطراری</button>}
+        {st.configured && !st.error && <button className="btn danger" onClick={async () => (await askYes("همه‌ی سفارش‌های باز و شرطی لغو و معاملات خودکار متوقف شود؟")) && act(() => call("kill"), "توقف اضطراری انجام شد")}>■ توقف اضطراری</button>}
       </div>
       {msg && <div className={msg.ok ? "note ok" : "note err"} role="status">{msg.text}</div>}
       {!st.configured && <div className="panel"><h3>سرویس معاملات فعال نیست</h3><p className="muted">معامله از یک سرویس جداگانه انجام می‌شود که کلیدهای صرافی را فقط خودش نگه می‌دارد. برای راه‌اندازی، TRADE_SERVICE_TOKEN و TRADE_MASTER_KEY را تنظیم و <code>npm run trade-service</code> را اجرا کنید.</p></div>}
@@ -125,7 +126,7 @@ function Security({ st, onChange, flash }: { st: State; onChange: () => void; fl
         <p>در برنامه‌ی Authenticator (Google Authenticator، Microsoft Authenticator، Aegis، …) گزینه‌ی «وارد کردن کلید» را بزنید و این کلید را وارد کنید:</p>
         <code className="secret" dir="ltr">{enroll.secret.match(/.{1,4}/g)?.join(" ")}</code>
         <details><summary className="muted">پیوند otpauth</summary><code dir="ltr" style={{ wordBreak: "break-all" }}>{enroll.uri}</code></details>
-        <form className="row" onSubmit={async (e) => { e.preventDefault(); try { const j = await post("/api/auth/totp", { act: "confirm", code }); setEnroll(null); setCode(""); flash(true, "ورود دومرحله‌ای فعال شد"); if (j.backupCodes) alert("کدهای پشتیبان (هر کدام یک بار) — اگر گوشی در دسترس نبود با این‌ها وارد می‌شوید. جایی امن نگه دارید:\n\n" + j.backupCodes.join("\n")); onChange(); } catch (er) { flash(false, (er as Error).message); } }}>
+        <form className="row" onSubmit={async (e) => { e.preventDefault(); try { const j = await post("/api/auth/totp", { act: "confirm", code }); setEnroll(null); setCode(""); flash(true, "ورود دومرحله‌ای فعال شد"); if (j.backupCodes) await tell("کدهای پشتیبان (هر کدام یک بار) — اگر گوشی در دسترس نبود با این‌ها وارد می‌شوید. جایی امن نگه دارید:\n\n" + j.backupCodes.join("\n")); onChange(); } catch (er) { flash(false, (er as Error).message); } }}>
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="کد ۶ رقمی" inputMode="numeric" dir="ltr" maxLength={6} required /><button className="btn primary">تأیید و فعال‌سازی</button>
         </form>
       </div> : <div className="row"><p className="muted" style={{ flex: 1 }}>برای معامله، ورود دومرحله‌ای لازم است. با فعال شدن آن، ورود به حساب هم کد می‌خواهد.</p><button className="btn primary" onClick={async () => { try { setEnroll(await post("/api/auth/totp", { act: "start" })); } catch (e) { flash(false, (e as Error).message); } }}>فعال‌سازی ورود دومرحله‌ای</button></div>)
@@ -167,7 +168,7 @@ function ConnectionView({ conn, adapter, settings, session, act, flash, reload }
   return (
     <section className="panel">
       <div className="panel-head"><h3>{conn.label}</h3><span className="muted">{adapter.name}</span><span style={{ flex: 1 }} />
-        {session && <button className="btn sm" onClick={() => confirm("اتصال حذف و کلید آن نابود شود؟ سفارش‌های باز این اتصال لغو می‌شود.") && act(() => call("disconnect", { id: conn.id }), "اتصال حذف شد").then(reload)}>حذف اتصال</button>}
+        {session && <button className="btn sm" onClick={async () => (await askYes("اتصال حذف و کلید آن نابود شود؟ سفارش‌های باز این اتصال لغو می‌شود.")) && act(() => call("disconnect", { id: conn.id }), "اتصال حذف شد").then(reload)}>حذف اتصال</button>}
       </div>
       <div className="trade-grid">
         <div>
@@ -281,7 +282,7 @@ function Algos({ connections, adapters, session, act }: { connections: ConnRow[]
           <td>{a.name}</td><td>{a.label}</td><td dir="ltr">{a.symbol}</td><td>{a.tf}</td><td>{fmt(a.qty)}</td><td>{fmt(a.position)}</td><td>{a.last_signal ?? "—"}</td>
           <td title={a.last_error ?? ""} className={a.last_error ? "neg" : ""}>{STATUS_FA[a.status]}{a.last_error ? " ⓘ" : ""}</td>
           <td className="row">{session && <>{a.status === "active" ? <button className="btn sm" onClick={() => run(() => call("algo", { act: "status", id: a.id, status: "paused" }), "متوقف شد")}>توقف</button> : <button className="btn sm" onClick={() => run(() => call("algo", { act: "status", id: a.id, status: "active" }), "فعال شد")}>ادامه</button>}
-            <button className="btn sm" onClick={() => confirm("الگوریتم پایان یابد؟ (موقعیت باز بسته نمی‌شود)") && run(() => call("algo", { act: "status", id: a.id, status: "stopped" }), "پایان یافت")}>پایان</button></>}</td>
+            <button className="btn sm" onClick={async () => (await askYes("الگوریتم پایان یابد؟ (موقعیت باز بسته نمی‌شود)")) && run(() => call("algo", { act: "status", id: a.id, status: "stopped" }), "پایان یافت")}>پایان</button></>}</td>
         </tr>) : <tr><td colSpan={9} className="muted">الگوریتمی ندارید</td></tr>}</tbody></table>
       {session && tradeConns.length > 0 && <form className="algo-form" onSubmit={(e) => {
         e.preventDefault(); const f = new FormData(e.currentTarget);

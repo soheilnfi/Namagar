@@ -23,10 +23,10 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
-  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("bad request");
+  const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
   let key: string, data: unknown;
   if ("settings" in p.data) { key = "*"; data = p.data.settings; }
-  else { const i = findInstrument(p.data.symbol); if (!i) return bad("unknown symbol"); key = i.symbol; data = { drawings: p.data.drawings }; }
+  else { const i = findInstrument(p.data.symbol); if (!i) return bad("این نماد پیدا نشد"); key = i.symbol; data = { drawings: p.data.drawings }; }
   await db.query(
     "INSERT INTO chart_layouts(user_id,symbol,data) VALUES($1,$2,$3) ON CONFLICT (user_id,symbol) DO UPDATE SET data=EXCLUDED.data, updated_at=now()",
     [u.id, key, JSON.stringify(data)]);
