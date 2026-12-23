@@ -36,7 +36,7 @@ export default function MarketPulse({ b, sectors, changes, p }: { b: B; sectors:
         <div className="mp-legend"><span><i style={{ background: UP }} />مثبت <b className="up">{fmtInt(b.up, p)}</b></span><span><i style={{ background: FLAT }} />بی‌تغییر <b>{fmtInt(flat, p)}</b></span><span><i style={{ background: DOWN }} />منفی <b className="down">{fmtInt(b.down, p)}</b></span></div>
       </div>
       <svg className="mp-hist" viewBox="0 0 120 30" preserveAspectRatio="none" aria-label="توزیع درصد تغییر پایانی">
-        {bins.map((x, i) => { const h = (x.n / maxBin) * 28; return <rect key={i} x={i * 10 + 1} y={30 - h} width={8} height={h} rx={1.5} fill={x.lo < 0 ? DOWN : UP} opacity={0.35 + 0.65 * (x.n / maxBin)}><title>{`${x.lo}٪ تا ${x.lo + 1}٪: ${x.n} نماد`}</title></rect>; })}
+        {bins.map((x, i) => { const h = (x.n / maxBin) * 28; return <rect key={i} x={i * 10 + 1} y={30 - h} width={8} height={h} rx={1.5} fill={x.lo < 0 ? DOWN : UP} opacity={0.35 + 0.65 * (x.n / maxBin)} data-tip={`${x.lo}٪ تا ${x.lo + 1}٪: ${x.n} نماد`} />; })}
       </svg>
       <div className="mp-axis" dir="ltr"><span>−6%</span><span>0</span><span>+6%</span></div>
     </div>

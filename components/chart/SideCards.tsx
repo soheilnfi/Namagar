@@ -1,6 +1,7 @@
 "use client";
 // Chart page side column: the symbol card (price, change, latest headline), performance tiles and the
 // technicals gauge, all from daily candles. Stacked cards, like the rest of the site.
+import { Icon } from "@/components/icons";
 import { useEffect, useMemo, useState } from "react";
 import SymbolIcon from "@/components/SymbolIcon";
 import { Gauge } from "@/components/symbols/SymbolParts";
@@ -31,7 +32,7 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
   return <>
     <section className="scd sc-sym">
       <div className="scd-sym-h">{!formula && <SymbolIcon symbol={inst.symbol} name={inst.nameFa} market={inst.market} size={26} />}<b className="ltr">{inst.symbol.replace(/^TSE_/, "")}</b>
-        {!formula && <a className="scd-link" href={`/symbols/${encodeURIComponent(inst.symbol)}`} title="صفحه‌ی نماد">↗</a>}</div>
+        {!formula && <a className="scd-link" href={`/symbols/${encodeURIComponent(inst.symbol)}`} title="صفحه‌ی نماد"><Icon n="sympage" size={17} /></a>}</div>
       <div className="scd-name">{inst.nameFa}</div>
       <div className="scd-meta">{MARKET_FA[inst.market] ?? inst.market} · {inst.quote === "IRT" ? "تومان" : inst.quote}</div>
       <div className="scd-price"><b className="ltr">{price != null ? fmt(price) : "…"}</b><span>{inst.quote === "IRT" ? "تومان" : inst.quote}</span></div>
