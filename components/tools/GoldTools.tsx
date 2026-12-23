@@ -23,8 +23,8 @@ export default function GoldTools() {
       {data && (
         <>
           <div className="grid g4" style={{ marginBottom: 16 }}>
-            <div className="panel stat"><div className="k">انس طلا (دلار)</div><div className="v num" style={{ textAlign: "start" }}>{N(data.ounce.last, 2)}</div><div className="note">منبع: {data.ounce.source}</div></div>
-            <div className="panel stat"><div className="k">دلار آزاد (تومان)</div><div className="v num" style={{ textAlign: "start" }}>{N(data.usd.last)}</div><div className="note">منبع: {data.usd.source} · پایان‌روز</div></div>
+            <div className="panel stat"><div className="k">انس طلا (دلار)</div><div className="v num" style={{ textAlign: "start" }}>{N(data.ounce.last, 2)}</div></div>
+            <div className="panel stat"><div className="k">دلار آزاد (تومان)</div><div className="v num" style={{ textAlign: "start" }}>{N(data.usd.last)}</div><div className="note">پایان‌روز</div></div>
             {data.ratios.map((r) => <div key={r.id} className="panel stat"><div className="k">{r.fa}</div><div className="v num" style={{ textAlign: "start" }}>{N(r.value, 2)}</div></div>)}
           </div>
           <div className="panel scroll-x" style={{ marginBottom: 16 }}>

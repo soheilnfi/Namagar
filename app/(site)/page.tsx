@@ -15,7 +15,7 @@ import { findInstrument } from "@/lib/market/instruments";
 
 export const dynamic = "force-dynamic";
 const TICKER = ["USDTIRT", "USDIRT", "GERAM18", "SEKKEH", "XAUUSD", "BTCUSDT", "ETHUSDT", "EURIRT"];
-const SOURCES = ["بورس تهران (TSETMC)", "کدال", "فرابورس", "Binance", "نوبیتکس", "والکس", "TGJU", "بازار طلا و سکه"];
+const COVERED = ["بورس تهران", "فرابورس", "کدال", "صندوق‌ها", "اختیار معامله", "رمزارز", "طلا و سکه", "دلار و ارزها"];
 const f = (n: number, d = 0) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
 
 function Spark({ c, w = 260, h = 70 }: { c: number[]; w?: number; h?: number }) {
@@ -44,8 +44,7 @@ export default async function Home() {
       <div className="st-wrap st-hero-in">
         <div className="st-hero-txt">
           <h1 className="st-h1" data-reveal><span>همه‌ی بازارها، یک نما.</span><span className="dim">تصمیم بهتر، سریع‌تر.</span></h1>
-          <div className="st-rule" data-reveal />
-          <p className="st-lead" data-reveal>{name} بورس تهران، طلا و سکه، ارز و رمزارز را <b>در یک‌جا</b> می‌آورد: چارت حرفه‌ای، تابلوخوانی، فیلتر، هشدار، پرتفوی و بک‌تست — فارسی، دقیق و با منبع روشن برای هر عدد.</p>
+          <p className="st-lead" data-reveal>{name} بورس تهران، طلا و سکه، ارز و رمزارز را <b>در یک‌جا</b> می‌آورد: چارت حرفه‌ای، تابلوخوانی، فیلتر، هشدار، پرتفوی و بک‌تست — فارسی، دقیق و با زمان روشن برای هر عدد.</p>
           <div className="st-ctas" data-reveal><Link className="st-btn ghost" href="/chart/BTCUSDT">دیدن چارت</Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
         </div>
       </div>
@@ -53,8 +52,8 @@ export default async function Home() {
 
     {/* sources marquee */}
     <section className="st-band dark st-logos" data-tone="dark">
-      <p className="st-muted st-center" data-reveal>دیتا از منابع رسمی و صرافی‌های معتبر، با زمان و منبع کنار هر عدد</p>
-      <div className="st-marquee" aria-label="منابع دیتا"><div>{[...SOURCES, ...SOURCES].map((s, i) => <span key={i}>{s}</span>)}</div></div>
+      <p className="st-muted st-center" data-reveal>همه‌ی بازارها در یک‌جا، با زمان به‌روزرسانی</p>
+      <div className="st-marquee" aria-label="بازارها"><div>{[...COVERED, ...COVERED].map((s, i) => <span key={i}>{s}</span>)}</div></div>
       {qs.length > 0 && <div className="st-wrap st-ticker" data-reveal>{qs.map((q) => <Link key={q.s} href={`/symbols/${q.s}`} className="st-tick">
         <SymbolIcon symbol={q.s} name={q.fa} market={q.market} size={28} /><span><b>{q.fa}</b><span dir="ltr">{f(q.last, q.last < 100 ? 2 : q.dec)} <i className={q.ch >= 0 ? "up" : "down"}>{q.ch >= 0 ? "+" : ""}{f(q.ch, 2)}٪</i></span></span></Link>)}</div>}
       <div className="st-ctas st-center" data-reveal><Link className="st-btn ghost" href="/market">دیده‌بان بازار ←</Link><Link className="st-btn solid" href={primary.href}>{primary.fa}</Link></div>
@@ -99,7 +98,7 @@ export default async function Home() {
         <div data-reveal>
           <div className="st-eyebrow">برای بازار ایران ساخته شده</div>
           <h2 className="st-h2"><span>صف، حقیقی و حقوقی، حباب سکه —</span><span className="dim">همان چیزی که بازار ایران لازم دارد.</span></h2>
-          <p className="st-p">ساعت معاملات بورس، دامنه‌ی نوسان، تعطیلات رسمی، کارمزد کارگزاری و تاریخ شمسی همه در محاسبات هست. قیمت‌های بازار آزاد با منبع و زمان دقیق نمایش داده می‌شوند.</p>
+          <p className="st-p">ساعت معاملات بورس، دامنه‌ی نوسان، تعطیلات رسمی، کارمزد کارگزاری و تاریخ شمسی همه در محاسبات هست. قیمت‌های بازار آزاد با زمان دقیق نمایش داده می‌شوند.</p>
           <div className="st-ctas"><Link className="st-btn dark" href="/market">دیده‌بان بورس</Link><Link className="st-btn ghost-d" href="/symbols/SEKKEH">صفحه‌ی سکه</Link></div>
         </div>
         <div className="st-tiles" data-reveal>{[["FOOLAD", "بورس و فرابورس", "/market"], ["SEKKEH", "طلا و سکه", "/symbols/SEKKEH"], ["USDIRT", "دلار و ارز", "/symbols/USDIRT"], ["BTCUSDT", "رمزارز", "/symbols/BTCUSDT"], ["XAUUSD", "انس و فلزات", "/symbols/XAUUSD"], ["TSE_FUNDS", "صندوق و اوراق", "/funds"]].map(([s, t, h]) =>
@@ -111,7 +110,7 @@ export default async function Home() {
     <section className="st-band dark" data-tone="dark">
       <div className="st-wrap">
         <h2 className="st-h2 st-center" data-reveal><span>دیتای بیشتر، حدس کمتر.</span></h2>
-        <p className="st-p st-center" data-reveal>هر عدد منبع و زمان دارد، هر تحلیل کارنامه‌ی واقعی دارد و حساب شما پشت چند لایه‌ی امنیتی است.</p>
+        <p className="st-p st-center" data-reveal>هر عدد زمان به‌روزرسانی دارد، هر تحلیل کارنامه‌ی واقعی دارد و حساب شما پشت چند لایه‌ی امنیتی است.</p>
         <div className="st-duo">
           <div className="st-dcard" data-reveal><h3>امنیت از روز اول</h3><p>ورود دومرحله‌ای، رمزگذاری داده‌ی پرتفوی و کلیدهای صرافی، و ثبت همه‌ی رویدادهای حساس. خروجی کامل پرتفوی فقط با تکرار رمز.</p>
             <ul className="st-checks"><li>ورود دومرحله‌ای (TOTP)</li><li>رمزگذاری داده‌ی حساس</li><li>کلید صرافی بدون دسترسی برداشت</li></ul></div>

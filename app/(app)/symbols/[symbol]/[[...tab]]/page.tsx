@@ -20,13 +20,12 @@ import Room from "@/components/social/Room";
 
 export const dynamic = "force-dynamic";
 const TABS = [["", "نمای کلی"], ["ideas", "تحلیل‌ها"], ["news", "اخبار"], ["technicals", "تکنیکال"], ["seasonals", "فصلی"], ["chat", "گفت‌وگو"]] as const;
-const SOURCE: Record<string, string> = { binance: "Binance", nobitex: "نوبیتکس", wallex: "والکس", tgju: "TGJU", tsetmc: "بورس تهران" };
 const MONTHS = ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"];
 const nf = (n: number | null | undefined, d = 2) => (n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("fa-IR", { maximumFractionDigits: d }));
 const big = (n: number | null) => n == null ? "—" : n >= 1e9 ? `${nf(n / 1e9, 2)} میلیارد` : n >= 1e6 ? `${nf(n / 1e6, 2)} میلیون` : n >= 1e3 ? `${nf(n / 1e3, 1)} هزار` : nf(n, 0);
 const Pct = ({ v }: { v: number | null }) => v == null ? <span className="muted">—</span> : <span className={v >= 0 ? "up" : "down"} dir="ltr">{v >= 0 ? "+" : ""}{nf(v)}٪</span>;
 const ABOUT: Record<string, string> = {
-  crypto: "رمزارز با معاملات شبانه‌روزی. قیمت از صرافی منبع خوانده می‌شود و ممکن است با صرافی‌های دیگر کمی تفاوت داشته باشد.",
+  crypto: "رمزارز با معاملات شبانه‌روزی. قیمت در صرافی‌های مختلف ممکن است کمی تفاوت داشته باشد.",
   gold: "قیمت بازار آزاد طلا و سکه در ایران (یا انس جهانی). معاملات بازار آزاد ساعت رسمی ندارد و قیمت روزانه ثبت می‌شود.",
   metal: "قیمت فلز گران‌بها در بازار داخلی یا جهانی.", fx: "نرخ بازار آزاد ارز به تومان؛ با نرخ رسمی و نیمایی تفاوت دارد.",
   stock: "سهم پذیرفته‌شده در بورس یا فرابورس تهران. دیتا پایان روز است؛ تابلو، صف، حقیقی و حقوقی و صورت‌های مالی در صفحه‌ی تابلو.",
@@ -75,7 +74,7 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
         <div className="sp-stats">
           {[["قیمت باز شدن", nf(st.open, inst.decimals)], ["پایانی دیروز", nf(st.prevClose, inst.decimals)], ["بازه‌ی روز", `${nf(st.dayLow, inst.decimals)} – ${nf(st.dayHigh, inst.decimals)}`],
             ["بازه‌ی ۵۲ هفته", `${nf(st.low52, inst.decimals)} – ${nf(st.high52, inst.decimals)}`], ["حجم آخرین روز", big(st.lastVol)], ["میانگین حجم ۳۰ روز", big(st.avgVol30)],
-            ["نوسان سالانه‌شده (۳۰ روز)", `${nf(st.vol30, 1)}٪`], ["بازار", MARKET_FA[inst.market]], ["منبع دیتا", SOURCE[inst.sources[0]?.provider] ?? "—"]].map(([k, v]) => <div key={k}><span className="muted">{k}</span><b>{v}</b></div>)}
+            ["نوسان سالانه‌شده (۳۰ روز)", `${nf(st.vol30, 1)}٪`], ["بازار", MARKET_FA[inst.market]]].map(([k, v]) => <div key={k}><span className="muted">{k}</span><b>{v}</b></div>)}
         </div>
         <h2 className="sp-h">درباره</h2><p className="sp-about">{ABOUT[inst.market] ?? ""}</p>
         <h2 className="sp-h"><Link href={`${base}/ideas`}>تحلیل‌ها ›</Link></h2>
@@ -122,7 +121,7 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
       <SymbolIcon symbol={sym} name={inst.nameFa} market={inst.market} size={72} />
       <div className="sp-id">
         <h1>{title}</h1>
-        <div className="sp-tags"><span className="sp-tk" dir="ltr">{ticker}</span><span className="muted">{MARKET_FA[inst.market]}</span><span className="muted">· {SOURCE[inst.sources[0]?.provider] ?? ""}</span></div>
+        <div className="sp-tags"><span className="sp-tk" dir="ltr">{ticker}</span><span className="muted">{MARKET_FA[inst.market]}</span></div>
         {lastC && <div className="sp-px"><b>{nf(lastC.c, inst.decimals)}</b><span className="muted sp-cur">{inst.quote === "IRT" ? "تومان" : inst.quote === "USD" ? "دلار" : inst.quote}</span>
           <span className={ch >= 0 ? "up" : "down"} dir="ltr">{ch >= 0 ? "+" : ""}{nf(ch, inst.decimals)} ({ch >= 0 ? "+" : ""}{nf(chp)}٪)</span></div>}
         {s && <div className="muted" style={{ fontSize: 12 }}>{s.freshness === "live" ? "● لحظه‌ای" : s.freshness === "eod" ? "پایان روز" : "با تأخیر"} · به‌روزرسانی {new Date(s.asOf * 1000).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tehran" })}</div>}

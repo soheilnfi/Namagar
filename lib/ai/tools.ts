@@ -50,7 +50,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         const yr = c.slice(-Math.min(n, inst.market === "stock" ? 240 : 365)); const rets = c.slice(-31).map((x, i, a) => (i ? Math.log(x / a[i - 1]) : 0)).slice(1);
         const vol = Math.sqrt(rets.reduce((a, r) => a + r * r, 0) / Math.max(1, rets.length)) * Math.sqrt(inst.market === "stock" ? 240 : 365) * 100;
         ctx.sources.push({ label: `چارت ${inst.nameFa}`, href: `/chart/${inst.symbol}` });
-        return cap({ symbol: inst.symbol, name: inst.nameFa, quote: inst.quote, last, asOf: new Date(s.asOf * 1000).toISOString(), source: s.source, freshness: s.freshness,
+        return cap({ symbol: inst.symbol, name: inst.nameFa, quote: inst.quote, last, asOf: new Date(s.asOf * 1000).toISOString(), freshness: s.freshness,
           changePct: { "1d": ch(1), "1w": ch(inst.market === "stock" ? 5 : 7), "1m": ch(inst.market === "stock" ? 21 : 30), "3m": ch(inst.market === "stock" ? 63 : 90), "1y": ch(yr.length - 1) },
           high52w: Math.max(...yr), low52w: Math.min(...yr), sma20: r2(sma(c, 20)[n - 1]), sma50: r2(sma(c, 50)[n - 1]), sma200: r2(sma(c, 200)[n - 1]), rsi14: r2(rsi(c, 14)[n - 1]), volatility30dAnnualPct: r2(vol) });
       }
@@ -83,7 +83,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
             individualOutflow: [...st].sort((a, b) => a.netIndividual - b.netIndividual).slice(0, 5).map((r) => ({ s: r.symbol, toman: r.netIndividual })) };
           ctx.sources.push({ label: "دیده‌بان بازار", href: "/market" });
         }
-        out.quotes = await Promise.all(["BTCUSDT", "XAUUSD", "USDTIRT", "SEKKEH", "USDIRT"].map((x) => getQuote(x).then((q) => ({ symbol: x, last: q.last, changePct: r2(q.changePct), source: q.source })).catch(() => ({ symbol: x, error: "unavailable" }))));
+        out.quotes = await Promise.all(["BTCUSDT", "XAUUSD", "USDTIRT", "SEKKEH", "USDIRT"].map((x) => getQuote(x).then((q) => ({ symbol: x, last: q.last, changePct: r2(q.changePct) })).catch(() => ({ symbol: x, error: "unavailable" }))));
         return cap(out);
       }
       case "my_watchlist": return cap((await db.query("SELECT symbol FROM watchlist_items WHERE user_id=$1 ORDER BY position LIMIT 30", [ctx.userId])).rows.map((r) => r.symbol));

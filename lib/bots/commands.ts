@@ -28,5 +28,5 @@ export async function reply(text: string, extra: { symbol: string; name: string 
   if (/^\/chart/i.test(t)) return `${inst.nameFa}\n${SITE}/chart/${sym}`;
   const q = await getQuote(sym).catch(() => null); if (!q) return `قیمت ${inst.nameFa} الان در دسترس نیست.`;
   const d = q.last >= 1000 ? 0 : q.last >= 10 ? 2 : 4; const unit = inst.quote === "IRT" ? " تومان" : inst.quote === "USD" ? " دلار" : ` ${inst.quote}`;
-  return `${inst.nameFa}\n${nf(q.last, d)}${unit}  (${q.changePct >= 0 ? "+" : ""}${nf(q.changePct, 2)}٪)\n${q.freshness === "live" ? "لحظه‌ای" : q.freshness === "eod" ? "پایان روز" : "با تأخیر"} · منبع ${q.source}\n${SITE}/symbols/${sym}`;
+  return `${inst.nameFa}\n${nf(q.last, d)}${unit}  (${q.changePct >= 0 ? "+" : ""}${nf(q.changePct, 2)}٪)\n${q.freshness === "live" ? "لحظه‌ای" : q.freshness === "eod" ? "پایان روز" : "با تأخیر"}\n${SITE}/symbols/${sym}`;
 }

@@ -396,7 +396,8 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
   const chg = h && prevClose ? ((h.c - prevClose) / prevClose) * 100 : 0;
   const q = quotes[inst.symbol];
   const P = (n: number) => fmtNum(n, prefs, Math.abs(n) >= 1000 ? Math.min(dec, 2) : formula && Math.abs(n) < 10 ? 4 : undefined);
-  const stale = series ? Date.now() / 1000 - series.asOf > 120 : false;
+  // "آرشیو": no source answered and the bars come from our own archive, however recent they look
+  const archived = !!series?.source.includes("آرشیو"); const stale = archived || (series ? Date.now() / 1000 - series.asOf > 120 : false);
   const editing = modal && typeof modal === "object" ? [...ovs, ...sts].find((x) => x.id === modal.edit) : undefined;
   const rp = replay ? replayPnl(replay) : null;
   const toolFa = ALL_TOOLS.find((t) => t.id === tool)?.fa;
@@ -515,7 +516,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
             {favTools.map((id) => <button key={id} className={tool === id ? "on" : ""} title={ALL_TOOLS.find((t) => t.id === id)?.fa} onClick={() => setTool(tool === id ? "cursor" : id)}><Icon n={id} size={16} /></button>)}
           </div>}
           <div className="legend">
-            <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]} · {series?.source ?? "…"}</span>{series?.backup && <span className="leg-tag" title="بایننس در دسترس نیست. این قیمت بازار داخلی همین صرافی است و ممکن است با قیمت جهانی فرق داشته باشد.">بازار داخلی</span>}
+            <div className="title"><span className="ltr">{inst.symbol}</span><span className="muted">· <span className="ltr">{TF_FA[tf]}</span> · {TYPE_FA[type]}</span>{series?.backup && <span className="leg-tag" title="قیمت جهانی الان در دسترس نیست. این قیمت بازار داخل ایران است و ممکن است با قیمت جهانی فرق داشته باشد.">بازار داخلی</span>}
               {h && <span className={chg >= 0 ? "up" : "down"} style={{ fontSize: 12 }}>{fmtPct(chg, prefs)}</span>}</div>
             {h && <div className="ohlc" style={{ color: h.c >= h.o ? "var(--up)" : "var(--down)" }}>
               <span><b className="muted">O</b> {P(h.o)}</span><span><b className="muted">H</b> {P(h.h)}</span><span><b className="muted">L</b> {P(h.l)}</span><span><b className="muted">C</b> {P(h.c)}</span>{h.v > 0 && <span><b className="muted">Vol</b> {fmtCompact(h.v, prefs)}</span>}
@@ -648,8 +649,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
       </div>
 
       <footer className="status">
-        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{replay ? "بازپخش" : err ? "قطع از منبع" : series?.freshness === "eod" ? "پایان‌روز" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
-        <span>منبع: <span className="ltr">{series?.source ?? "—"}</span>{series?.backup && " (پشتیبان، قیمت بازار داخلی)"}</span>
+        <span><span className="dot" style={{ background: err || stale ? "var(--down)" : live ? "var(--up)" : "#f7a600" }} />{replay ? "بازپخش" : err ? "قطع" : series?.freshness === "eod" && !archived ? "پایان‌روز" : stale ? "دیتای قدیمی" : live ? "زنده" : "تأخیری"}</span>
         <span>آخرین به‌روزرسانی: {series ? fmtDateTime(series.asOf, prefs) : "—"}</span>
         <span className="hide-sm">وقت تهران</span>
         <NewsTicker symbol={inst.symbol} />

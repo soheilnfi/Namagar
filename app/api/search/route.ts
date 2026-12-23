@@ -12,9 +12,8 @@ import { db } from "@/lib/server/db";
  * An empty query lists popular symbols (curated list, then the most traded Tehran stocks).
  */
 export type Hit = { key: string; title: string; sub: string; badge?: string; source?: string; href: string; symbol?: string; market?: string; extra?: string };
-const SOURCE: Record<string, string> = { binance: "Binance", nobitex: "نوبیتکس", wallex: "والکس", tgju: "TGJU", tsetmc: "TSETMC" };
 const BADGE: Record<string, string> = { crypto: "رمزارز", gold: "طلا و سکه", fx: "ارز", metal: "فلزات", stock: "سهام", fund: "صندوق", index: "شاخص" };
-const curatedHit = (i: Instrument): Hit => ({ key: i.symbol, title: i.symbol.replace(/^TSE_/, ""), sub: i.nameFa, badge: BADGE[i.market] ?? i.market, source: SOURCE[i.sources[0]?.provider] ?? i.sources[0]?.provider, href: `/symbols/${i.symbol}`, symbol: i.symbol, market: i.market });
+const curatedHit = (i: Instrument): Hit => ({ key: i.symbol, title: i.symbol.replace(/^TSE_/, ""), sub: i.nameFa, badge: BADGE[i.market] ?? i.market, href: `/symbols/${i.symbol}`, symbol: i.symbol, market: i.market });
 
 export async function GET(req: NextRequest) {
   await syncInstruments();
