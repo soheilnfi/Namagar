@@ -23,7 +23,6 @@ const Body = z.discriminatedUnion("act", [
 ]);
 export async function POST(req: NextRequest) {
   const s = await staff(req, "plans"); if (isErr(s)) return s;
-  if (s.role !== "admin" && s.role !== "finance") return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return NextResponse.json({ error: "ورودی نامعتبر: " + p.error.issues[0]?.path.join(".") }, { status: 400 });
   const d = p.data;
   if (d.act === "save") {

@@ -2,7 +2,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
-import { staff, isErr, adminLog, csv, ROLES } from "@/lib/server/admin";
+import { staff, isErr, adminLog, csv, roles } from "@/lib/server/admin";
+import { leavesNoAdmin } from "@/lib/admin/roles";
 import { userPlan } from "@/lib/billing/server";
 import { planById } from "@/lib/billing/catalog";
 import { notify } from "@/lib/server/social";
@@ -39,11 +40,11 @@ export async function GET(req: NextRequest) {
     FROM users WHERE ${where.join(" AND ")} ORDER BY id DESC`;
   if (sp.get("format") === "csv") return csv("namagar-users", (await db.query(sql + " LIMIT 50000", args)).rows);
   const [rows, total] = await Promise.all([db.query(sql + ` LIMIT 50 OFFSET ${page * 50}`, args).then((r) => r.rows), db.query(`SELECT count(*)::int n FROM users WHERE ${where.join(" AND ")}`, args).then((r) => r.rows[0].n)]);
-  return NextResponse.json({ rows: rows.map((r) => ({ ...r, id: Number(r.id) })), total, roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, v.fa])) });
+  return NextResponse.json({ rows: rows.map((r) => ({ ...r, id: Number(r.id) })), total, roles: Object.fromEntries(Object.entries(await roles()).map(([k, v]) => [k, v.fa])), canRole: s.areas.includes("staff") });
 }
 
 const A = z.discriminatedUnion("act", [
-  z.object({ act: z.literal("role"), role: z.enum(Object.keys(ROLES) as [string, ...string[]]) }),
+  z.object({ act: z.literal("role"), role: z.string().max(20) }),
   z.object({ act: z.literal("ban"), reason: z.string().max(300).default("") }),
   z.object({ act: z.literal("unban") }),
   z.object({ act: z.literal("grant"), plan: z.string().max(30), days: z.number().int().min(1).max(3650), reason: z.string().max(300).default("") }),
@@ -62,7 +63,14 @@ export async function POST(req: NextRequest) {
   const u = (await db.query("SELECT id, role, banned_at FROM users WHERE id=$1 AND deleted_at IS NULL", [id])).rows[0]; if (!u) return NextResponse.json({ error: "پیدا نشد" }, { status: 404 });
   if (id === s.id && (d.act === "role" || d.act === "ban")) return NextResponse.json({ error: "روی حساب خودتان این کار ممکن نیست" }, { status: 400 });
   switch (d.act) {
-    case "role": await db.query("UPDATE users SET role=$2 WHERE id=$1", [id, d.role]); await adminLog(s, "user.role", target, { role: u.role }, { role: d.role }); break;
+    case "role": {
+      // Handing out roles is handing out access: only whoever may edit roles (the `staff` area, admin only) can do it.
+      if (!s.areas.includes("staff")) return NextResponse.json({ error: "تغییر نقش فقط با مدیر کل است" }, { status: 403 });
+      if (!(await roles())[d.role]) return NextResponse.json({ error: "نقش ناشناخته" }, { status: 400 });
+      const admins = (await db.query("SELECT count(*)::int n FROM users WHERE role='admin' AND deleted_at IS NULL AND banned_at IS NULL")).rows[0].n;
+      if (leavesNoAdmin(u.role, d.role, admins)) return NextResponse.json({ error: "این تنها مدیر کل است" }, { status: 400 });
+      await db.query("UPDATE users SET role=$2 WHERE id=$1", [id, d.role]); await adminLog(s, "user.role", target, { role: u.role }, { role: d.role }); break;
+    }
     case "ban": await db.query("UPDATE users SET banned_at=now() WHERE id=$1", [id]); await db.query("DELETE FROM sessions WHERE user_id=$1", [id]); await adminLog(s, "user.ban", target, null, { reason: d.reason }); break;
     case "unban": await db.query("UPDATE users SET banned_at=NULL WHERE id=$1", [id]); await adminLog(s, "user.unban", target, null, null); break;
     case "grant": {

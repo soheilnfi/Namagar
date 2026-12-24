@@ -6,8 +6,8 @@ import { getQuote } from "@/lib/market/registry";
 import { findInstrument, INSTRUMENTS } from "@/lib/market/instruments";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { watch } from "@/lib/tse/server";
+import { getSetting } from "@/lib/server/settings";
 
-const DEFAULT = ["FOOLAD", "FAMELI", "GERAM18", "SEKKEH", "XAUUSD", "USDIRT", "EURIRT", "USDTIRT", "BTCUSDT", "ETHUSDT"];
 export async function GET(req: NextRequest) {
   await syncInstruments(); const u = await currentUser();
   if (req.nextUrl.searchParams.get("hot")) { // movers: the curated non-stock list plus the biggest Tehran movers by value
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ mine: !!u, items: [...tse, ...cur.filter(Boolean)] }, { headers: { "Cache-Control": "no-store" } });
   }
   let syms = u ? (await db.query("SELECT symbol FROM watchlist_items WHERE user_id=$1 ORDER BY position, symbol", [u.id])).rows.map((r) => r.symbol as string) : [];
-  if (!syms.length) syms = DEFAULT;
+  if (!syms.length) syms = (await getSetting("defaults")).watchlist; // a visitor, or a user with an empty list: the list set in the admin panel
   if (syms.some((s) => s.startsWith("TSE_"))) await watch().catch(() => null);
   const rows = await Promise.all(syms.slice(0, 60).map(async (s) => {
     const i = findInstrument(s); if (!i) return null; const q = await getQuote(i.symbol).catch(() => null);

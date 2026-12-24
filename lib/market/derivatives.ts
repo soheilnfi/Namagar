@@ -12,7 +12,10 @@ export const binanceTicker = (symbol: string) => { const i = findInstrument(symb
 /** Tickers the futures API refused: spot-only coins have no open interest or funding. Asked again after a day. */
 const noFutures = new Map<string, number>();
 export const hasFutures = (ticker: string) => !(Date.now() - (noFutures.get(ticker) ?? 0) < 86_400_000);
-export const derivSymbols = () => INSTRUMENTS.filter((i) => i.sources[0]?.provider === "binance" && i.market === "crypto" && hasFutures(i.sources[0].ticker));
+/** Our crypto symbols that have a futures market. `only` (the admin's list, by our symbol or the exchange's ticker)
+ *  narrows it; an empty list means all of them. */
+export const derivSymbols = (only: string[] = []) => INSTRUMENTS.filter((i) => i.sources[0]?.provider === "binance" && i.market === "crypto" && hasFutures(i.sources[0].ticker)
+  && (!only.length || only.includes(i.symbol) || only.includes(i.sources[0].ticker)));
 
 /** Statistics periods the exchange offers; a chart timeframe maps to the nearest one. */
 export type Period = "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "12h" | "1d";

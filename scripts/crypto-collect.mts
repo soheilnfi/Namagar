@@ -5,6 +5,7 @@
 import { db } from "../lib/server/db.ts";
 import { beat } from "../lib/server/health.ts";
 import { syncInstruments } from "../lib/market/instrumentsServer.ts";
+import { analysisLimits, getSetting } from "../lib/server/settings.ts";
 import { derivSymbols, hasFutures, liqOf, lsRatio, openInterest, premium, topRatio, type ForceOrder } from "../lib/market/derivatives.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -44,7 +45,7 @@ async function flush() {
 let snapAt = 0;
 async function snapshot() {
   await syncInstruments(); const t = new Date(Math.floor(Date.now() / 300_000) * 300_000);
-  for (const i of derivSymbols()) {
+  for (const i of derivSymbols(analysisLimits(await getSetting("analysis")).derivSymbols)) {
     const tk = i.sources[0].ticker;
     try {
       const [p, oi, ls, top] = await Promise.all([premium(tk), openInterest(tk), lsRatio(tk, "5m", 1).catch(() => []), topRatio(tk, "5m", 1).catch(() => [])]);

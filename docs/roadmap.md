@@ -186,3 +186,15 @@ Roles: admin (everything), support (users read, tickets, FAQ, health), finance (
 - [ ] Not verified on real exchange data: everything Tehran-side ran on recorded samples (one live day of 120 stocks plus one backfilled stock). Run `tse-backfill` on the Iranian server before launch.
 - [ ] No liquidations were stored during development (none arrived in the test windows); the collector's parsing is covered by tests only.
 
+## Admin panel: everything an operator changes without a deploy (built December 2026, not launched)
+
+- [x] Subscriptions and organisations (`#subscriptions`): list with filters and CSV, extend, change plan, set expiry, cancel; organisation seats, plan and expiry.
+- [x] Broadcast (`#broadcast`): one in-app notice to a segment (everyone, free, paying, one plan, recent sign-ups, staff), with a recipient count before sending and a history (migration 030).
+- [x] User content and marketplace (`#community`): listings, ideas and comments with hide and unhide, paper-trading contests. Reports stay in `/mod`.
+- [x] API and connections (`#integrations`): developer keys and webhooks (revoke, delete), exchange connections (read-only), the trading halt switch, assistant usage, push subscriptions.
+- [x] Staff and roles (`#staff`): roles are editable and custom roles can be added (`lib/admin/roles.ts`, stored in `app_settings.roles`). `admin` and `user` are fixed, the `staff` area is never delegated, the last admin cannot be demoted, and changing a person's role needs the `staff` area.
+- [x] Menus (`#menu`): rename, hide and reorder the app and website menus, a few custom site-relative links (`lib/shell/nav.ts`). Feature flags still win.
+- [x] More settings: site name and texts, SEO defaults and a whole-site noindex switch, footer links, analysis-tool limits (clamped on the server against the exchange's rate limits), default watchlist.
+- [ ] Still in code: per-page title suffix, landing and company page texts, default menu addresses and icons, white-label values in `lib/brand.ts`, per-route rate limits.
+- [x] Technicals gauge: timeframe picker (1 minute to monthly) on the chart's side card and on the symbol page's technicals tab.
+

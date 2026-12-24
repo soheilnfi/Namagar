@@ -23,7 +23,7 @@ import SideCards from "./chart/SideCards";
 import { DataWindow, ObjectTree, NewsPanel, ScreenerPanel, CalendarPanel, FinancialsPanel } from "./chart/SidePanels";
 import AlertsPanel, { type AlertDraft } from "./chart/AlertsPanel";
 
-type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null };
+type Props = { instrument: Instrument; instruments: Instrument[]; user: { displayName: string } | null; disclaimer?: string };
 const TF_FA = Object.fromEntries(TIMEFRAMES.map((t) => [t, t])) as Record<Timeframe, string>;
 const TYPE_ICON: Partial<Record<ChartType, string>> = { bars: "bars", line: "line", stepline: "line", area: "area", baseline: "area" };
 type TT = Exclude<Tool, "cursor">;
@@ -62,7 +62,7 @@ type Replay = { start: number; idx: number; playing: boolean; speed: number; pos
 const anyDate = (v: string) => { const m = v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/); if (!m) return NaN; const [y, mo, d] = [+m[1], +m[2], +m[3]]; if (mo < 1 || mo > 12 || d < 1 || d > 31) return NaN; return y < 1700 ? +jalaliToGregorian(y, mo, d) : Date.UTC(y, mo - 1, d); };
 const DRAW_TEXT: Record<string, [string, string]> = { text: ["متن روی چارت", "مثلاً سقف سال قبل"], label: ["برچسب قیمت", "خالی بماند، فقط قیمت نوشته می‌شود"], callout: ["حباب متن", "مثلاً شکست مقاومت با حجم بالا"], note: ["یادداشت", "این یادداشت کنار همین نقطه می‌ماند"] };
 const drawText = (init: string, tool: string) => { const [title, placeholder] = DRAW_TEXT[tool] ?? DRAW_TEXT.text; return askText(title, init, { placeholder, max: 200, empty: tool === "label", ok: init ? "ذخیره" : "گذاشتن روی چارت" }); };
-export default function Workspace({ instrument: inst, instruments, user }: Props) {
+export default function Workspace({ instrument: inst, instruments, user, disclaimer }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ChartEngine | null>(null);
@@ -727,7 +727,7 @@ export default function Workspace({ instrument: inst, instruments, user }: Props
           <WatchPanel user={user} instruments={instruments} quotes={quotes} prefs={prefs} current={inst.symbol} local={watch} setLocal={setWatch}
             onPick={(s) => router.push(`/chart/${encodeURIComponent(s)}`)} onAdd={() => setModal("search")}>
             {events.filter((e) => e.kind === "codal").slice(-3).reverse().map((e, k) => <a key={k} className="ev-link" href={e.url} target="_blank" rel="noopener noreferrer nofollow">کدال · {e.label}</a>)}
-            <p className="disclaimer">نماگر ابزار تحلیل است. هیچ عدد یا نمودار این صفحه توصیه‌ی خرید یا فروش نیست.</p>
+            <p className="disclaimer">{disclaimer || "نماگر ابزار تحلیل است. هیچ عدد یا نمودار این صفحه توصیه‌ی خرید یا فروش نیست."}</p>
           </WatchPanel>
           </>}
           {side === "data" && <DataWindow hover={hover} last={last} prev={shown[shown.length - 2]} P={P} when={(t) => fmtDateTime(t, prefs)} symbol={inst.symbol} />}

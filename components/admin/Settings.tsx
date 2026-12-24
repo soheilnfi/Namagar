@@ -1,8 +1,22 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { act, Err, Num, Section, Switch, useApi } from "./ui";
 
 type S = Record<string, Record<string, unknown>>;
+type Lnk = { fa: string; href: string }; type Col = { title: string; links: Lnk[] };
+/** A list edited as lines of text. The text is kept as typed (parsing on every key would eat spaces and half-written
+ *  lines) and is rebuilt only when the value changes from outside, such as after a save. */
+function Lines<T>({ value, onChange, toText, parse, rows = 4, ltr, placeholder }: { value: T; onChange: (v: T) => void; toText: (v: T) => string; parse: (t: string) => T; rows?: number; ltr?: boolean; placeholder?: string }) {
+  const [t, setT] = useState(() => toText(value)); const mine = useRef(JSON.stringify(value));
+  useEffect(() => { const j = JSON.stringify(value); if (j !== mine.current) { mine.current = j; setT(toText(value)); } }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <textarea rows={rows} dir={ltr ? "ltr" : undefined} placeholder={placeholder} value={t} onChange={(e) => { setT(e.target.value); const v = parse(e.target.value); mine.current = JSON.stringify(v); onChange(v); }} />;
+}
+const pair = (l: string) => { const [a, ...b] = l.split("|"); return [(a ?? "").trim(), b.join("|").trim()] as const; };
+const linksText = (v: Lnk[]) => v.map((l) => `${l.fa} | ${l.href}`).join("\n");
+const parseLinks = (t: string): Lnk[] => t.split("\n").map(pair).filter(([fa, href]) => fa && href).map(([fa, href]) => ({ fa, href }));
+const colsText = (v: Col[]) => v.map((c) => [`# ${c.title}`, ...c.links.map((l) => `${l.fa} | ${l.href}`)].join("\n")).join("\n\n");
+const parseCols = (t: string): Col[] => { const out: Col[] = []; for (const l of t.split("\n")) { if (/^\s*#/.test(l)) out.push({ title: l.replace(/^\s*#\s*/, "").trim(), links: [] }); else { const [fa, href] = pair(l); if (fa && href && out.length) out[out.length - 1].links.push({ fa, href }); } } return out.filter((c) => c.title && c.links.length); };
+const symbols = (t: string) => [...new Set(t.toUpperCase().split(/[\s,،]+/).filter((x) => /^[A-Z0-9_]{2,24}$/.test(x)))];
 const DAYS = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
 
 export default function Settings() {
@@ -108,8 +122,55 @@ export default function Settings() {
         <label>زمان پاسخ‌گویی تعهدی (ساعت)<Num value={Number(s.support.slaHours)} min={1} max={240} onChange={(v) => set("support", "slaHours", v)} width={80} /></label>
       </div>
     </Section>
-    <Section title="متن‌های سایت" actions={<Save k="site" />}>
-      <div className="adm-form"><label style={{ gridColumn: "1/-1" }}>سلب مسئولیت پانویس<textarea rows={2} value={String(s.site.disclaimer)} onChange={(e) => set("site", "disclaimer", e.target.value)} maxLength={500} /></label></div>
+    <Section title="نام و متن‌های سایت" actions={<Save k="site" />}>
+      <div className="adm-form">
+        <label>نام سایت (خالی = نام پیش‌فرض)<input value={String(s.site.name)} onChange={(e) => set("site", "name", e.target.value)} maxLength={40} /></label>
+        <label>شعار کوتاه (خالی = پیش‌فرض)<input value={String(s.site.tagline)} onChange={(e) => set("site", "tagline", e.target.value)} maxLength={120} /></label>
+        <label style={{ gridColumn: "1/-1" }}>سلب مسئولیت (پانویس همه‌ی صفحه‌ها و کنار چارت)<textarea rows={2} value={String(s.site.disclaimer)} onChange={(e) => set("site", "disclaimer", e.target.value)} maxLength={500} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>نام در سربرگ، پانویس و عنوان پیش‌فرض صفحه‌ها می‌آید. عنوان صفحه‌هایی که نام را در متن خودشان دارند با این تنظیم عوض نمی‌شود.</p>
+    </Section>
+    <Section title="سئو و موتورهای جست‌وجو" actions={<Save k="seo" />}>
+      <div className="adm-form">
+        <label style={{ gridColumn: "1/-1" }}>عنوان پیش‌فرض صفحه (خالی = «نام سایت — شعار»)<input value={String(s.seo.title)} onChange={(e) => set("seo", "title", e.target.value)} maxLength={70} /><small className="muted">{String(s.seo.title).length.toLocaleString("fa-IR")} از ۷۰ نویسه؛ گوگل حدود ۶۰ نویسه را نشان می‌دهد.</small></label>
+        <label style={{ gridColumn: "1/-1" }}>توضیح پیش‌فرض (برای صفحه‌هایی که توضیح خودشان را ندارند)<textarea rows={2} value={String(s.seo.description)} onChange={(e) => set("seo", "description", e.target.value)} maxLength={200} /><small className="muted">{String(s.seo.description).length.toLocaleString("fa-IR")} از ۲۰۰ نویسه؛ گوگل حدود ۱۵۵ نویسه را نشان می‌دهد.</small></label>
+        <label style={{ gridColumn: "1/-1" }}>تصویر پیش‌فرض اشتراک‌گذاری (نشانی فایل در سایت یا https؛ خالی = بدون تصویر)<input value={String(s.seo.ogImage)} onChange={(e) => set("seo", "ogImage", e.target.value.trim())} dir="ltr" placeholder="/og.png" maxLength={300} /></label>
+        <Switch on={!!s.seo.noindex} onChange={(v) => set("seo", "noindex", v)} label="کل سایت از موتورهای جست‌وجو پنهان بماند (فقط برای نسخه‌ی آزمایشی)" />
+      </div>
+      {!!s.seo.noindex && <p className="note err">با این کلید همه‌ی صفحه‌ها سرتیتر «noindex» می‌گیرند و سایت از نتایج گوگل حذف می‌شود. روی سایت اصلی روشن نشود.</p>}
+    </Section>
+    <Section title="پانویس" actions={<Save k="footer" />}>
+      <div className="adm-form">
+        <label style={{ gridColumn: "1/-1" }}>پیوندهای پایین صفحه (هر خط: نام | نشانی صفحه در همین سایت)<Lines value={s.footer.links as Lnk[]} onChange={(v) => set("footer", "links", v)} toText={linksText} parse={parseLinks} rows={4} /></label>
+        <label style={{ gridColumn: "1/-1" }}>ستون‌های پانویس سایت (خالی = همان ستون‌های منوی سایت). هر ستون با یک خط «# عنوان» شروع می‌شود و زیرش هر خط: نام | نشانی
+          <Lines value={s.footer.columns as Col[]} onChange={(v) => set("footer", "columns", v)} toText={colsText} parse={parseCols} rows={6} placeholder={"# محصول\nچارت | /chart/BTCUSDT\nفیلتر | /screener"} /></label>
+        <label style={{ gridColumn: "1/-1" }}>شبکه‌های اجتماعی (هر خط: نام | نشانی https)<Lines value={s.footer.social as { name: string; url: string }[]} onChange={(v) => set("footer", "social", v)} ltr rows={3}
+          toText={(v) => v.map((x) => `${x.name} | ${x.url}`).join("\n")} parse={(t) => t.split("\n").map(pair).filter(([n, u]) => n && u).map(([name, url]) => ({ name, url }))} placeholder="Telegram | https://t.me/..." /></label>
+        <label style={{ gridColumn: "1/-1" }}>خط اضافه‌ی پانویس (مثلاً شماره‌ی ثبت یا مجوز)<input value={String(s.footer.note)} onChange={(e) => set("footer", "note", e.target.value)} maxLength={300} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>صفحه‌های ثابتی که «در پانویس» دارند خودکار اضافه می‌شوند. پیوند بخشی که با فیچرفلگ خاموش است نمایش داده نمی‌شود. ترتیب و نام منوها در بخش «منوها» است.</p>
+    </Section>
+    <Section title="ابزارهای تحلیل" actions={<Save k="analysis" />}>
+      <div className="adm-form">
+        <label>دفتر سفارش: فاصله‌ی دریافت (ثانیه)<Num value={Number(s.analysis.bookEverySec)} min={10} max={120} onChange={(v) => set("analysis", "bookEverySec", v)} width={80} /></label>
+        <label>دفتر سفارش: نمادهای هم‌زمان<Num value={Number(s.analysis.bookMaxWatched)} min={1} max={10} onChange={(v) => set("analysis", "bookMaxWatched", v)} width={80} /></label>
+        <label>دفتر سفارش: نماد تازه در دقیقه<Num value={Number(s.analysis.bookMaxStarts)} min={1} max={8} onChange={(v) => set("analysis", "bookMaxStarts", v)} width={80} /></label>
+        <label>نقشه‌ی گرمایی: ستون‌های نگه‌داشته<Num value={Number(s.analysis.bookKeep)} min={30} max={720} onChange={(v) => set("analysis", "bookKeep", v)} width={80} /></label>
+        <label>رها کردن نماد بی‌بیننده پس از (ثانیه)<Num value={Number(s.analysis.bookIdleSec)} min={30} max={600} onChange={(v) => set("analysis", "bookIdleSec", v)} width={80} /></label>
+        <label>نقشه‌ی بازار رمزارز: تعداد رمزارز<Num value={Number(s.analysis.mapCoins)} min={20} max={150} onChange={(v) => set("analysis", "mapCoins", v)} width={80} /></label>
+        <label>پهنای بازار: سهم لازم از پرنمادترین روز<Num value={Number(s.analysis.breadthShare)} min={0.1} max={0.95} step={0.05} onChange={(v) => set("analysis", "breadthShare", v)} width={80} /></label>
+        <label>پهنای بازار: حداقل نماد در یک روز<Num value={Number(s.analysis.breadthFloor)} min={1} max={500} onChange={(v) => set("analysis", "breadthFloor", v)} width={80} /></label>
+        <label style={{ gridColumn: "1/-1" }}>نمادهای بازار آتی رمزارز (با فاصله یا خط تازه جدا شوند؛ خالی = همه‌ی رمزارزهایی که بازار آتی دارند)<Lines value={s.analysis.derivSymbols as string[]} onChange={(v) => set("analysis", "derivSymbols", v)} toText={(v) => v.join(" ")} parse={symbols} rows={2} ltr placeholder="BTCUSDT ETHUSDT SOLUSDT" /></label>
+      </div>
+      {(() => { const w = Math.round((Number(s.analysis.bookMaxWatched) * 60 / Math.max(1, Number(s.analysis.bookEverySec))) * 250); const over = w > 2400;
+        return <p className={over ? "note err" : "muted"} style={{ fontSize: 12 }}>مصرف دفتر سفارش با این اعداد: {w.toLocaleString("fa-IR")} واحد در دقیقه از سقف مجاز ۲٬۴۰۰ (سقف صرافی برای هر نشانی ۶٬۰۰۰ است و بقیه‌اش سهم چارت و قیمت‌هاست).{over && " ذخیره نمی‌شود: فاصله را بیشتر یا تعداد نماد را کمتر کنید."}</p>; })()}
+      <p className="muted" style={{ fontSize: 12 }}>نماد تازه‌ی دفتر سفارش از نمایش بعدی اعمال می‌شود؛ نمادهایی که هم‌اکنون دنبال می‌شوند با فاصله‌ی قبلی ادامه می‌دهند تا بیننده‌شان برود. فهرست بازار آتی را جمع‌آور پس‌زمینه در نوبت بعدی (حداکثر ۵ دقیقه) می‌خواند.</p>
+    </Section>
+    <Section title="پیش‌فرض‌ها" actions={<Save k="defaults" />}>
+      <div className="adm-form">
+        <label style={{ gridColumn: "1/-1" }}>واچ‌لیست پیش‌فرض (برای بازدیدکننده و کاربری که هنوز واچ‌لیست ندارد؛ نمادها با فاصله)<Lines value={s.defaults.watchlist as string[]} onChange={(v) => set("defaults", "watchlist", v)} toText={(v) => v.join(" ")} parse={symbols} rows={2} ltr /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>نمادی که در فهرست نمادهای سایت نباشد نادیده گرفته می‌شود.</p>
     </Section>
   </>;
 }

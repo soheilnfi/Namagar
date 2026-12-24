@@ -4,6 +4,7 @@ import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSeries } from "@/lib/market/registry";
+import { TF_FA, tfAvailable, type Timeframe } from "@/lib/market/types";
 import { findInstrument, MARKET_FA, tseCode } from "@/lib/market/instruments";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { watch } from "@/lib/tse/server";
@@ -20,6 +21,7 @@ import { IdeaCard, FollowBtn } from "@/components/social/IdeaParts";
 import Room from "@/components/social/Room";
 
 export const dynamic = "force-dynamic";
+const TECH_TFS: Timeframe[] = ["1m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W", "1M"];
 const TABS = [["", "نمای کلی"], ["ideas", "تحلیل‌ها"], ["news", "اخبار"], ["technicals", "تکنیکال"], ["seasonals", "فصلی"], ["chat", "گفت‌وگو"]] as const;
 const MONTHS = ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"];
 const nf = (n: number | null | undefined, d = 2) => (n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("fa-IR", { maximumFractionDigits: d }));
@@ -37,14 +39,14 @@ export async function generateMetadata({ params }: { params: Promise<{ symbol: s
   return { title: i ? `${i.nameFa} (${i.symbol.replace(/^TSE_/, "")}) | نماگر` : "نماد | نماگر" };
 }
 
-export default async function Page({ params }: { params: Promise<{ symbol: string; tab?: string[] }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ symbol: string; tab?: string[] }>; searchParams: Promise<{ tf?: string }> }) {
   const pr = await params; await syncInstruments();
   const raw = decodeURIComponent(pr.symbol).toUpperCase();
   if (raw.startsWith("TSE_")) await watch().catch(() => null); // fills the names of uncurated stocks
   const inst = findInstrument(raw); if (!inst) notFound();
   const tab = pr.tab?.[0] ?? ""; if (!TABS.some(([k]) => k === tab) || (pr.tab?.length ?? 0) > 1) notFound();
   const sym = inst.symbol; const u = await currentUser();
-  const s = await getSeries(sym, "1D", 1500).catch(() => null); const c = s?.candles ?? [];
+  const s = await getSeries(sym, "1D", 1500).catch(() => null); const c = s?.candles ?? []; const daily = c;
   const lastC = c[c.length - 1], prevC = c[c.length - 2]; const ch = lastC && prevC ? lastC.c - prevC.c : 0; const chp = prevC ? (ch / prevC.c) * 100 : 0;
   const eod = !!inst.timeframes && !inst.timeframes.includes("1h"); const code = tseCode(sym);
   const [ticker, title] = inst.market === "stock" ? [inst.nameFa.split(" — ")[0], inst.nameFa.split(" — ")[1] ?? inst.nameFa] : [sym, inst.nameFa];
@@ -98,12 +100,18 @@ export default async function Page({ params }: { params: Promise<{ symbol: strin
     body = nw.length ? <div className="sp-newslist">{nw.map((n) => <a key={n.id} href={n.link} target="_blank" rel="noopener nofollow" className="sp-news big"><b>{n.title}</b>{n.summary && <p>{n.summary}</p>}<span className="muted">{n.source} · {new Date(n.published_at).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" })}</span></a>)}</div>
       : <p className="muted">خبری با برچسب این نماد پیدا نشد. خبرها از منابعی که در پنل مدیریت تعریف شده‌اند خوانده و خودکار برچسب می‌خورند.</p>;
   } else if (tab === "technicals") {
+    // any timeframe the symbol's source serves; daily (already loaded) is the default
+    const tfs = TECH_TFS.filter((t) => tfAvailable(inst, t)); const want = (await searchParams).tf as Timeframe | undefined; const tf: Timeframe = want && tfs.includes(want) ? want : "1D";
+    const c = tf === "1D" ? daily : (await getSeries(sym, tf, 300).catch(() => null))?.candles ?? [];
+    const osc = c.length > 40 ? oscillators(c) : [], mas = c.length > 10 ? movingAverages(c) : []; const all = summarize([...osc, ...mas]);
     const so = summarize(osc), sm = summarize(mas);
+    const pick = tfs.length > 1 && <div className="sp-tfs">{tfs.map((t) => <Link key={t} href={`/symbols/${encodeURIComponent(sym)}/technicals${t === "1D" ? "" : `?tf=${t}`}`} className={t === tf ? "on" : ""} scroll={false}>{TF_FA[t]}</Link>)}</div>;
     const Table = ({ rows, title: t }: { rows: Reading[]; title: string }) => <div className="sp-card"><h3>{t}</h3><table className="t"><thead><tr><th>نام</th><th className="num">مقدار</th><th>خوانش</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.name}><td dir="ltr" style={{ textAlign: "start" }}>{r.name}</td><td className="num">{nf(r.value, 2)}</td><td className={r.vote > 0 ? "up" : r.vote < 0 ? "down" : "muted"}>{r.value == null ? "—" : r.vote > 0 ? "صعودی" : r.vote < 0 ? "نزولی" : "خنثی"}</td></tr>)}</tbody></table></div>;
-    body = c.length < 40 ? <p className="muted">برای محاسبه‌ی اندیکاتورها دیتای کافی نیست.</p> : <>
+    body = c.length < 40 ? <>{pick}<p className="muted">برای محاسبه‌ی اندیکاتورها در بازه‌ی {TF_FA[tf]} دیتای کافی نیست.</p></> : <>
+      {pick}
       <div className="sp-gauges"><Gauge score={so.score} label={so.label} title="نوسان‌گرها" size={230} /><Gauge score={all.score} label={all.label} title="جمع‌بندی" size={300} /><Gauge score={sm.score} label={sm.label} title="میانگین‌های متحرک" size={230} /></div>
-      <p className="muted" style={{ textAlign: "center", fontSize: 12 }}>بر پایه‌ی کندل روزانه · صعودی {nf(all.buy, 0)} · خنثی {nf(all.neutral, 0)} · نزولی {nf(all.sell, 0)} · این خلاصه، خوانش اندیکاتورهاست و توصیه‌ی خرید یا فروش نیست.</p>
+      <p className="muted" style={{ textAlign: "center", fontSize: 12 }}>بر پایه‌ی کندل {TF_FA[tf]} · صعودی {nf(all.buy, 0)} · خنثی {nf(all.neutral, 0)} · نزولی {nf(all.sell, 0)} · این خلاصه، خوانش اندیکاتورهاست و توصیه‌ی خرید یا فروش نیست.</p>
       <div className="sp-two"><Table rows={osc} title="نوسان‌گرها" /><Table rows={mas} title="میانگین‌های متحرک" /></div></>;
   } else if (tab === "seasonals") {
     const se = seasonals(c); const cell = (v: number | null, k: number) => <td key={k} className="num" style={{ background: v == null ? undefined : v >= 0 ? `rgba(8,153,129,${Math.min(0.55, Math.abs(v) / 30 + 0.08)})` : `rgba(242,54,69,${Math.min(0.55, Math.abs(v) / 30 + 0.08)})` }}>{v == null ? "" : nf(v, 1)}</td>;

@@ -49,7 +49,7 @@ export default function CryptoMap() {
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
             <h2 style={{ margin: 0, flex: 1, minWidth: 180 }}>نقشه <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>اندازه: ارزش معاملات · رنگ: تغییر ۲۴ ساعت</span></h2>
             <button className="pill" style={pill(even)} aria-pressed={even} onClick={() => setEven(!even)} title="اندازه‌ها با ریشه‌ی دوم ارزش معاملات؛ خانه‌های کوچک خواناتر می‌شوند و ترتیب اندازه‌ها عوض نمی‌شود">خانه‌های هم‌اندازه‌تر</button>
-            {COUNTS.map((k) => <button key={k} className="pill" style={pill(n === k)} aria-pressed={n === k} onClick={() => setN(k)}>{fmtNum(k, p, 0)} رمزارز</button>)}
+            {[...COUNTS.filter((k) => k < (data?.coins.length ?? 80)), data?.coins.length ?? 80].map((k) => <button key={k} className="pill" style={pill(n === k)} aria-pressed={n === k} onClick={() => setN(k)}>{fmtNum(k, p, 0)} رمزارز</button>)}
           </div>
           <Treemap cells={cells} height={520} onPick={(c) => { const coin = shown.find((x) => x.ticker === c.id); if (coin?.symbol) router.push(`/chart/${coin.symbol}`); else setPick(c.id); }} />
           <p className="note">{sel ? <><b className="ltr">{sel.base}</b>: قیمت <bdi>{fmtNum(sel.last, p)}</bdi> تتر، تغییر <bdi className={tone(sel.pct)}>{fmtPct(sel.pct, p)}</bdi>، بیشترین <bdi>{fmtNum(sel.high, p)}</bdi> و کمترین <bdi>{fmtNum(sel.low, p)}</bdi>، ارزش معاملات {usd(sel.quoteVol)}. </> : "روی هر خانه بزنید: رمزارزهایی که در نماگر چارت دارند به چارتشان می‌روند و جزئیات بقیه همین‌جا می‌آید. "}

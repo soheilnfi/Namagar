@@ -1,7 +1,8 @@
 // Website menu and logo (server-safe; used by the header and the footer).
 import Link from "next/link";
+import type { SiteMenu } from "@/lib/shell/nav";
 
-export const SITE_MENU: { fa: string; cols: { title?: string; items: { href: string; fa: string; sub?: string }[] }[] }[] = [
+export const SITE_MENU: SiteMenu = [
   { fa: "محصول", cols: [{ title: "تحلیل", items: [
     { href: "/chart/BTCUSDT", fa: "چارت پیشرفته", sub: "صدها اندیکاتور و ابزار رسم" }, { href: "/screener", fa: "فیلتر بازار", sub: "بصری یا با کد" },
     { href: "/script", fa: "اسکریپت و بک‌تست", sub: "آزمون استراتژی روی گذشته" }, { href: "/assistant", fa: "دستیار هوش مصنوعی", sub: "پرسش فارسی درباره‌ی بازار" }] },

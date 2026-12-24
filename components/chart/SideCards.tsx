@@ -7,14 +7,27 @@ import SymbolIcon from "@/components/SymbolIcon";
 import { Gauge } from "@/components/symbols/SymbolParts";
 import { oscillators, movingAverages, summarize, perf, ytd } from "@/lib/symbols/analysis";
 import { fmtPct, fmtDateTime, type Prefs } from "@/lib/fmt";
-import type { Candle, Instrument } from "@/lib/market/types";
+import { TF_FA, tfAvailable, type Candle, type Instrument, type Timeframe } from "@/lib/market/types";
 
 const MARKET_FA: Record<string, string> = { crypto: "رمزارز", gold: "طلا و سکه", fx: "ارز", metal: "فلزات", commodity: "کالا و انرژی", stock: "بورس تهران" };
+/** Timeframes of the technicals gauge, shortest first; a symbol only offers the ones its source serves. */
+const GAUGE_TFS: [Timeframe, string][] = [["1m", "۱د"], ["5m", "۵د"], ["15m", "۱۵د"], ["30m", "۳۰د"], ["1h", "۱س"], ["2h", "۲س"], ["4h", "۴س"], ["1D", "روز"], ["1W", "هفته"], ["1M", "ماه"]];
 const ago = (iso: string) => { const m = Math.max(1, Math.round((Date.now() - +new Date(iso)) / 60000)); return m < 60 ? `${m.toLocaleString("fa-IR")} دقیقه پیش` : m < 1440 ? `${Math.round(m / 60).toLocaleString("fa-IR")} ساعت پیش` : `${Math.round(m / 1440).toLocaleString("fa-IR")} روز پیش`; };
 
 export default function SideCards({ inst, prefs, price, changePct, change, asOf, fmt }: { inst: Instrument; prefs: Prefs; price: number | null; changePct: number | null; change: number | null; asOf: number | null; fmt: (n: number) => string }) {
   const [daily, setDaily] = useState<Candle[] | null>(null); const [news, setNews] = useState<{ title: string; link: string; published_at: string } | null>(null);
   const formula = inst.symbol.startsWith("=");
+  // technicals timeframe: remembered across symbols; falls back to daily when the symbol has no such bars
+  const [gtfRaw, setGtf] = useState<Timeframe>("1D"); const [bars, setBars] = useState<Candle[] | null>(null);
+  useEffect(() => { try { const v = localStorage.getItem("ng.gaugeTf") as Timeframe | null; if (v && GAUGE_TFS.some(([t]) => t === v)) setGtf(v); } catch {} }, []);
+  const tfs = useMemo(() => GAUGE_TFS.filter(([t]) => tfAvailable(inst, t)), [inst]);
+  const gtf: Timeframe = tfs.some(([t]) => t === gtfRaw) ? gtfRaw : "1D";
+  useEffect(() => {
+    setBars(null); if (formula || gtf === "1D") return;
+    let dead = false; const load = () => fetch(`/api/candles?symbol=${encodeURIComponent(inst.symbol)}&tf=${gtf}&limit=300`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!dead) setBars(j?.candles ?? []); }).catch(() => { if (!dead) setBars((b) => b ?? []); });
+    load(); const id = setInterval(load, 60_000); // a new bar opens every period; the live price below only moves the last one
+    return () => { dead = true; clearInterval(id); };
+  }, [inst.symbol, formula, gtf]);
   useEffect(() => {
     setDaily(null); setNews(null); if (formula) return;
     fetch(`/api/candles?symbol=${encodeURIComponent(inst.symbol)}&tf=1D&limit=1000`).then((r) => (r.ok ? r.json() : null)).then((j) => setDaily(j?.candles ?? [])).catch(() => setDaily([]));
@@ -22,12 +35,13 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
   }, [inst.symbol, formula]);
   const tiles = daily && daily.length > 5 ? [["۱ هفته", perf(daily, 7)], ["۱ ماه", perf(daily, 30)], ["۳ ماه", perf(daily, 91)], ["۶ ماه", perf(daily, 182)], ["امسال", ytd(daily)], ["۱ سال", perf(daily, 365)]] as [string, number | null][] : null;
   // live: today's daily bar follows the latest price, so the gauge moves with every tick
+  const src = gtf === "1D" ? daily : bars;
   const tech = useMemo(() => {
-    if (!daily || daily.length < 60) return null;
-    const c = daily.slice(); const t = c[c.length - 1];
+    if (!src || src.length < (gtf === "1D" ? 60 : 30)) return null;
+    const c = src.slice(); const t = c[c.length - 1];
     if (price != null && price > 0) c[c.length - 1] = { ...t, c: price, h: Math.max(t.h, price), l: Math.min(t.l, price) };
     return summarize([...oscillators(c), ...movingAverages(c)]);
-  }, [daily, price]);
+  }, [src, gtf, price]);
   const up = (changePct ?? 0) >= 0;
   return <>
     <section className="scd sc-sym">
@@ -44,10 +58,14 @@ export default function SideCards({ inst, prefs, price, changePct, change, asOf,
       <h3>عملکرد</h3>
       <div className="scd-perf">{tiles.map(([k, v]) => <div key={k} className={v == null ? "" : v >= 0 ? "pos" : "neg"}><b>{v == null ? "—" : fmtPct(v, prefs)}</b><span>{k}</span></div>)}</div>
     </section>}
-    {tech && <section className="scd scd-tech">
-      <h3>تکنیکال <span className="muted">روزانه</span></h3>
-      <Gauge score={tech.score} label={tech.label} size={220} tick={price} />
-      <div className="scd-votes">{([["down", "فروش", tech.sell], ["muted", "خنثی", tech.neutral], ["up", "خرید", tech.buy]] as const).map(([c, fa, n]) => <span key={fa} className={c}>{fa} <b key={n} className="vote-n">{n.toLocaleString("fa-IR")}</b></span>)}</div>
+    {!formula && (tech || (gtf !== "1D" && daily && daily.length >= 60)) && <section className="scd scd-tech">
+      <h3>تکنیکال <span className="muted">{TF_FA[gtf]}</span></h3>
+      {tfs.length > 1 && <div className="scd-tfs" role="tablist" aria-label="بازه‌ی زمانی تکنیکال">{tfs.map(([t, fa]) => <button key={t} role="tab" aria-selected={t === gtf} title={TF_FA[t]} className={t === gtf ? "on" : ""}
+        onClick={() => { setGtf(t); try { localStorage.setItem("ng.gaugeTf", t); } catch {} }}>{fa}</button>)}</div>}
+      {tech ? <>
+        <Gauge score={tech.score} label={tech.label} size={220} tick={price} />
+        <div className="scd-votes">{([["down", "فروش", tech.sell], ["muted", "خنثی", tech.neutral], ["up", "خرید", tech.buy]] as const).map(([c, fa, n]) => <span key={fa} className={c}>{fa} <b key={n} className="vote-n">{n.toLocaleString("fa-IR")}</b></span>)}</div>
+      </> : <p className="scd-tech-empty muted">{src == null ? "در حال محاسبه…" : `داده‌ی کافی برای بازه‌ی ${TF_FA[gtf]} در دسترس نیست.`}</p>}
     </section>}
   </>;
 }

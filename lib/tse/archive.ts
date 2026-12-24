@@ -129,13 +129,13 @@ export function breadthLines(days: Pick<BreadthDay, "up" | "down">[]) {
 type SecRow = { d: string; sector: string; chg: number | null; value: number | null; n?: number | null };
 /** Daily change of each sector weighted by the market value its stocks started the day with, chained into an index that is 100 before the sector's first archived
  *  day, with the same for the whole market (`market`). Thinly archived days are left out (see wellCovered). */
-export async function sectorIndex(limit = 400): Promise<{ days: string[]; sectors: { sector: string; values: (number | null)[]; value: number; n: number }[]; market: (number | null)[]; dropped: number }> {
+export async function sectorIndex(limit = 400, share = 0.5, floor = 20): Promise<{ days: string[]; sectors: { sector: string; values: (number | null)[]; value: number; n: number }[]; market: (number | null)[]; dropped: number }> {
   const r = await db.query(
     `SELECT d::text AS d, sector, (sum((close - yesterday) * shares) / nullif(sum(yesterday * shares), 0))::float8 AS chg, sum(value)::float8 AS value, count(*)::int AS n
      FROM tse_daily WHERE trades > 0 AND yesterday > 0 AND close > 0 AND sector <> '' AND d >= (SELECT min(d) FROM (SELECT DISTINCT d FROM tse_daily ORDER BY d DESC LIMIT $1) x)
      GROUP BY GROUPING SETS ((d, sector), (d)) ORDER BY d`, [limit]);
   const rows = r.rows as (Omit<SecRow, "sector" | "n"> & { sector: string | null; n: number })[];
-  const whole = rows.filter((x) => x.sector == null); const keep = new Set(wellCovered(whole).map((x) => x.d));
+  const whole = rows.filter((x) => x.sector == null); const keep = new Set(wellCovered(whole, share, floor).map((x) => x.d));
   const s = chainSectors(rows.filter((x): x is typeof x & { sector: string } => x.sector != null && keep.has(x.d)));
   const m = chainSectors(whole.filter((x) => keep.has(x.d)).map((x) => ({ ...x, sector: "" })));
   return { ...s, market: m.sectors[0]?.values ?? [], dropped: whole.length - keep.size };

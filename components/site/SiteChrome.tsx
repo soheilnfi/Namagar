@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ScrambleHover from "./ScrambleHover";
 import { usePathname } from "next/navigation";
-import { SITE_MENU, Logo } from "./menu";
+import { Logo } from "./menu";
+import type { SiteMenu } from "@/lib/shell/nav";
 
-export default function SiteChrome({ name, user, children, footer }: { name: string; user: boolean; children: React.ReactNode; footer: React.ReactNode }) {
+export default function SiteChrome({ name, user, children, footer, menu: items }: { name: string; user: boolean; children: React.ReactNode; footer: React.ReactNode; menu: SiteMenu }) {
   const [tone, setTone] = useState<"dark" | "light">("dark"); const [menu, setMenu] = useState<string | null>(null); const [cta, setCta] = useState(false); const [mob, setMob] = useState(false);
   const path = usePathname(); const head = useRef<HTMLElement>(null);
   useEffect(() => { setMenu(null); setMob(false); }, [path]);
@@ -28,7 +29,7 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
   return <div className="st"><ScrambleHover />
     <header ref={head} className={`st-head ${tone}`} onMouseLeave={() => setMenu(null)}>
       <Logo name={name} />
-      <nav className="st-nav">{SITE_MENU.map((m) => <div key={m.fa} className="st-nav-g" onMouseEnter={() => setMenu(m.fa)}>
+      <nav className="st-nav">{items.map((m) => <div key={m.fa} className="st-nav-g" onMouseEnter={() => setMenu(m.fa)}>
         <button aria-expanded={menu === m.fa} onClick={() => setMenu(menu === m.fa ? null : m.fa)}>{m.fa}<span className="st-car"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M2.5 4.25 6 7.75l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span></button>
         {menu === m.fa && <div className="st-mega">{m.cols.map((c, i) => <div key={i} className="st-col">{c.title && <div className="st-eyebrow">{c.title}</div>}
           {c.items.map((it) => <Link key={it.href} href={it.href}><b>{it.fa}</b>{it.sub && <span>{it.sub}</span>}</Link>)}</div>)}</div>}
@@ -37,7 +38,7 @@ export default function SiteChrome({ name, user, children, footer }: { name: str
       {user ? <Link className="st-btn solid" href="/market">ورود به پنل</Link> : <><Link className="st-link" href="/login">ورود</Link><Link className="st-btn solid" href="/register">شروع رایگان</Link></>}
       <button className="st-burger" onClick={() => setMob(!mob)} aria-label={mob ? "بستن منو" : "منو"} aria-expanded={mob}><Icon n={mob ? "close" : "menu"} size={22} /></button>
     </header>
-    {mob && <div className="st-mob">{SITE_MENU.map((m) => <div key={m.fa}><div className="st-eyebrow">{m.fa}</div>{m.cols.flatMap((c) => c.items).map((it) => <Link key={it.href} href={it.href}>{it.fa}</Link>)}</div>)}</div>}
+    {mob && <div className="st-mob">{items.map((m) => <div key={m.fa}><div className="st-eyebrow">{m.fa}</div>{m.cols.flatMap((c) => c.items).map((it) => <Link key={it.href} href={it.href}>{it.fa}</Link>)}</div>)}</div>}
     <main>{children}</main>
     {footer}
     <div className={`st-float ${cta ? "on" : ""}`} aria-hidden={!cta}>

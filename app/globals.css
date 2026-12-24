@@ -1238,3 +1238,12 @@ body.dragging { cursor: grabbing; user-select: none; }
 .ps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; } .ps-grid .field { margin-bottom: 10px; }
 .modal.ps-modal { width: min(560px, 94vw); padding: 18px; overflow: auto; max-height: 84vh; } .modal.ps-modal input { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 13px; }
 .modal.ps-modal h3 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+
+/* technicals gauge: timeframe picker */
+.scd-tfs { align-self: stretch; display: flex; gap: 1px; background: var(--panel2); border-radius: 8px; padding: 2px; margin-bottom: 6px; }
+.scd-tfs button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.scd-tfs button:hover { color: var(--text); } .scd-tfs button.on { background: var(--panel); color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.scd-tech-empty { font-size: 12px; padding: 34px 0; text-align: center; }
+.sp-tfs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; background: var(--panel2); border-radius: 10px; padding: 3px; width: fit-content; max-width: 100%; margin: 0 auto 18px; }
+.sp-tfs a { padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; } .sp-tfs a:hover { color: var(--text); }
+.sp-tfs a.on { background: var(--panel); color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.15); }

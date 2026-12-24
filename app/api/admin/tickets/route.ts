@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
-import { staff, isErr, adminLog, ROLES } from "@/lib/server/admin";
+import { staff, isErr, adminLog, roles } from "@/lib/server/admin";
 import { notify } from "@/lib/server/social";
 import { getSetting, getRaw } from "@/lib/server/settings";
 import { CATEGORIES, STATUS_FA, thread } from "@/lib/server/tickets";
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     (SELECT plan FROM subscriptions s WHERE s.user_id=t.user_id AND s.expires_at>now()) AS plan
     FROM tickets t JOIN users u ON u.id=t.user_id LEFT JOIN users a ON a.id=t.assigned_to ${where.length ? "WHERE " + where.join(" AND ") : ""}
     ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, t.priority, t.updated_at LIMIT 200`, args)).rows;
-  const staffList = (await db.query("SELECT id, display_name FROM users WHERE role = ANY($1)", [Object.entries(ROLES).filter(([, v]) => v.areas.includes("tickets")).map(([k]) => k)])).rows;
+  const staffList = (await db.query("SELECT id, display_name FROM users WHERE role = ANY($1)", [Object.entries(await roles()).filter(([, v]) => v.areas.includes("tickets")).map(([k]) => k)])).rows;
   const counts = (await db.query("SELECT status, count(*)::int n FROM tickets GROUP BY status")).rows;
   return NextResponse.json({ rows: rows.map((r) => ({ ...r, id: Number(r.id), late: r.status === "open" && Date.now() - new Date(r.updated_at).getTime() > sla * 3600_000 })), staff: staffList.map((x) => ({ id: Number(x.id), name: x.display_name })),
     counts: Object.fromEntries(counts.map((c) => [c.status, c.n])), categories: CATEGORIES, statusFa: STATUS_FA, canned: await getRaw("cannedReplies", []) });

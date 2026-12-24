@@ -5,7 +5,7 @@ import { useState } from "react";
 import { act, ago, Err, fa, Section, useApi, when } from "./ui";
 
 type Row = { id: number; email: string; display_name: string; handle: string | null; role: string; banned: boolean; totp: boolean; created_at: string; plan: string | null; last_seen: string | null };
-type List = { rows: Row[]; total: number; roles: Record<string, string> };
+type List = { rows: Row[]; total: number; roles: Record<string, string>; canRole: boolean };
 type Detail = {
   user: Row & { verified: boolean; banned_at: string | null; phone: string | null; phone_verified_at: string | null; deleted_at: string | null; ref_code: string | null; referred_by: number | null };
   plan: { id: string; fa: string; expiresAt: string | null; via?: string };
@@ -20,7 +20,7 @@ export default function Users({ canWrite, plans, initial }: { canWrite: boolean;
   const [q, setQ] = useState(""); const [filter, setFilter] = useState(""); const [page, setPage] = useState(0); const [sel, setSel] = useState<number | null>(initial ?? null);
   const url = `/api/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&page=${page}`;
   const { data, error, reload } = useApi<List>(url);
-  if (sel) return <UserDetail id={sel} canWrite={canWrite} plans={plans} roles={data?.roles ?? {}} onBack={() => { setSel(null); reload(); }} />;
+  if (sel) return <UserDetail id={sel} canWrite={canWrite} plans={plans} roles={data?.roles ?? {}} canRole={!!data?.canRole} onBack={() => { setSel(null); reload(); }} />;
   return (
     <Section title={`کاربران${data ? ` (${fa(data.total)})` : ""}`} actions={<a className="btn sm" href={url.replace("?", "?format=csv&")}>خروجی CSV</a>}>
       <div className="row" style={{ marginBottom: 10 }}>
@@ -40,7 +40,7 @@ export default function Users({ canWrite, plans, initial }: { canWrite: boolean;
   );
 }
 
-function UserDetail({ id, canWrite, plans, roles, onBack }: { id: number; canWrite: boolean; plans: { id: string; fa: string }[]; roles: Record<string, string>; onBack: () => void }) {
+function UserDetail({ id, canWrite, plans, roles, canRole, onBack }: { id: number; canWrite: boolean; plans: { id: string; fa: string }[]; roles: Record<string, string>; canRole: boolean; onBack: () => void }) {
   const { data: d, error, reload } = useApi<Detail>(`/api/admin/users?id=${id}`);
   const [grant, setGrant] = useState({ plan: plans.find((p) => p.id !== "free")?.id ?? "", days: 30, reason: "" }); const [note, setNote] = useState(""); const [msg, setMsg] = useState("");
   const run = (body: object, ok: string) => act(`/api/admin/users?id=${id}`, body, ok, reload);
@@ -60,7 +60,7 @@ function UserDetail({ id, canWrite, plans, roles, onBack }: { id: number; canWri
       </Section>
       {canWrite && <Section title="عملیات">
         <div className="stack">
-          <div className="row"><span style={{ minWidth: 90 }}>نقش</span><Select value={u.role} onChange={async (e) => { const role = e.target.value; if (await askYes(`نقش به «${roles[role]}» تغییر کند؟`)) run({ act: "role", role }, "نقش تغییر کرد"); }}>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+          <div className="row"><span style={{ minWidth: 90 }}>نقش</span>{canRole ? <Select value={u.role} onChange={async (e) => { const role = e.target.value; if (await askYes(`نقش به «${roles[role]}» تغییر کند؟`)) run({ act: "role", role }, "نقش تغییر کرد"); }}>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select> : <b>{roles[u.role] ?? u.role}</b>}
             <button className="btn sm" onClick={() => run({ act: "verify", on: !u.verified }, "ذخیره شد")}>{u.verified ? "برداشتن نشان تأیید" : "نشان تأیید"}</button></div>
           <div className="row"><span style={{ minWidth: 90 }}>هدیه‌ی اشتراک</span><Select value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>{plans.map((p) => <option key={p.id} value={p.id}>{p.fa}</option>)}</Select>
             <input type="number" value={grant.days} min={1} max={3650} onChange={(e) => setGrant({ ...grant, days: Number(e.target.value) })} style={{ width: 70 }} /> روز

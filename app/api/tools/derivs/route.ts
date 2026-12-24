@@ -4,6 +4,7 @@ import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { binanceTicker, derivSymbols, fundingHistory, fundingYearly, hasFutures, lsRatio, oiHistory, openInterest, PERIODS, PERIOD_SEC, premium, takerRatio, topRatio, type Period } from "@/lib/market/derivatives";
 import { liq24h, liqSeries, oiArchiveDaily } from "@/lib/server/derivs";
 import { bad, ip, limited } from "@/lib/server/http";
+import { analysisLimits, getSetting } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 const last = <T,>(a: T[]) => a[a.length - 1];
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     } catch (e) { return bad(/400/.test((e as Error).message) ? "این نماد بازار آتی ندارد" : "آمار بازار آتی در دسترس نیست", 502); }
   }
   const liq = await liq24h();
-  const rows = (await Promise.all(derivSymbols().map(async (i) => {
+  const rows = (await Promise.all(derivSymbols(analysisLimits(await getSetting("analysis")).derivSymbols).map(async (i) => {
     const tk = i.sources[0].ticker;
     try {
       const [p, oiNow, hist, ls, top, taker] = await Promise.all([premium(tk), openInterest(tk), oiHistory(tk, "1h", 25).catch(() => []), lsRatio(tk, "1h", 1).catch(() => []), topRatio(tk, "1h", 1).catch(() => []), takerRatio(tk, "1h", 1).catch(() => [])]);

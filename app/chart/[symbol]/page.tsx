@@ -6,7 +6,8 @@ import { parseFormula, symbolsOf } from "@/lib/chart/formula";
 import type { Instrument } from "@/lib/market/types";
 import Workspace from "@/components/Workspace";
 import Rail from "@/components/shell/Rail";
-import { NAV } from "@/components/shell/AppShell";
+import { getSetting } from "@/lib/server/settings";
+import { resolvedNav } from "@/components/shell/AppShell";
 
 /** Plain symbols, or a formula such as =BTCUSDT/ETHUSDT (every symbol in it must exist). */
 function resolve(raw: string): Instrument | undefined {
@@ -28,6 +29,6 @@ export default async function ChartPage({ params }: { params: Promise<{ symbol: 
   await syncInstruments();
   const inst = resolve((await params).symbol);
   if (!inst) notFound();
-  const user = await currentUser();
-  return <div className="chart-page"><Workspace instrument={inst} instruments={INSTRUMENTS} user={user ? { displayName: user.displayName } : null} /><Rail nav={NAV} user={!!user} onChart /></div>;
+  const [user, nav, site] = await Promise.all([currentUser(), resolvedNav(), getSetting("site")]);
+  return <div className="chart-page"><Workspace instrument={inst} instruments={INSTRUMENTS} user={user ? { displayName: user.displayName } : null} disclaimer={site.disclaimer} /><Rail nav={nav} user={!!user} onChart /></div>;
 }

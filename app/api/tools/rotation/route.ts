@@ -7,6 +7,7 @@ import { mainAssets, type Unit } from "@/lib/server/assets";
 import { lastDay, sharedDays } from "@/lib/market/intermarket";
 import { quadrantOf, rrg, rrgHave, rrgNeed, RRG_PRESETS } from "@/lib/market/rrg";
 import { bad, ip, limited } from "@/lib/server/http";
+import { analysisLimits, getSetting } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 const TAIL = 8;
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ...base, universe: "assets", unit, failed, bench: { key: bench.symbol, fa: bench.fa }, benches: assets.map((a) => ({ key: a.symbol, fa: a.fa })),
         have: Math.max(0, ...items.map((i) => i.have)), from: null, asOf: lastDay(bench.days) * 86400, items });
     }
-    const s = await sectorIndex(400);
+    const a = analysisLimits(await getSetting("analysis")); const s = await sectorIndex(400, a.breadthShare, a.breadthFloor);
     const items = s.sectors.map((x) => { const tail = rrg(x.values, s.market, p, TAIL); return { key: x.sector, fa: sectorName(x.sector), link: null, have: rrgHave(x.values, s.market), n: x.n, value: x.value, tail, quadrant: tail.length ? quadrantOf(tail[tail.length - 1]) : null }; })
       .sort((a, b) => b.value - a.value);
     const lastD = s.days[s.days.length - 1];

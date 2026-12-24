@@ -3,12 +3,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "./db";
 import { currentUser } from "./auth";
 import { bad, ip, limited, sameOrigin } from "./http";
+import { getRaw } from "./settings";
+import { mergeRoles, type RoleMap } from "@/lib/admin/roles";
 
 export const AREAS = {
   dashboard: "داشبورد", users: "کاربران", usersWrite: "تغییر کاربران", plans: "پلن‌ها و تخفیف", symbols: "نمادها و بازار", settings: "تنظیمات و فیچرها",
   content: "صفحات و بنرها", faq: "سؤالات متداول", tickets: "پشتیبانی", health: "سلامت داده و وضعیت", finance: "گزارش مالی", log: "گزارش فعالیت",
+  subscriptions: "اشتراک‌ها و سازمان‌ها", broadcast: "اعلان همگانی", community: "محتوای کاربران و بازارچه", integrations: "API و اتصال‌ها", staff: "کارکنان و نقش‌ها",
 } as const;
 export type Area = keyof typeof AREAS;
+/** Default roles. The live set (these with the panel's overrides, plus custom roles) comes from `roles()`. */
 export const ROLES: Record<string, { fa: string; areas: Area[] }> = {
   admin: { fa: "مدیر کل", areas: Object.keys(AREAS) as Area[] },
   support: { fa: "پشتیبان", areas: ["users", "tickets", "faq", "health"] },
@@ -17,13 +21,15 @@ export const ROLES: Record<string, { fa: string; areas: Area[] }> = {
   mod: { fa: "ناظر", areas: [] },
   user: { fa: "کاربر", areas: [] },
 };
+/** Roles as edited in the panel (cached with the other settings, so a change applies within seconds). */
+export async function roles(): Promise<RoleMap> { return mergeRoles(ROLES, await getRaw<unknown>("roles", null), Object.keys(AREAS)); }
 export type Staff = { id: number; role: string; ip: string; areas: Area[] };
 
 /** Staff member allowed in this area, or null. Used by pages (no request object). */
 export async function staffMember(): Promise<(Staff & { totp: boolean }) | null> {
   const u = await currentUser(); if (!u) return null;
   const r = (await db.query("SELECT role, totp_enabled_at IS NOT NULL AS totp FROM users WHERE id=$1 AND banned_at IS NULL", [u.id])).rows[0];
-  const areas = ROLES[r?.role]?.areas ?? []; if (!areas.length) return null;
+  const areas = ((await roles())[r?.role]?.areas ?? []) as Area[]; if (!areas.length) return null;
   return { id: u.id, role: r.role, ip: "", areas, totp: r.totp };
 }
 /** Guard for admin API routes. Returns the staff member or an error response. */
