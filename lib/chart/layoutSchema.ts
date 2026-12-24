@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TIMEFRAMES } from "../market/types";
 import { TOOL_POINTS } from "./engine";
 import { byId } from "./library";
+import { isExternal } from "./external";
 import { TYPE_FA } from "./transforms";
 
 const Point = z.object({ t: z.number().finite(), p: z.number().finite() });
@@ -10,7 +11,7 @@ export const Drawing = z.object({
   id: z.string().max(40), tool: z.enum(Object.keys(TOOL_POINTS) as [string, ...string[]]), a: Point, b: Point, more: z.array(Point).max(100).optional(),
   text: z.string().max(200).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), dash: z.boolean().optional(), locked: z.boolean().optional(), hidden: z.boolean().optional(), width: z.number().min(1).max(12).optional(),
 });
-const known = (k: string) => byId.has(k) || k.startsWith("iran_");
+const known = (k: string) => byId.has(k) || isExternal(k);
 const Params = z.record(z.string().max(20), z.number().finite()).optional();
 export const Settings = z.object({
   tf: z.enum(TIMEFRAMES as unknown as [string, ...string[]]),

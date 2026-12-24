@@ -21,7 +21,8 @@ export async function loadCandles(symbol: string, tf: Timeframe, limit: number):
   if (!enabled()) return null;
   const r = await db.query(
     `SELECT extract(epoch FROM t)::bigint AS t,o,h,l,c,v,source FROM
-       (SELECT * FROM candles WHERE symbol=$1 AND tf=$2 AND ($4 OR source=(SELECT source FROM candles WHERE symbol=$1 AND tf=$2 ORDER BY t DESC LIMIT 1)) ORDER BY t DESC LIMIT $3) x ORDER BY t`,
+       (SELECT * FROM candles WHERE symbol=$1 AND tf=$2 AND l > 0 AND o > 0 AND ($4 OR source=(SELECT source FROM candles WHERE symbol=$1 AND tf=$2 ORDER BY t DESC LIMIT 1)) ORDER BY t DESC LIMIT $3) x ORDER BY t`,
+    // rows with a zero low are no-trade days archived before the provider learned to skip them: never drawn
     // exchanges open their intraday bars at different minutes, so one source only; days are aligned and can be joined
     [symbol, tf, limit, tf === "1D" || tf === "1W" || tf === "1M"],
   );

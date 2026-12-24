@@ -7,8 +7,8 @@ import { userPlan } from "@/lib/billing/server";
 import { freePlan } from "@/lib/billing/catalog";
 import { bad, ip, limited } from "@/lib/server/http";
 
-const MK = z.enum(["crypto", "gold", "fx", "metal", "stock"]);
-const Body = z.object({ group: GroupS, markets: z.array(MK).max(5).default([]), code: z.string().max(3000).optional() });
+const MK = z.enum(["crypto", "gold", "fx", "metal", "commodity", "stock"]);
+const Body = z.object({ group: GroupS, markets: z.array(MK).max(6).default([]), code: z.string().max(3000).optional() });
 export async function POST(req: NextRequest) {
   if (limited(`scr:${ip(req)}`, 60, 60_000)) return bad("درخواست زیاد است", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("فیلتر نامعتبر است");

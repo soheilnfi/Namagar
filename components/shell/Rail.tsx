@@ -14,7 +14,7 @@ const useSymHref = () => { const c = useContext(OnChart); return (s: string) => 
 type P = "watch" | "alerts" | "hot" | "calendar" | "news" | "notes" | "chat" | "apps";
 const ICONS: Record<P | "help", string> = { watch: "list", alerts: "clock", hot: "pattern", calendar: "calendar", news: "news", notes: "bell", chat: "chat", apps: "apps", help: "help" };
 const TITLE: Record<P, string> = { watch: "واچ‌لیست", alerts: "هشدارها", hot: "پرتغییرها", calendar: "تقویم اقتصادی", news: "اخبار", notes: "اعلان‌ها", chat: "پیام‌ها و گفت‌وگوها", apps: "همه‌ی محصولات" };
-const GROUPS: { k: string; fa: string; m: string[] }[] = [{ k: "stock", fa: "بورس", m: ["stock"] }, { k: "gold", fa: "طلا، سکه و فلزات", m: ["gold", "metal"] }, { k: "fx", fa: "ارز", m: ["fx"] }, { k: "crypto", fa: "رمزارز", m: ["crypto"] }];
+const GROUPS: { k: string; fa: string; m: string[] }[] = [{ k: "stock", fa: "بورس", m: ["stock"] }, { k: "gold", fa: "طلا، سکه و فلزات", m: ["gold", "metal"] }, { k: "commodity", fa: "کالا و انرژی", m: ["commodity"] }, { k: "fx", fa: "ارز", m: ["fx"] }, { k: "crypto", fa: "رمزارز", m: ["crypto"] }];
 const nf = (n: number | null, d = 2) => (n == null ? "—" : n.toLocaleString("fa-IR", { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, 2) }));
 const dec = (n: number, d: number) => (Math.abs(n) >= 1000 ? Math.min(d, 2) : Math.abs(n) < 10 ? 4 : 2);
 

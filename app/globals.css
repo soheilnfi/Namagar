@@ -1220,3 +1220,21 @@ body.dragging { cursor: grabbing; user-select: none; }
 .dlg-b .dlg-danger { background: var(--down); border-color: transparent; color: #fff; font-weight: 700; } .dlg-b .dlg-danger:hover { filter: brightness(.93); }
 @media (max-width: 640px) { .dlg-bg.dlg-bg { place-items: end center; padding: 10px; } }
 @media (prefers-reduced-motion: reduce) { .dlg { animation: none; } }
+
+/* small time-series charts on pages (components/TimeChart) */
+.tchart-ax { position: absolute; left: 4px; font-size: 10.5px; color: var(--muted); direction: ltr; pointer-events: none; background: color-mix(in srgb, var(--panel) 70%, transparent); padding: 0 3px; border-radius: 3px; }
+.tchart-leg { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font-size: 12px; margin-top: 8px; }
+.tchart-leg button { display: inline-flex; gap: 5px; align-items: center; color: var(--text); }
+.tchart-leg button i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+.tchart-leg button b { font-weight: 700; margin-inline-start: 2px; }
+
+/* multi-timeframe table in the chart side panel, position-size calculator */
+.mtf { width: 100%; border-collapse: collapse; font-size: 12px; } .mtf th { text-align: start; font-weight: 600; color: var(--muted); font-size: 11px; padding: 4px 4px 6px; }
+.mtf td { padding: 6px 4px; border-top: 1px dashed var(--line); white-space: nowrap; } .mtf tbody tr { cursor: pointer; } .mtf tbody tr:hover, .mtf tbody tr.on { background: var(--hover); }
+.mtf td.num, .mtf th.num { text-align: end; direction: ltr; } .mtf .up { color: var(--up); } .mtf .down { color: var(--down); }
+.mtf-m { position: relative; display: inline-block; width: 34px; height: 5px; border-radius: 3px; background: var(--panel2); margin-inline-end: 6px; vertical-align: middle; overflow: hidden; }
+.mtf-m i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.spn-note { font-size: 11px; line-height: 1.9; color: var(--muted); margin: 8px 0 0; }
+.ps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; } .ps-grid .field { margin-bottom: 10px; }
+.modal.ps-modal { width: min(560px, 94vw); padding: 18px; overflow: auto; max-height: 84vh; } .modal.ps-modal input { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 13px; }
+.modal.ps-modal h3 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }

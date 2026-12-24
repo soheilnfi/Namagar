@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   });
   return NextResponse.json({ rows, providers: PROVIDERS });
 }
-const Inst = z.object({ nameFa: z.string().trim().min(1).max(80), market: z.enum(["crypto", "gold", "fx", "metal", "stock"]), quote: z.enum(["USDT", "IRT", "USD"]),
+const Inst = z.object({ nameFa: z.string().trim().min(1).max(80), market: z.enum(["crypto", "gold", "fx", "metal", "commodity", "stock"]), quote: z.enum(["USDT", "IRT", "USD"]),
   decimals: z.number().int().min(0).max(8), tradingHours: z.enum(["24x7", "tse"]), timeframes: z.array(z.enum(TIMEFRAMES as unknown as [string, ...string[]])).optional(),
   sources: z.array(z.object({ provider: z.enum(PROVIDERS), ticker: z.string().trim().min(1).max(40).regex(/^[\w:.-]+$/) })).min(1).max(4) });
 const Body = z.discriminatedUnion("act", [

@@ -12,9 +12,9 @@ import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtDateTime } from "@/lib/fmt";
 
 type Row = { symbol: string; nameFa: string; market: keyof typeof MARKET_FA; m: Partial<Record<Metric, number>>; board?: string };
-const MKTS = ["crypto", "gold", "fx", "metal", "stock"] as const;
-const ALL_COLS: Metric[] = ["price", "chg1d", "chg7d", "chg30d", "rsi14", "distSma50", "distSma200", "volRatio", "fromHigh52", "bubble", "pe", "valueB", "netInflowB", "buyerPower", "indBuyShare"];
-const SHORT: Partial<Record<Metric, string>> = { pe: "P/E", valueB: "ارزش (میلیارد)", netInflowB: "ورود حقیقی (میلیارد)", buyerPower: "قدرت خریدار", indBuyShare: "سهم خرید حقیقی" };
+const MKTS = ["crypto", "gold", "fx", "metal", "commodity", "stock"] as const;
+const ALL_COLS: Metric[] = ["price", "chg1d", "chg7d", "chg30d", "rsi14", "distSma50", "distSma200", "volRatio", "fromHigh52", "bubble", "pe", "pb", "ps", "roe", "netMargin", "debtEquity", "valueB", "netInflowB", "buyerPower", "indBuyShare"];
+const SHORT: Partial<Record<Metric, string>> = { pe: "P/E", valueB: "ارزش (میلیارد)", netInflowB: "ورود حقیقی (میلیارد)", buyerPower: "قدرت خریدار", indBuyShare: "سهم خرید حقیقی", pb: "P/B", ps: "P/S", roe: "ROE", netMargin: "حاشیه‌ی سود خالص", debtEquity: "بدهی به حقوق مالکانه" };
 const newCond = (): Cond => ({ metric: "chg7d", op: ">", value: 0 });
 
 function GroupEditor({ g, onChange, onRemove, depth }: { g: Group; onChange: (g: Group) => void; onRemove?: () => void; depth: number }) {
@@ -46,7 +46,7 @@ function GroupEditor({ g, onChange, onRemove, depth }: { g: Group; onChange: (g:
 
 type Saved = { id: string; name: string; definition: { group: Group; markets: string[]; code?: string }; visibility: "private" | "link" | "public"; share_token: string | null; description: string; category: string | null; copies: number };
 type Shared = { id: string; name: string; definition: Saved["definition"]; description: string; category: string | null; copies: number; token: string; author: string; handle: string | null; rating: number | null; votes: number; comments: number | { id: number; body: string; created_at: string; author: string }[]; myStars?: number | null };
-type Hist = { rows: (Row & { fwd: (number | null)[] })[]; stats: { h: number; n: number; avg: number | null; win: number | null }[]; tested: number };
+type Hist = { rows: (Row & { fwd: (number | null)[] })[]; stats: { h: number; n: number; avg: number | null; win: number | null }[]; tested: number; boardDay: string | null };
 const post = (url: string, body: unknown, method = "POST") => fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export default function Screener() {
@@ -87,7 +87,7 @@ export default function Screener() {
     const r = await post("/api/screener/saved", { name, definition: def() }); const j = await r.json();
     if (!r.ok) setErr(j.error); else { setCurrent(j.id); setInfo("ذخیره شد"); saved.reload(); setSide("saved"); }
   };
-  const fmtM = (k: Metric, v?: number) => v == null ? "—" : fmtNum(v, p, k === "price" ? undefined : k === "volRatio" ? 2 : 1) + (METRICS[k].unit === "٪" ? "٪" : METRICS[k].unit === "×" ? "×" : "");
+  const fmtM = (k: Metric, v?: number) => v == null ? "—" : fmtNum(v, p, k === "price" ? undefined : k === "volRatio" || k === "pb" || k === "ps" || k === "debtEquity" ? 2 : 1) + (METRICS[k].unit === "٪" ? "٪" : METRICS[k].unit === "×" ? "×" : "");
   const csv = () => {
     const esc = (x: string) => (/^[=+\-@\t\r]/.test(x) ? `'${x}` : x).replace(/"/g, '""');
     const lines = [["symbol", "name", ...COLS.map((k) => METRICS[k].fa)], ...rows.map((r) => [r.symbol, r.nameFa, ...COLS.map((k) => (r.m[k] == null ? "" : String(+r.m[k]!.toFixed(4))))])];
@@ -138,6 +138,7 @@ export default function Screener() {
             <div style={{ fontSize: 12, marginTop: 4 }} className="muted">کد همراه با شرط‌های بصری اجرا می‌شود (هر دو باید برقرار باشند). <button style={{ color: "var(--accent)" }} onClick={() => setHelp(!help)}>{help ? "بستن راهنما" : "متغیرها و راهنما"}</button></div>
             {help && <div style={{ fontSize: 12, marginTop: 8, maxHeight: 260, overflow: "auto", border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
               <p>عملگرها: <code dir="ltr">{"+ - * / % > < >= <= == != && || ! and or not"}</code> · توابع: <code dir="ltr">abs min max round sqrt between(x,a,b)</code> · نام ناشناخته خطا می‌دهد و مقدار ناموجود شرط را نادرست می‌کند. سازگاری با فیلترهای تابلوی بورس کامل نیست (آرایه‌های تاریخچه مثل <code dir="ltr">[ih]</code> پشتیبانی نمی‌شوند).</p>
+              <p>سنجه‌های بنیادی (<code dir="ltr">pb ps roe roa netMargin opMargin grossMargin debtEquity</code>) از آخرین صورت مالی منتشرشده‌ی هر شرکت در کدال حساب می‌شوند: سود و فروش دوره‌های میان‌دوره‌ای به نسبت ماه‌ها سالانه شده و حقوق مالکانه و دارایی، مانده‌ی پایان دوره است. بانک‌ها، بیمه‌ها و شرکت‌هایی که صورت مالی‌شان هنوز خوانده نشده این سنجه‌ها را ندارند. در اجرای تاریخی فقط صورتی به کار می‌رود که تا آن روز منتشر شده بود.</p>
               <table className="t"><tbody>{(Object.keys(METRICS) as Metric[]).map((k) => <tr key={k}><td dir="ltr"><code>{k}</code></td><td>{METRICS[k].fa}</td></tr>)}
                 {Object.entries(TSE_VARS).map(([k, v]) => <tr key={k}><td dir="ltr"><code>{k}</code></td><td>{v}</td></tr>)}</tbody></table>
             </div>}
@@ -199,7 +200,7 @@ export default function Screener() {
       </div>
       <div className="panel scroll-x" style={{ marginTop: 16 }}>
         <h2>اجرای تاریخی</h2>
-        <p className="muted" style={{ fontSize: 12 }}>همین فیلتر روی کندل‌های روزانه‌ی یک روز گذشته اجرا می‌شود و بازده نمادهای خروجی چند روز بعد را نشان می‌دهد. داده‌ی تابلو (صف، حقیقی و حقوقی، P/E) برای روزهای گذشته آرشیو نشده و شرط‌های آن در اجرای تاریخی برقرار نمی‌شوند.</p>
+        <p className="muted" style={{ fontSize: 12 }}>همین فیلتر روی یک روز گذشته اجرا می‌شود و بازده نمادهای خروجی چند روز بعد را نشان می‌دهد. سهام بورس روی تابلوی بایگانی‌شده‌ی همان روز (حقیقی و حقوقی، ارزش معاملات، P/E و صف) سنجیده می‌شوند؛ برای روزهایی که بایگانی به آن‌ها نمی‌رسد فقط نمادهای دارای کندل روزانه بررسی می‌شوند. صف روزهای پیش از شروع بایگانی در دسترس نیست.</p>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <label className="field" style={{ margin: 0 }}>تاریخ (میلادی)<input className="inp" type="date" dir="ltr" value={hist.date} max={new Date(Date.now() - 864e5).toISOString().slice(0, 10)} onChange={(e) => setHist({ ...hist, date: e.target.value })} /></label>
           <label className="field" style={{ margin: 0 }}>بازده پس از (روز)<input className="inp" dir="ltr" value={hist.h} onChange={(e) => setHist({ ...hist, h: e.target.value })} style={{ width: 120 }} /></label>
@@ -208,6 +209,7 @@ export default function Screener() {
         {hist.out && <>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "12px 0", fontSize: 13 }}>
             <span>{fmtNum(hist.out.rows.length, p, 0)} نماد از {fmtNum(hist.out.tested, p, 0)} نماد بررسی‌شده</span>
+            <span className="muted">{hist.out.boardDay ? <>تابلوی بورس: روز <bdi>{hist.out.boardDay}</bdi></> : "تابلوی بورس برای این روز بایگانی نشده است"}</span>
             {hist.out.stats.map((s) => <span key={s.h}>پس از {fmtNum(s.h, p, 0)} روز: میانگین <b className={(s.avg ?? 0) >= 0 ? "up" : "down"}>{s.avg == null ? "—" : `${fmtNum(s.avg, p, 2)}٪`}</b> · برد {s.win == null ? "—" : `${fmtNum(s.win, p, 0)}٪`}</span>)}
           </div>
           <table className="t"><thead><tr><th>نماد</th><th className="num">قیمت آن روز</th>{hist.out.stats.map((s) => <th key={s.h} className="num">بازده {fmtNum(s.h, p, 0)} روز</th>)}</tr></thead>

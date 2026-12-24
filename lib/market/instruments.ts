@@ -34,6 +34,14 @@ export const BUILTIN: Instrument[] = [
   tgju("MESGHAL", "مثقال طلا", "gold", "mesghal"),
   tgju("USDIRT", "دلار آزاد", "fx", "price_dollar_rl"),
   tgju("EURIRT", "یورو آزاد", "fx", "price_eur"),
+  // Global commodities, end of day, in dollars. Only the series the source really serves are listed: when checked on
+  // 2026-12-24 its copper, zinc, lead, nickel, tin and WTI pages (basemetal-copper, basemetal-zinc, basemetal-lead,
+  // basemetal-nickel, basemetal-tin, energy-crude-oil) answered with a server error, so they are not here.
+  tgju("BRENT", "نفت برنت (دلار، هر بشکه)", "commodity", "energy-brent-oil:usd"),
+  tgju("NATGAS", "گاز طبیعی آمریکا (دلار)", "commodity", "energy-natural-gas:usd"),
+  tgju("NAPHTHA", "نفتا (دلار، هر تن)", "commodity", "naphtha:usd"),
+  tgju("COKINGCOAL", "زغال‌سنگ کک‌شو (دلار، هر تن)", "commodity", "coking_coal:usd"),
+  tgju("ALUMINIUM", "آلومینیوم (دلار، هر تن)", "metal", "basemetal-aluminum:usd"),
   // Tehran Stock Exchange: end of day
   tse("FOOLAD", "فولاد — فولاد مبارکه اصفهان", "46348559193224090"),
   tse("FAMELI", "فملی — ملی صنایع مس ایران", "35425587644337450"),
@@ -68,7 +76,7 @@ export function findInstrument(s: string): Instrument | undefined {
   const curated = INSTRUMENTS.find((i) => i.sources.some((x) => x.provider === "tsetmc" && x.ticker === m[1])); if (curated) return curated;
   return tse(u, tseNames.get(m[1]) ?? u, m[1]);
 }
-export const MARKET_FA: Record<Instrument["market"], string> = { crypto: "رمزارز", gold: "طلا", fx: "ارز", metal: "فلزات", stock: "بورس" };
+export const MARKET_FA: Record<Instrument["market"], string> = { crypto: "رمزارز", gold: "طلا", fx: "ارز", metal: "فلزات", commodity: "کالا و انرژی", stock: "بورس" };
 /** Which trading-rule set applies (backtest and paper trading): Tehran exchange, toman-priced, or crypto/dollar. */
 export function ruleMarket(symbol: string): "tse" | "irt" | "crypto" | null {
   const i = findInstrument(symbol); return !i ? null : i.market === "stock" ? "tse" : i.quote === "IRT" ? "irt" : "crypto";

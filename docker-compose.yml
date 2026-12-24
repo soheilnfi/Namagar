@@ -39,6 +39,22 @@ services:
     environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
     depends_on: [db, web]
     restart: unless-stopped
+  # liquidations and open-interest history: needs a network that reaches the futures API (set BINANCE_FAPI / BINANCE_FWS to a proxy in Iran)
+  crypto-collect:
+    image: namagar-web:latest
+    command: ["node", "jobs/crypto-collect.mjs"]
+    env_file: [.env.production]
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
+    depends_on: [db, web]
+    restart: unless-stopped
+  # financial statements of each stock from Codal, for the screener's fundamental metrics (needs an Iranian IP)
+  tse-fundamentals:
+    image: namagar-web:latest
+    command: ["node", "jobs/tse-fundamentals.mjs"]
+    env_file: [.env.production]
+    environment: { DATABASE_URL: "postgres://namagar:${DB_PASSWORD:-namagar}@db:5432/namagar", NODE_ENV: production }
+    depends_on: [db, web]
+    restart: unless-stopped
   backtest-worker:
     image: namagar-web:latest
     command: ["node", "jobs/backtest-worker.mjs"]

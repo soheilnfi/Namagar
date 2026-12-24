@@ -7,7 +7,7 @@ import { currentUser } from "@/lib/server/auth";
 import { userPlan } from "@/lib/billing/server";
 import { bad, limited } from "@/lib/server/http";
 
-const Body = z.object({ group: GroupS, markets: z.array(z.enum(["crypto", "gold", "fx", "metal", "stock"])).max(5).default([]), code: z.string().max(3000).optional(),
+const Body = z.object({ group: GroupS, markets: z.array(z.enum(["crypto", "gold", "fx", "metal", "commodity", "stock"])).max(6).default([]), code: z.string().max(3000).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), horizons: z.array(z.number().int().min(1).max(250)).min(1).max(4).default([5, 20]) });
 export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("برای اجرای تاریخی وارد شوید", 401);

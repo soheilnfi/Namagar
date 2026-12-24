@@ -8,10 +8,8 @@ import { LIBRARY, GROUP_FA, byId, compute, defaults, type Group } from "@/lib/ch
 import { normalizeFa } from "@/lib/fmt";
 
 /** Indicators not in the library but provided by the server (TSE only). */
-export const IRAN_INDICATORS = [
-  { id: "iran_power", fa: "قدرت خریدار حقیقی", en: "Buyer power" },
-  { id: "iran_flow", fa: "ورود و خروج پول حقیقی", en: "Retail money flow" },
-];
+import { IRAN_INDICATORS, CRYPTO_INDICATORS } from "@/lib/chart/external";
+export { IRAN_INDICATORS };
 export type Template = { id: number; name: string; data: { overlays: unknown[]; studies: unknown[] } };
 
 /** What the indicator looks like on this chart's own recent bars: price in grey behind the ones drawn on it. */
@@ -28,12 +26,12 @@ function Preview({ id, main, candles }: { id: string; main: boolean; candles: Ca
   }, [id, main, candles]);
   return <svg className="ip-pre" viewBox="0 0 72 30" width="72" height="30" aria-hidden>{d?.price && <path d={d.price} className="p" />}{d?.lines.map((l, k) => <path key={k} d={l} className={`l${k}`} />)}</svg>;
 }
-type Tab = Group | "all" | "iran" | "tpl";
-const G_ICON: Record<Tab, string> = { all: "apps", ma: "line", band: "area", trend: "long", osc: "pattern", vol: "short", volume: "volume", other: "fx", iran: "users", tpl: "star" };
+type Tab = Group | "all" | "iran" | "crypto" | "tpl";
+const G_ICON: Record<Tab, string> = { all: "apps", ma: "line", band: "area", trend: "long", osc: "pattern", vol: "short", volume: "volume", other: "fx", iran: "users", crypto: "btc", tpl: "star" };
 const POPULAR = ["rsi", "macd", "ema", "sma", "bb", "supertrend", "vwap", "ichimoku", "stoch", "atr", "adx"];
 
 export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate, onApplyTemplate, onDeleteTemplate, loggedIn, candles, active, on }: {
-  onAdd: (id: string) => void; onClose: () => void; tse: boolean; loggedIn: boolean; candles: Candle[]; /** how many of each kind are on the chart */ active: Record<string, number>; /** name of the indicator the new one is computed from */ on?: string;
+  onAdd: (id: string) => void; onClose: () => void; tse: boolean; /** symbol priced on Binance: order-flow and futures studies */ crypto?: boolean; loggedIn: boolean; candles: Candle[]; /** how many of each kind are on the chart */ active: Record<string, number>; /** name of the indicator the new one is computed from */ on?: string;
   templates: Template[]; onSaveTemplate: (name: string) => void; onApplyTemplate: (t: Template) => void; onDeleteTemplate: (id: number) => void;
 }) {
   const [q, setQ] = useState(""); const [g, setG] = useState<Tab>("all"); const [act, setAct] = useState(0); const box = useRef<HTMLDivElement>(null);
@@ -44,8 +42,8 @@ export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate
     return g === "all" && !n ? [...hit].sort((a, b) => rank(a.id) - rank(b.id)) : hit;
   }, [q, g]);
   const go = (k: Tab) => { setG(k); setQ(""); setAct(0); box.current?.scrollTo(0, 0); };
-  const tabs: [Tab, string, number | null][] = [["all", "همه", LIBRARY.length], ...(Object.keys(GROUP_FA) as Group[]).map((k): [Tab, string, number] => [k, GROUP_FA[k], LIBRARY.filter((i) => i.group === k).length]).filter(([, , n]) => n), ...(tse ? [["iran", "ویژه‌ی بورس ایران", IRAN_INDICATORS.length] as [Tab, string, number]] : []), ["tpl", "قالب‌های من", templates.length || null]];
-  const showLib = !!q || (g !== "iran" && g !== "tpl");
+  const tabs: [Tab, string, number | null][] = [["all", "همه", LIBRARY.length], ...(Object.keys(GROUP_FA) as Group[]).map((k): [Tab, string, number] => [k, GROUP_FA[k], LIBRARY.filter((i) => i.group === k).length]).filter(([, , n]) => n), ...(tse ? [["iran", "ویژه‌ی بورس ایران", IRAN_INDICATORS.length] as [Tab, string, number]] : []), ...(crypto ? [["crypto", "جریان سفارش و بازار آتی", CRYPTO_INDICATORS.length] as [Tab, string, number]] : []), ["tpl", "قالب‌های من", templates.length || null]];
+  const showLib = !!q || (g !== "iran" && g !== "crypto" && g !== "tpl");
   useEffect(() => { box.current?.querySelector(".ip-row.act")?.scrollIntoView({ block: "nearest" }); }, [act]);
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -67,6 +65,7 @@ export function IndicatorPicker({ onAdd, onClose, tse, templates, onSaveTemplate
                 <span className="ip-add"><Icon n="plus" size={15} /></span></button>)}
               {!list.length && <p className="muted ip-none">اندیکاتوری با «{q}» پیدا نشد.</p>}
             </> : g === "iran" ? IRAN_INDICATORS.map((i) => <button key={i.id} className="ip-row" onClick={() => onAdd(i.id)}><span className="ip-ic"><Icon n="users" size={18} /></span><span className="ip-n"><b>{i.fa}</b><em><bdi>{i.en}</bdi> · پنل جدا</em></span><span className="ip-add"><Icon n="plus" size={15} /></span></button>)
+              : g === "crypto" ? <>{CRYPTO_INDICATORS.map((i) => <button key={i.id} className={`ip-row ${active[i.id] ? "has" : ""}`} onClick={() => onAdd(i.id)}><span className="ip-ic"><Icon n={i.id.startsWith("flow_") ? "volume" : "flow"} size={18} /></span><span className="ip-n"><b>{i.fa}</b><em><bdi>{i.en}</bdi> · {i.sub}</em></span><span className="ip-add"><Icon n="plus" size={15} /></span></button>)}<a className="ip-row" href="/tools/orderflow"><span className="ip-ic"><Icon n="volume" size={18} /></span><span className="ip-n"><b>فوت‌پرینت، عمق بازار و نقشه‌ی گرمایی</b><em>صفحه‌ی جریان سفارش</em></span><span className="ip-add"><Icon n="chev" size={15} /></span></a></>
               : <>
                 {!loggedIn ? <p className="muted ip-none">برای ذخیره‌ی مجموعه‌ی اندیکاتورها، وارد حساب شوید.</p> : <button className="ip-row" onClick={async () => { const n = await askText("نام قالب (مجموعه‌ی فعلی اندیکاتورها ذخیره می‌شود)"); if (n?.trim()) onSaveTemplate(n.trim()); }}><span className="ip-ic"><Icon n="plus" size={17} /></span><span className="ip-n"><b>ذخیره‌ی اندیکاتورهای فعلی</b><em>به‌عنوان یک قالب تازه</em></span></button>}
                 {templates.map((t) => <div key={t.id} className="ip-tpl"><button className="ip-row" onClick={() => onApplyTemplate(t)}><span className="ip-ic"><Icon n="star" size={17} /></span><span className="ip-n"><b>{t.name}</b><em>{(t.data.overlays.length + t.data.studies.length).toLocaleString("fa-IR")} اندیکاتور</em></span></button><button className="ip-x" title="حذف قالب" onClick={() => onDeleteTemplate(t.id)}><Icon n="trash" size={15} /></button></div>)}

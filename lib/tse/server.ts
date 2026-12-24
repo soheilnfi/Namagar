@@ -191,7 +191,7 @@ export const statements = (symbol: string) => fsC(symbol, async () => {
   const [bal, inc, cf] = await Promise.all([[0, "balance"], [1, "income"], [9, "cashflow"]].map(([id, n]) => codalPage(`${l.url}&sheetId=${id}`, `codal-fs-${n}.json`).catch(() => null)));
   const d = inc ?? bal ?? cf; if (!d) return null;
   return {
-    title: `صورت‌های مالی ${d.period ?? 12} ماهه منتهی به ${d.periodEndToDate ?? ""}${d.isConsolidated ? " (تلفیقی)" : ""}`, period: d.periodEndToDate ?? "", months: d.period ?? 12, audited: !!d.isAudited, url: l.url,
+    title: `صورت‌های مالی ${d.period ?? 12} ماهه منتهی به ${d.periodEndToDate ?? ""}${d.isConsolidated ? " (تلفیقی)" : ""}`, period: d.periodEndToDate ?? "", months: d.period ?? 12, audited: !!d.isAudited, url: l.url, published: (d.publishDateTime ?? "").slice(0, 10), consolidated: !!d.isConsolidated,
     income: inc && sheetGrid(inc, /^IncomeStatement$/), balance: bal && sheetGrid(bal, /^BalanceSheet$/), cashflow: cf && sheetGrid(cf, /^CashFlow$/),
   };
 });

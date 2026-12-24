@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { rsi, sma } from "../chart/indicators";
 import type { Candle } from "../market/types";
+import { fsRatios } from "../tse/fundamental";
 
 export const METRICS = {
   price: { fa: "قیمت", unit: "" },
@@ -22,6 +23,16 @@ export const METRICS = {
   buyerPower: { fa: "قدرت خریدار حقیقی (بورس)", unit: "×" },
   indBuyShare: { fa: "سهم حقیقی از خرید (بورس)", unit: "٪" },
   queue: { fa: "صف (۱ خرید، ۱- فروش، ۰ بدون صف)", unit: "" },
+  // from the latest published financial statements (Codal), with today's price
+  pb: { fa: "P/B: قیمت به ارزش دفتری (بورس)", unit: "" },
+  ps: { fa: "P/S: قیمت به فروش سالانه‌شده (بورس)", unit: "" },
+  roe: { fa: "بازده حقوق مالکانه، ROE (بورس)", unit: "٪" },
+  roa: { fa: "بازده دارایی‌ها، ROA (بورس)", unit: "٪" },
+  netMargin: { fa: "حاشیه‌ی سود خالص (بورس)", unit: "٪" },
+  opMargin: { fa: "حاشیه‌ی سود عملیاتی (بورس)", unit: "٪" },
+  grossMargin: { fa: "حاشیه‌ی سود ناخالص (بورس)", unit: "٪" },
+  debtEquity: { fa: "بدهی به حقوق مالکانه (بورس)", unit: "×" },
+  fsAge: { fa: "روز گذشته از پایان دوره‌ی صورت مالی (بورس)", unit: "" },
 } as const;
 export type Metric = keyof typeof METRICS;
 export type Metrics = Partial<Record<Metric, number>>;
@@ -75,6 +86,8 @@ export const PRESETS: { id: string; fa: string; group: Group; cat: string; code?
   { id: "tse-near-limit", cat: "breakout", fa: "بورس: نزدیک سقف مجاز (کمتر از ۱٪)", group: { op: "and", items: [] }, code: "tmax > 0 && (tmax - pl) / tmax < 0.01" },
   { id: "crypto-momo", cat: "crypto", fa: "رمزارز: رشد ۷ روزه بیش از ۱۰٪ و RSI زیر ۷۵", group: { op: "and", items: [{ metric: "chg7d", op: ">", value: 10 }, { metric: "rsi14", op: "<", value: 75 }] } },
   { id: "tse-buyq", cat: "inflow", fa: "بورس: صف خرید", group: { op: "and", items: [{ metric: "queue", op: ">", value: 0 }] } },
+  { id: "tse-pb-roe", cat: "value", fa: "بورس: P/B زیر ۲ با ROE بالای ۲۵٪", group: { op: "and", items: [{ metric: "pb", op: "<", value: 2 }, { metric: "roe", op: ">", value: 25 }] } },
+  { id: "tse-margin", cat: "value", fa: "بورس: حاشیه‌ی سود خالص بالای ۲۰٪ و بدهی کمتر از حقوق مالکانه", group: { op: "and", items: [{ metric: "netMargin", op: ">", value: 20 }, { metric: "debtEquity", op: "<", value: 1 }] } },
 ];
 
 /** Metrics for a TSE stock from the market-watch snapshot (today's session; no candle history needed). */
@@ -83,4 +96,17 @@ export function tseMetrics(r: { close: number; closePct: number; pe: number | nu
     price: r.close || undefined, chg1d: fin(r.closePct), pe: r.pe ?? undefined, valueB: r.value / 1e9, netInflowB: r.netIndividual / 1e9,
     buyerPower: r.buyerPower ?? undefined, indBuyShare: r.individualBuyShare || undefined, queue: r.queue === "buy" ? 1 : r.queue === "sell" ? -1 : 0,
   };
+}
+
+
+/**
+ * Fundamental metrics of a Tehran stock: stored statement lines (toman) with a price (toman) and the number of shares.
+ * `daySec` is the day the price belongs to, so the age of the statement is counted from that day.
+ */
+export function fundMetrics(f: Parameters<typeof fsRatios>[0] & { periodEnd: string }, price: number, shares: number, daySec: number): Metrics {
+  const r = fsRatios(f, price, shares); const ok = (x: number | null) => (x != null && Number.isFinite(x) ? x : undefined);
+  const age = Math.floor((daySec * 1000 - Date.parse(`${f.periodEnd}T00:00:00Z`)) / 86_400_000);
+  const priced = price > 0 && shares > 0;
+  return { pb: priced ? ok(r.pb) : undefined, ps: priced ? ok(r.ps) : undefined, roe: ok(r.roe), roa: ok(r.roa), netMargin: ok(r.netMargin), opMargin: ok(r.operatingMargin), grossMargin: ok(r.grossMargin),
+    debtEquity: ok(r.debtToEquity), fsAge: Number.isFinite(age) && age >= 0 ? age : undefined };
 }

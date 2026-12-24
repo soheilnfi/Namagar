@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Payoff from "./Payoff";
 import Smile from "./Smile";
+import Surface from "./Surface";
+import { volSurface } from "@/lib/options/surface";
 import { usePrefs, useJson } from "@/lib/client/usePrefs";
 import { fmtNum, fmtInt, fmtPct, fmtCompact, fmtDateTime, digits } from "@/lib/fmt";
 import { bs, binomial, impliedVol, analyze, probProfit, coveredCall, shortMargin, type Leg } from "@/lib/options/bs";
@@ -42,6 +44,8 @@ export default function OptionsPage() {
   const S = data?.spot?.price ?? 0; const r = rate / 100;
   const exps = useMemo(() => [...new Set((data?.rows ?? []).map((o) => o.exp))].sort(), [data]);
   const expKey = exps.join(",");
+  // every expiry of this underlying at once: strike × expiry implied volatility
+  const surface = useMemo(() => volSurface(data?.rows ?? [], S, r), [data, S, r]);
   useEffect(() => { if (exps.length && !exps.includes(exp) && !pending.current) setExp(exps[0]); }, [expKey, exp]); // eslint-disable-line react-hooks/exhaustive-deps
   // a loaded strategy sets underlying and expiry first; its legs are applied once they settle
   useEffect(() => {
@@ -181,6 +185,11 @@ export default function OptionsPage() {
           </div>
           <p className="note">نوسان: ضمنی همان قرارداد، یا میانه‌ی زنجیره اگر قرارداد کم‌معامله است. وجه تضمین به شکل فرمول بورس: بیشینه‌ی (A × قیمت پایه − مقدار خارج از پول) و (B × قیمت اعمال)، گرد شده به بالا. ضرایب را بورس برای هر نماد اعلام می‌کند؛ پیش از معامله با کارگزار چک کنید.</p>
         </div>
+      </div>
+      <div className="panel" style={{ marginBottom: 16 }}>
+        <h2>سطح نوسان ضمنی <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>{u} · همه‌ی سررسیدها</span></h2>
+        <Surface s={surface} spot={S} exp={exp} onPick={setExp} num={(n) => N(n)} pct={(n) => fmtNum(n * 100, p, 1) + "٪"} date={(x) => digits(x, p)} />
+        <p className="note">هر خانه نوسان ضمنی بلک‌شولز قرارداد خارج از پول همان قیمت اعمال است (پوت زیر قیمت پایه، کال بالای آن) و اگر آن قرارداد قیمت نداشته باشد، قرارداد طرف دیگر. قیمت، پایانی امروز است و برای قراردادِ بدون معامله میانه‌ی بهترین خرید و فروش. نرخ بدون ریسک همان عددی است که بالای صفحه گذاشته‌اید. «نوسان سر به سر» و «شیب» روی خط میان دو قیمت اعمالِ کناری خوانده می‌شوند: شیب اختلاف نوسان در ده درصد زیر و ده درصد بالای قیمت پایه است و اگر قیمت‌های اعمال آن دو طرف خیلی دور از هم باشند حساب نمی‌شود. خانه‌ی خالی یعنی قرارداد قیمت ندارد یا قیمتش با هیچ نوسانی سازگار نیست. روی هر خانه بزنید تا زنجیره‌ی آن سررسید بیاید.</p>
       </div>
       <div className="panel scroll-x">
         <h2>بازده کاورد کال ({exp})</h2>

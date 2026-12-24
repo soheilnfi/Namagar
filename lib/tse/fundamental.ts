@@ -47,32 +47,42 @@ export function line(g: Grid | null, ...labels: RegExp[]): number | null {
   return null;
 }
 
-export type Statements = { title: string; period: string; months: number; audited: boolean; income: Grid | null; balance: Grid | null; cashflow: Grid | null };
-/** Key lines (million rial as published) and ratios. Price in toman; EPS in rial as published → converted. */
-export function keyFigures(s: Statements, price: number, shares: number) {
-  const rev = line(s.income, /^درآمدهایعملیاتی$/, /^فروش/, /^درآمدهایعملیاتی/);
-  const gross = line(s.income, /^سودزیانناخالص$/, /^سودناخالص/);
-  const op = line(s.income, /^سودزیانعملیاتی$/, /^سودعملیاتی/);
-  const net = line(s.income, /^سودزیانخالص$/, /^سودخالص$/);
-  const eps = line(s.income, /^سودزیانپایههرسهم$/, /^سودپایههرسهم/);
-  const assets = line(s.balance, /^جمعداراییها$/);
-  const equity = line(s.balance, /^جمعحقوقمالکانه$/, /^جمعحقوقصاحبانسهام$/);
-  const liab = line(s.balance, /^جمعبدهیها$/);
-  const cfo = line(s.cashflow, /^جریانخالصورودخروجنقدناشیازفعالیتهایعملیاتی/, /^نقدحاصلازعملیات/);
-  const annual = 12 / (s.months || 12);
-  const cap = price * shares; // toman
+export type Statements = { title: string; period: string; months: number; audited: boolean; income: Grid | null; balance: Grid | null; cashflow: Grid | null; /** Jalali publish date of the letter, yyyy/mm/dd */ published?: string; consolidated?: boolean };
+/** The lines of a statement that do not depend on the share price, in toman (EPS in toman per share). Stored per stock for the screener. */
+export type FsLines = { period: string; months: number; audited: boolean; revenue: number | null; grossProfit: number | null; operatingProfit: number | null; netProfit: number | null; eps: number | null;
+  assets: number | null; equity: number | null; liabilities: number | null; operatingCashFlow: number | null };
+export function fsLines(s: Statements): FsLines {
   const toToman = (mr: number | null) => (mr == null ? null : mr * 1e5); // million rial → toman
-  const pct = (a: number | null, b: number | null) => (a != null && b ? (a / b) * 100 : null);
+  const eps = line(s.income, /^سودزیانپایههرسهم$/, /^سودپایههرسهم/);
   return {
-    revenue: toToman(rev), grossProfit: toToman(gross), operatingProfit: toToman(op), netProfit: toToman(net), eps: eps == null ? null : eps / 10,
-    assets: toToman(assets), equity: toToman(equity), liabilities: toToman(liab), operatingCashFlow: toToman(cfo),
-    grossMargin: pct(gross, rev), operatingMargin: pct(op, rev), netMargin: pct(net, rev),
-    roe: net != null && equity ? (net * annual / equity) * 100 : null, roa: net != null && assets ? (net * annual / assets) * 100 : null,
-    debtToEquity: liab != null && equity ? liab / equity : null,
-    // trailing figures annualised from the period (a simple, stated assumption)
-    pe: net && net > 0 && cap ? cap / (toToman(net)! * annual) : null, ps: rev && cap ? cap / (toToman(rev)! * annual) : null, pb: equity && cap ? cap / toToman(equity)! : null,
-    annualisedFrom: s.months,
+    period: s.period, months: s.months || 12, audited: s.audited,
+    revenue: toToman(line(s.income, /^درآمدهایعملیاتی$/, /^فروش/, /^درآمدهایعملیاتی/)), grossProfit: toToman(line(s.income, /^سودزیانناخالص$/, /^سودناخالص/)),
+    operatingProfit: toToman(line(s.income, /^سودزیانعملیاتی$/, /^سودعملیاتی/)), netProfit: toToman(line(s.income, /^سودزیانخالص$/, /^سودخالص$/)), eps: eps == null ? null : eps / 10,
+    assets: toToman(line(s.balance, /^جمعداراییها$/)), equity: toToman(line(s.balance, /^جمعحقوقمالکانه$/, /^جمعحقوقصاحبانسهام$/)), liabilities: toToman(line(s.balance, /^جمعبدهیها$/)),
+    operatingCashFlow: toToman(line(s.cashflow, /^جریانخالصورودخروجنقدناشیازفعالیتهایعملیاتی/, /^نقدحاصلازعملیات/)),
   };
+}
+/**
+ * Ratios from stored lines and a price (toman) × number of shares. Profit and sales of a part-year statement are
+ * annualised from its months (a simple, stated assumption); equity and assets are the end-of-period balances.
+ * Negative equity gives no P/B, ROE or debt ratio: the numbers would read as cheap or profitable when they are neither.
+ */
+export function fsRatios(f: Pick<FsLines, "months" | "revenue" | "grossProfit" | "operatingProfit" | "netProfit" | "assets" | "equity" | "liabilities">, price: number, shares: number) {
+  const annual = 12 / (f.months || 12); const cap = price * shares; // toman
+  const pct = (a: number | null, b: number | null) => (a != null && b ? (a / b) * 100 : null);
+  const eq = f.equity != null && f.equity > 0 ? f.equity : null;
+  return {
+    grossMargin: pct(f.grossProfit, f.revenue), operatingMargin: pct(f.operatingProfit, f.revenue), netMargin: pct(f.netProfit, f.revenue),
+    roe: f.netProfit != null && eq ? (f.netProfit * annual / eq) * 100 : null, roa: f.netProfit != null && f.assets ? (f.netProfit * annual / f.assets) * 100 : null,
+    debtToEquity: f.liabilities != null && eq ? f.liabilities / eq : null,
+    pe: f.netProfit && f.netProfit > 0 && cap ? cap / (f.netProfit * annual) : null, ps: f.revenue && f.revenue > 0 && cap ? cap / (f.revenue * annual) : null, pb: eq && cap ? cap / eq : null,
+  };
+}
+/** Key lines (toman; published in million rial) and ratios. Price in toman; EPS in rial as published → converted. */
+export function keyFigures(s: Statements, price: number, shares: number) {
+  const { period: _p, months: _m, audited: _a, ...lines } = fsLines(s);
+  // trailing figures annualised from the period (a simple, stated assumption)
+  return { ...lines, ...fsRatios({ ...lines, months: s.months }, price, shares), annualisedFrom: s.months };
 }
 
 /** Monthly sales (million rial) from a ن-۳۰ report: the "جمع" row, column under the one-month header, "مبلغ فروش". */

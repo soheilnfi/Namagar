@@ -8,7 +8,7 @@ import { GroupS } from "@/lib/screener/eval";
 import { prepare } from "@/lib/screener/server";
 import { userPlan } from "@/lib/billing/server";
 
-const Def = z.object({ group: GroupS, markets: z.array(z.string().max(10)).max(5), code: z.string().max(3000).optional() });
+const Def = z.object({ group: GroupS, markets: z.array(z.string().max(10)).max(6), code: z.string().max(3000).optional() });
 const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]/g, "").trim(); // control and bidi-override characters
 export async function GET() {
   const u = await currentUser(); if (!u) return NextResponse.json([]);

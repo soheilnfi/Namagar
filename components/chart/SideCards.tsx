@@ -9,7 +9,7 @@ import { oscillators, movingAverages, summarize, perf, ytd } from "@/lib/symbols
 import { fmtPct, fmtDateTime, type Prefs } from "@/lib/fmt";
 import type { Candle, Instrument } from "@/lib/market/types";
 
-const MARKET_FA: Record<string, string> = { crypto: "رمزارز", gold: "طلا و سکه", fx: "ارز", metal: "فلزات", stock: "بورس تهران" };
+const MARKET_FA: Record<string, string> = { crypto: "رمزارز", gold: "طلا و سکه", fx: "ارز", metal: "فلزات", commodity: "کالا و انرژی", stock: "بورس تهران" };
 const ago = (iso: string) => { const m = Math.max(1, Math.round((Date.now() - +new Date(iso)) / 60000)); return m < 60 ? `${m.toLocaleString("fa-IR")} دقیقه پیش` : m < 1440 ? `${Math.round(m / 60).toLocaleString("fa-IR")} ساعت پیش` : `${Math.round(m / 1440).toLocaleString("fa-IR")} روز پیش`; };
 
 export default function SideCards({ inst, prefs, price, changePct, change, asOf, fmt }: { inst: Instrument; prefs: Prefs; price: number | null; changePct: number | null; change: number | null; asOf: number | null; fmt: (n: number) => string }) {

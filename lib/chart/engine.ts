@@ -2,6 +2,7 @@
 // Coordinates: x by bar index (float), y by price. Drawings are stored in (time, price) so they survive
 // data reloads and timeframe changes. Indicators come from ./library, chart types from ./transforms.
 import type { Candle } from "../market/types";
+import { niceStep, sessions, sessionUnit, tpoLetter, tpoProfile, volumeProfile, type Profile, type Tpo } from "./profile";
 import { compute, byId, type Output } from "./library";
 import { transform, NON_TIME, type ChartType, type TBar } from "./transforms";
 export type { ChartType } from "./transforms";
@@ -35,6 +36,8 @@ export type CustomLine = { label: string; color: string; values: number[]; pane:
 export type Marker = { t: number; kind: "buy" | "sell" | "exit" | "event" | "pattern"; label: string; color?: string; above?: boolean };
 /** Another symbol drawn on the same chart (percent scale). closes align with this chart's bars by time. */
 export type Compare = { symbol: string; color: string; candles: Candle[] };
+/** A marked area or segment on the price pane. t2 null: runs to the right edge. line: a dashed segment at p1 with its label in the middle. */
+export type ChartZone = { t1: number; t2: number | null; p1: number; p2: number; color: string; label?: string; line?: boolean; faint?: boolean };
 export type Level = { p: number; color: string; label: string; dash?: boolean };
 
 export type Tool = "cursor" | "trend" | "ray" | "extended" | "hline" | "hray" | "vline" | "rect" | "ellipse" | "arrow" | "channel" | "fib" | "fibext" | "fibfan" | "gannfan" | "gannbox" | "pitchfork" | "long" | "short" | "measure" | "text" | "label" | "xabcd" | "abcd" | "elliott" | "elliottabc" | "path" | "pricerange" | "daterange" | "triangle" | "circle" | "callout" | "highlighter" | "avwap" | "regression" | "fixedvp" | "note"
@@ -102,9 +105,26 @@ export class ChartEngine {
   markers: Marker[] = [];
   compares: Compare[] = [];
   levels: Level[] = [];
+  zones: ChartZone[] = [];
   /** Externally computed sub-pane series keyed by study kind (e.g. TSE buyer power), aligned to bars by time. */
-  external = new Map<string, { t: number[]; lines: { key: string; values: number[]; color?: string; hist?: boolean }[]; levels?: number[] }>();
+  /** step: each bar takes the latest point at or before it (statistics published on their own schedule, e.g. funding every 8 hours). */
+  external = new Map<string, { t: number[]; lines: { key: string; values: number[]; color?: string; hist?: boolean }[]; levels?: number[]; step?: boolean }>();
+  /** Names of server-fed studies, shown while their data is on the way or missing. */
+  labels = new Map<string, string>();
+  private extCache = new WeakMap<object, { key: string; map: number[] }>();
+  /** For each bar, the index of the external point shown on it (-1: none). */
+  private extMap(ex: { t: number[]; step?: boolean }) {
+    const v = this.view; const key = `${v.length}:${v[0]?.t}:${v[v.length - 1]?.t}:${ex.t.length}`; const h = this.extCache.get(ex); if (h?.key === key) return h.map;
+    let map: number[];
+    if (ex.step) { map = []; let j = -1; for (const b of v) { while (j + 1 < ex.t.length && ex.t[j + 1] <= b.t) j++; map.push(j); } }
+    else { const idx = new Map(ex.t.map((t, k) => [t, k])); map = v.map((b) => idx.get(b.t) ?? -1); }
+    this.extCache.set(ex, { key, map }); return map;
+  }
   volumeProfile = false;
+  /** Profile of each session (day, week or month by bar length): volume at price, or time at price (TPO). */
+  sessionProfile: "" | "vp" | "tpo" = "";
+  private profCache = new Map<string, Profile | Tpo | null>();
+  private sessCache: { key: string; list: { from: number; to: number }[] } | null = null;
   showVolume = true;
   tool: Tool = "cursor";
   logScale = false;
@@ -360,11 +380,13 @@ export class ChartEngine {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip();
     if (this.showVolume) this.drawVolume(a, b, mainH);
     if (this.volumeProfile) this.drawVolumeProfile(a, b);
+    if (this.sessionProfile) this.drawSessionProfiles(a, b);
     this.drawFills(a, b);
     const lastReal = this.view[this.view.length - 1], lastShown = this.glided();
     if (lastShown) this.view[this.view.length - 1] = lastShown; this.drawSeries(a, b); if (lastReal) this.view[this.view.length - 1] = lastReal;
     if (lastShown !== lastReal) this.request();
     for (const ln of lines) this.drawLine(ln.values, a, b, ln.color, ln.dash, undefined, ln.dots);
+    this.drawZones();
     this.drawLevels();
     this.drawDrawings();
     this.drawMarkers(a, b);
@@ -508,6 +530,49 @@ export class ChartEngine {
       if (r === poc) { ctx.strokeStyle = "#ff9800"; ctx.beginPath(); ctx.moveTo(0, (y1 + y2) / 2); ctx.lineTo(this.plotW, (y1 + y2) / 2); ctx.stroke(); }
     }
   }
+  /** One profile per session, anchored at the session's first bar: point of control, value area (70%), and for TPO the initial balance. */
+  private drawSessionProfiles(a: number, b: number) {
+    const unit = sessionUnit(this.interval); if (!unit || NON_TIME.includes(this.type) || this.scaleMode !== "price") return;
+    const { ctx, theme: T } = this; const v = this.view; const tpo = this.sessionProfile === "tpo";
+    const step = niceStep((this.range.max - this.range.min) / Math.max(10, Math.floor(this.mainH / (tpo ? 12 : 6)))); if (!(step > 0)) return;
+    const sk = `${unit}:${v.length}:${v[0]?.t}`; if (this.sessCache?.key !== sk) this.sessCache = { key: sk, list: sessions(v, unit) };
+    if (this.profCache.size > 400) this.profCache.clear();
+    const ib = Math.max(1, Math.round(3600 / this.interval));
+    for (const s of this.sessCache.list) {
+      if (s.to < a || s.from > b) continue;
+      const last = v[s.to]; const key = `${this.sessionProfile}:${s.from}:${s.to}:${step}:${last.v}:${last.c}:${v[s.from].t}`;
+      let pr = this.profCache.get(key); if (pr === undefined) { pr = tpo ? tpoProfile(v, s.from, s.to, step, ib) : volumeProfile(v, s.from, s.to, step); this.profCache.set(key, pr); }
+      if (!pr) continue;
+      const x0 = this.idxToX(s.from) - this.spacing / 2, x1 = this.idxToX(s.to) + this.spacing / 2; const wide = Math.max(this.spacing, x1 - x0);
+      const xa = Math.max(x0, 0); // a session that began off-screen keeps its profile at the left edge
+      const yOf = (r: number) => this.pToY(pr!.p0 + r * step); const rh = Math.max(1, yOf(0) - yOf(1));
+      ctx.strokeStyle = T.cross; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(Math.round(x0) + 0.5, 0); ctx.lineTo(Math.round(x0) + 0.5, this.mainH); ctx.stroke(); ctx.globalAlpha = 1;
+      if ("total" in pr) {
+        const W = Math.min((x1 - xa) * 0.5, 260);
+        for (let r = 0; r < pr.total.length; r++) {
+          if (!pr.total[r]) continue; const y = yOf(r + 1); const inVa = r >= pr.val && r <= pr.vah; const wu = (pr.up[r] / pr.max) * W, wd = (pr.down[r] / pr.max) * W;
+          ctx.globalAlpha = inVa ? 0.85 : 0.4; ctx.fillStyle = T.upVol; ctx.fillRect(xa + 1, y + 0.5, wu, Math.max(1, rh - 1)); ctx.fillStyle = T.downVol; ctx.fillRect(xa + 1 + wu, y + 0.5, wd, Math.max(1, rh - 1));
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        const cell = Math.max(2, Math.min(11, ((x1 - xa) * 0.95) / pr.max)); const letters = rh >= 10 && cell >= 8 && pr.periods <= 52;
+        if (letters) { ctx.font = `${Math.min(11, Math.floor(rh))}px ui-monospace, Menlo, monospace`; ctx.textAlign = "center"; }
+        for (let r = 0; r < pr.rows.length; r++) {
+          const row = pr.rows[r]; if (!row.length) continue; const y = yOf(r + 1); const inVa = r >= pr.val && r <= pr.vah;
+          if (letters) row.forEach((period, k) => { ctx.fillStyle = period < ib ? "#2962ff" : inVa ? T.text : T.axisText; ctx.fillText(tpoLetter(period), xa + 2 + (k + 0.5) * cell, y + rh / 2); });
+          else { ctx.globalAlpha = inVa ? 0.55 : 0.25; ctx.fillStyle = T.axisText; ctx.fillRect(xa + 1, y + 0.5, row.length * cell, Math.max(1, rh - 1)); ctx.globalAlpha = 1; }
+        }
+        if (letters) ctx.font = this.font;
+        // initial balance: the range of the session's first hour (or first bar on longer bars)
+        if (Number.isFinite(pr.ibLow)) { ctx.strokeStyle = "#2962ff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xa + 1, this.pToY(pr.ibHigh)); ctx.lineTo(xa + 1, this.pToY(pr.ibLow)); ctx.stroke(); ctx.lineWidth = 1; }
+      }
+      const yPoc = Math.round((yOf(pr.poc) + yOf(pr.poc + 1)) / 2) + 0.5, yVah = Math.round(yOf(pr.vah + 1)) + 0.5, yVal = Math.round(yOf(pr.val)) + 0.5;
+      ctx.strokeStyle = "#ff9800"; ctx.beginPath(); ctx.moveTo(x0, yPoc); ctx.lineTo(x1, yPoc); ctx.stroke();
+      ctx.strokeStyle = T.axisText; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, yVah); ctx.lineTo(x1, yVah); ctx.moveTo(x0, yVal); ctx.lineTo(x1, yVal); ctx.stroke(); ctx.setLineDash([]);
+      if (wide > 150) { ctx.textAlign = "right"; ctx.fillStyle = "#ff9800"; ctx.fillText("POC", x1 - 4, yPoc - 7); ctx.fillStyle = T.axisText; ctx.fillText("VAH", x1 - 4, yVah - 7); ctx.fillText("VAL", x1 - 4, yVal + 8); }
+    }
+    ctx.textAlign = "left";
+  }
   /** Shaded areas between two lines of an overlay (Ichimoku cloud). */
   private drawFills(a: number, b: number) {
     const { ctx } = this;
@@ -529,6 +594,23 @@ export class ChartEngine {
     for (let i = a; i <= b; i++) { const v = values[i]; if (Number.isNaN(v) || !Number.isFinite(v)) { started = false; continue; } const x = this.idxToX(i), y = yFn(v); started ? ctx.lineTo(x, y) : ctx.moveTo(x, y); started = true; }
     ctx.strokeStyle = color; ctx.lineWidth = 1.5; if (dash) ctx.setLineDash([4, 3]);
     ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+  }
+  private drawZones() {
+    const { ctx } = this; if (!this.zones.length) return;
+    for (const z of this.zones) {
+      const x1 = this.idxToX(this.tToIdx(z.t1)) - (z.line ? 0 : this.spacing / 2), x2 = z.t2 == null ? this.plotW : this.idxToX(this.tToIdx(z.t2)) + (z.line ? 0 : this.spacing / 2);
+      if (x2 < 0 || x1 > this.plotW) continue; const y1 = this.pToY(z.p1), y2 = this.pToY(z.p2);
+      if (z.line) {
+        ctx.strokeStyle = z.color; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(x1, Math.round(y1) + 0.5); ctx.lineTo(x2, Math.round(y1) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+        if (z.label) { ctx.fillStyle = z.color; ctx.textAlign = "center"; ctx.fillText(z.label, (x1 + x2) / 2, y1 - 7); }
+      } else {
+        const top = Math.min(y1, y2), h = Math.max(1, Math.abs(y2 - y1));
+        ctx.fillStyle = z.color; ctx.globalAlpha = z.faint ? 0.07 : 0.16; ctx.fillRect(x1, top, x2 - x1, h); ctx.globalAlpha = z.faint ? 0.3 : 0.7; ctx.strokeStyle = z.color; ctx.strokeRect(Math.round(x1) + 0.5, Math.round(top) + 0.5, x2 - x1, h); ctx.globalAlpha = z.faint ? 0.5 : 1;
+        if (z.label && x2 - x1 > 26) { ctx.textAlign = "right"; ctx.fillText(z.label, Math.min(x2, this.plotW) - 4, top + Math.min(h / 2, 8)); }
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.textAlign = "left";
   }
   private drawLevels() {
     const { ctx } = this;
@@ -573,15 +655,15 @@ export class ChartEngine {
       series = this.custom.filter((c) => c.pane === 1 && c.values.length === this.view.length).map((c) => ({ v: c.values, c: c.color, hist: c.hist }));
       title = this.custom.filter((c) => c.pane === 1).map((c) => c.label).join(" · ");
     } else if (this.external.has(s.kind)) {
-      const ex = this.external.get(s.kind)!; const idx = new Map(ex.t.map((t, k) => [t, k]));
-      series = ex.lines.map((l, k) => ({ v: this.view.map((b) => { const j = idx.get(b.t); return j == null ? NaN : l.values[j]; }), c: l.color ?? OVERLAY_COLORS[k], hist: l.hist }));
+      const ex = this.external.get(s.kind)!; const map = this.extMap(ex);
+      series = ex.lines.map((l, k) => ({ v: map.map((j) => (j < 0 ? NaN : l.values[j] ?? NaN)), c: l.color ?? OVERLAY_COLORS[k], hist: l.hist }));
       levels = ex.levels ?? []; title = ex.lines.map((l) => l.key).join(" · ");
     } else {
       const out = this.calcItem(s); const ind = byId.get(s.kind);
       if (out) { series = out.lines.map((l, k) => ({ v: l.values, c: l.color ?? OVERLAY_COLORS[k % OVERLAY_COLORS.length], hist: l.hist, dash: l.dash })); levels = out.levels ?? []; range = out.range; }
       // indicators applied on this one (e.g. an average of RSI) share its pane
       for (const o of this.overlays) if (o.src === s.id && !o.hidden) { const oo = this.calcItem(o); oo?.lines.forEach((l) => series.push({ v: l.values, c: l.color ?? o.color, dash: l.dash })); }
-      title = out?.lines.filter((l) => !l.hist).map((l) => l.key)[0] ?? ind?.en ?? s.kind;
+      title = out?.lines.filter((l) => !l.hist).map((l) => l.key)[0] ?? ind?.en ?? this.labels.get(s.kind) ?? s.kind;
       if (ind && !title.includes(ind.en)) title = `${ind.en} ${title}`;
     }
     let lo = Infinity, hi = -Infinity;

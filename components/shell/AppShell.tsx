@@ -30,6 +30,15 @@ export const NAV: NavGroup[] = [
     { href: "/tools/gold", ic: "gold", fa: "طلا و سکه", sub: "حباب سکه و دلار ضمنی" },
     { href: "/tools/crypto", ic: "btc", fa: "رمزارز و تتر", sub: "مقایسه‌ی صرافی‌ها و پرمیوم تتر" },
   ] },
+  { fa: "تحلیل", items: [
+    { href: "/tools/derivatives", ic: "flow", fa: "بازار آتی رمزارز", sub: "موقعیت‌های باز، فاندینگ، لیکوییدیشن" },
+    { href: "/tools/orderflow", ic: "volume", fa: "جریان سفارش", sub: "فوت‌پرینت، دلتا، عمق و نقشه‌ی گرمایی" },
+    { href: "/tools/crypto-map", ic: "btc", fa: "نقشه‌ی بازار رمزارز", sub: "پرمعامله‌ترین‌ها، اندازه با ارزش معاملات" },
+    { href: "/tools/position", ic: "coins", fa: "حجم معامله", sub: "ماشین‌حساب ریسک و اندازه‌ی موقعیت" },
+    { href: "/tools/breadth", ic: "bars", fa: "پهنای بازار", sub: "نمادهای مثبت و منفی، مک‌کللان، صف‌ها" },
+    { href: "/tools/rotation", ic: "replay", fa: "چرخش نسبی", sub: "صنایع و دارایی‌ها در برابر مبنا" },
+    { href: "/tools/intermarket", ic: "compare", fa: "بین‌بازاری", sub: "همبستگی و عملکرد دلار، طلا، رمزارز، بورس" },
+  ] },
   { fa: "جامعه", items: [
     { href: "/ideas", ic: "edit", fa: "تحلیل‌ها", sub: "تحلیل‌های کاربران با کارنامه‌ی واقعی" },
     { href: "/market-scripts", ic: "cart", fa: "بازارچه‌ی اسکریپت", sub: "اندیکاتور و استراتژی آماده" },

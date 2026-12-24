@@ -13,7 +13,7 @@ import { db } from "@/lib/server/db";
  * An empty query lists popular symbols (curated list, then the most traded Tehran stocks).
  */
 export type Hit = { key: string; title: string; sub: string; badge?: string; source?: string; href: string; symbol?: string; market?: string; extra?: string };
-const BADGE: Record<string, string> = { crypto: "رمزارز", gold: "طلا و سکه", fx: "ارز", metal: "فلزات", stock: "سهام", fund: "صندوق", index: "شاخص" };
+const BADGE: Record<string, string> = { crypto: "رمزارز", gold: "طلا و سکه", fx: "ارز", metal: "فلزات", commodity: "کالا و انرژی", stock: "سهام", fund: "صندوق", index: "شاخص" };
 const curatedHit = (i: Instrument): Hit => ({ key: i.symbol, title: i.symbol.replace(/^TSE_/, ""), sub: i.nameFa, badge: BADGE[i.market] ?? i.market, href: `/symbols/${i.symbol}`, symbol: i.symbol, market: i.market });
 
 /** Exchange instruments matching a query: exact ticker, then tickers starting with it, then names; stocks before the rest. Options only when their ticker is typed. */

@@ -1,4 +1,4 @@
-export type Market = "crypto" | "gold" | "fx" | "metal" | "stock";
+export type Market = "crypto" | "gold" | "fx" | "metal" | "commodity" | "stock";
 export type Timeframe = "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "12h" | "1D" | "1W" | "1M";
 export const TIMEFRAMES: Timeframe[] = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1D", "1W", "1M"];
 /** 1M is a calendar month; 30 days here is only its nominal length (spacing, countdowns). */
