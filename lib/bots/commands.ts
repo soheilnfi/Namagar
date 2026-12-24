@@ -12,7 +12,8 @@ const ALIAS: Record<string, string> = { "دلار": "USDIRT", "یورو": "EURIR
 export function resolve(q: string, extra: { symbol: string; name: string }[] = []): string | null {
   const s = normalizeFa(q.trim()).replace(/^\/(price|chart|p)(@\w+)?\s*/i, ""); if (!s || s.length > 40) return null;
   const up = s.toUpperCase();
-  if (ALIAS[s] || ALIAS[up]) return ALIAS[s] ?? ALIAS[up];
+  // own keys only: "constructor" is not a symbol
+  const alias = [s, up].find((k) => Object.hasOwn(ALIAS, k)); if (alias) return ALIAS[alias];
   if (findInstrument(up) && !up.startsWith("TSE_")) return up;
   if (INSTRUMENTS.some((i) => i.symbol === `${up}USDT`)) return `${up}USDT`;
   const byName = INSTRUMENTS.find((i) => normalizeFa(i.nameFa).split(/[\s—/(]/)[0] === s) ?? INSTRUMENTS.find((i) => normalizeFa(i.nameFa).includes(s));

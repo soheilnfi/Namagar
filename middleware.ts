@@ -5,9 +5,12 @@ import { pathOff } from "./lib/featurePaths";
 const hidden = (process.env.BRAND_HIDE ?? "").split(",").map((s) => s.trim()).filter((s) => /^\/[\w-]+$/.test(s));
 type Flags = { off: string[]; maintenance: { enabled: boolean; message: string; readOnly: boolean }; widgets?: { enabled: boolean; domains: string[] }; noindex?: boolean };
 let flags: { at: number; v: Flags } | null = null; let loading: Promise<void> | null = null;
-async function load(origin: string) {
+async function load() {
   if (flags && Date.now() - flags.at < 15_000) return;
-  loading ??= fetch(`${origin}/api/flags`, { cache: "no-store", signal: AbortSignal.timeout(2000) }).then((r) => r.json()).then((v: Flags) => { flags = { at: Date.now(), v }; })
+  // the server asks itself over loopback: an address built from the request would follow its Host and X-Forwarded-Proto
+  const url = `${process.env.FLAGS_ORIGIN || `http://127.0.0.1:${process.env.PORT || 3300}`}/api/flags`;
+  loading ??= fetch(url, { cache: "no-store", signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`flags ${r.status}`))))
+    .then((v: Flags) => { if (!Array.isArray(v?.off) || !v.maintenance) throw new Error("flags shape"); flags = { at: Date.now(), v }; })
     .catch(() => { flags = { at: Date.now() - 10_000, v: flags?.v ?? { off: [], maintenance: { enabled: false, message: "", readOnly: true } } }; }).finally(() => { loading = null; });
   await loading;
 }
@@ -19,7 +22,7 @@ export async function middleware(req: NextRequest) {
   const quiet = () => { const res = NextResponse.next(); res.headers.set("X-Robots-Tag", "noindex, nofollow"); return res; };
   // these never wait for the flags; the staging header uses whatever was loaded last
   if (ALWAYS.some((a) => p === a || p.startsWith(a + "/"))) return flags?.v.noindex ? quiet() : undefined;
-  await load(req.nextUrl.origin); const f = flags?.v; if (!f) return;
+  await load(); const f = flags?.v; if (!f) return;
   if (p.startsWith("/embed/")) {
     // Widgets: framed by other sites (allow-list from the admin panel), never with the visitor's account.
     const w = f.widgets ?? { enabled: true, domains: [] };

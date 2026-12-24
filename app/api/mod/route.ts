@@ -15,8 +15,9 @@ async function preview(kind: string, ref: string) {
     : kind === "room" ? "SELECT r.room AS t, r.body AS b, r.hidden, u.id AS uid, u.handle, u.display_name FROM room_messages r JOIN users u ON u.id=r.user_id WHERE r.id=$1"
     : kind === "news" ? "SELECT n.title AS t, n.summary AS b, n.hidden, NULL AS uid, n.source AS handle, n.source AS display_name FROM news_items n WHERE n.id=$1"
     : "SELECT display_name AS t, bio AS b, banned_at IS NOT NULL AS hidden, id AS uid, handle, display_name FROM users WHERE id=$1";
-  if (kind !== "article" && !/^\d+$/.test(ref)) return null;
-  return (await db.query(q, [ref])).rows[0] ?? null;
+  if (kind !== "article" && !/^\d{1,18}$/.test(ref)) return null;
+  // one broken row must not take the whole queue down
+  return db.query(q, [ref]).then((r) => r.rows[0] ?? null).catch((e) => { console.warn("mod preview", kind, ref, (e as Error).message); return null; });
 }
 
 export async function GET() {

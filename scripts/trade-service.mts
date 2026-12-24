@@ -30,6 +30,7 @@ const handlers: Record<Op, (u: number, a: any, ip?: string) => Promise<unknown>>
   events: (u, a) => S.events(u, n(a.limit ?? 100)),
   sessionOpened: (u, _a, ip) => S.sessionOpened(u, ip ?? "?"),
   setGlobalHalt: (u, a) => S.setGlobalHalt(u, !!a.value),
+  erase: (u, _a, ip) => S.erase(u, ip),
   algo: (u, a, ip) => import("../lib/trade/algo").then((m) => m.algoOp(u, a, ip)),
   basket: (u, a, ip) => X.basket(u, a as never, ip),
   schedule: (u, a) => X.schedule(u, a as never),

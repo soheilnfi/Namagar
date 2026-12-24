@@ -9,10 +9,13 @@ import { indicatorCheck, lineCross, patternCheck, volumeSpike, portfolioMetrics,
 import { pushToUser } from "../lib/server/push.ts";
 import { deliver } from "../lib/server/webhook.ts";
 import { deliverExternal, pollBots } from "../lib/server/channels.ts";
+import { createBackoff, createDispatcher } from "../lib/alerts/dispatch.ts";
 import { pollNews } from "../lib/news/poll.ts";
 import { publishDue } from "../lib/learn/publish.ts";
 import { findInstrument, tseCode } from "../lib/market/instruments.ts";
 import { syncInstruments } from "../lib/market/instrumentsServer.ts";
+import { userPlans } from "../lib/billing/server.ts";
+import { alertsOverPlan, channelAllowed } from "../lib/billing/entitlements.ts";
 import { getSeries, providerLast } from "../lib/market/registry.ts";
 import { codal, options } from "../lib/tse/server.ts";
 import { getScript } from "../lib/server/scripts.ts";
@@ -102,15 +105,26 @@ async function publishArticles() {
   if (Date.now() - publishedAt < 60_000) return; publishedAt = Date.now();
   await publishDue().then((x) => (x.published.length || x.held.length) && console.log(new Date().toISOString(), "articles", x)).catch((e) => console.warn("articles", e.message));
 }
+const deliveries = createDispatcher(); const webhooks = createBackoff();
+// bot and feed polling wait on other people's servers, so they run beside the evaluation, one of each at a time
+const asides = new Map<string, Promise<unknown>>();
+function aside(name: string, job: () => Promise<unknown>) {
+  if (!asides.has(name)) asides.set(name, job().catch((e) => console.warn(name, (e as Error).message)).finally(() => asides.delete(name)));
+}
 async function tick() {
   await syncInstruments();
   await publishArticles();
-  await pollBots().catch((e) => console.warn("bots", e.message));
-  await pollNews().then((n) => n && console.log(new Date().toISOString(), "news +", n)).catch((e) => console.warn("news", e.message));
+  aside("bots", pollBots);
+  aside("news", () => pollNews().then((n) => n && console.log(new Date().toISOString(), "news +", n)));
   const c = await db.connect(); const fired: Fired[] = [];
   try {
     await c.query("BEGIN");
-    const rows = (await c.query("SELECT * FROM alerts WHERE active AND NOT paused FOR UPDATE SKIP LOCKED")).rows as Row[];
+    const all = (await c.query("SELECT * FROM alerts WHERE active AND NOT paused FOR UPDATE SKIP LOCKED")).rows as Row[];
+    // a subscription may have ended since the alert was set up
+    const plans = await userPlans([...new Set(all.map((a) => Number(a.user_id)))]); const over = alertsOverPlan(all, plans);
+    // forget the last price of a skipped alert, so that it does not "cross" on stale data when the plan is renewed
+    if (over.size) await c.query("UPDATE alerts SET last_price=NULL WHERE id = ANY($1::bigint[]) AND last_price IS NOT NULL", [[...over]]);
+    const rows = all.filter((a) => !over.has(Number(a.id)));
     const snaps = await snapshots([...new Set(rows.filter((a) => !a.portfolio_id && a.kind !== "screener").map((a) => a.symbol))]);
     const cache = new Map<string, Promise<Candle[]>>();
     const series = (sym: string, tf: string) => { const k = `${sym}:${tf}`; if (!cache.has(k)) cache.set(k, getSeries(sym, (TFS.includes(tf) ? tf : "1D") as Timeframe, 300).then((r) => r.candles).catch(() => [])); return cache.get(k)!; };
@@ -130,16 +144,22 @@ async function tick() {
       const vars = { symbol: a.symbol, name, price: s ? fmt(s.price) : "", value: fmt(v), change: s ? `${fmt(s.changePct)}٪` : "", detail: out.detail,
         time: new Date().toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" }) };
       const msg = a.note.includes("{") ? render(a.note, vars) : `${name}: ${describe(a, s, v, out.detail)}${a.note ? ` · ${a.note}` : ""}`;
-      fired.push({ userId: Number(a.user_id), alertId: Number(a.id), price: s?.price ?? 0, channels: a.channels, msg: out.secret ? `${msg} · ${out.secret}` : msg, short: msg });
+      fired.push({ userId: Number(a.user_id), alertId: Number(a.id), price: s?.price ?? 0, channels: a.channels.filter((ch) => channelAllowed(ch, plans.get(Number(a.user_id))!)), msg: out.secret ? `${msg} · ${out.secret}` : msg, short: msg });
     }
     for (const f of fired) await c.query("INSERT INTO alert_events(user_id,alert_id,message,price) VALUES($1,$2,$3,$4)", [f.userId, f.alertId, f.msg, f.price]);
     await c.query("COMMIT");
   } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
   // deliver after commit: a failed send never rolls back the event
   for (const f of fired) {
-    if (f.channels.includes("push")) await pushToUser(f.userId, { title: "هشدار نماگر", body: f.short, url: "/alerts" }).catch(() => 0);
-    if (f.channels.includes("webhook")) await deliver(f.userId, "alert", { alertId: f.alertId, message: f.msg, price: f.price }).catch(() => 0);
-    await deliverExternal(f.userId, f.alertId, f.channels, { full: f.msg, short: f.short, title: "هشدار نماگر" }).catch((e) => console.warn("deliver", e.message));
+    if (f.channels.includes("webhook")) deliveries.push(`webhook:${f.userId}`, async () => {
+      if (webhooks.paused(f.userId)) return;
+      const status = await deliver(f.userId, "alert", { alertId: f.alertId, message: f.msg, price: f.price });
+      webhooks.record(f.userId, !/^(error|blocked)/.test(status));
+    });
+    deliveries.push(`notify:${f.userId}`, async () => {
+      if (f.channels.includes("push")) await pushToUser(f.userId, { title: "هشدار نماگر", body: f.short, url: "/alerts" }).catch(() => 0);
+      await deliverExternal(f.userId, f.alertId, f.channels, { full: f.msg, short: f.short, title: "هشدار نماگر" });
+    });
   }
   if (fired.length) console.log(new Date().toISOString(), `fired ${fired.length}`);
 }
@@ -158,4 +178,5 @@ do {
   try { await tick(); await beat("alerts", true, null, 10); } catch (e) { console.error(new Date().toISOString(), "alerts tick", (e as Error).message); await beat("alerts", false, (e as Error).message, 10); }
   if (!once) await sleep(10_000);
 } while (!once);
+await Promise.all(asides.values()); await deliveries.idle();
 await db.end(); process.exit(0);

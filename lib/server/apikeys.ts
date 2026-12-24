@@ -45,6 +45,9 @@ export function api(scope: Scope, handler: (req: NextRequest, c: ApiCaller) => P
     if (!k.scopes.includes(scope)) return err(403, `this key lacks the ${scope} scope`);
     if (!ipAllowed(addr, k.ips)) return err(403, "this key is not allowed from your IP address");
     const { limits } = await userPlan(Number(k.user_id));
+    // keys made under a bigger plan stop working past the current one's count (the oldest stay)
+    const older = (await db.query("SELECT count(*)::int AS n FROM api_keys WHERE user_id=$1 AND revoked_at IS NULL AND id <= $2", [k.user_id, k.id])).rows[0].n;
+    if (older > limits.apiKeys) return err(403, "this key is beyond the number of keys your plan allows");
     if (limited(`apikey:${k.id}`, limits.apiPerMin, 60_000)) return err(429, `rate limit: ${limits.apiPerMin} requests per minute`, { "Retry-After": "60" });
     db.query("INSERT INTO api_usage(key_id,day,count) VALUES($1,current_date,1) ON CONFLICT (key_id,day) DO UPDATE SET count=api_usage.count+1", [k.id]).catch(() => 0);
     db.query("UPDATE api_keys SET last_used_at=now() WHERE id=$1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')", [k.id]).catch(() => 0);

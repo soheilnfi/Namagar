@@ -8,6 +8,7 @@ import { configured } from "@/lib/server/channels";
 import { nameError } from "@/lib/social/moderation";
 import { bad, ip, limited, sameOrigin } from "@/lib/server/http";
 import { backupLeft, checkOtp, deleteAccount, issueOtp, newBackupCodes, normPhone, refCode, smsAvailable } from "@/lib/server/account";
+import { TradeCallError, tradeCall, tradeConfigured } from "@/lib/trade/client";
 import { userPlan } from "@/lib/billing/server";
 import { getSetting } from "@/lib/server/settings";
 import { notify } from "@/lib/server/social";
@@ -110,6 +111,11 @@ export async function POST(req: NextRequest) {
       if (!(await pw(d.password))) return bad("رمز درست نیست", 401);
       if (!(await secondFactor(u.id, d.code))) return bad("کد ورود دومرحله‌ای لازم است", 401);
       const owns = (await db.query("SELECT 1 FROM orgs WHERE owner_id=$1", [u.id])).rowCount; if (owns) return bad("اول مالکیت سازمان را منتقل یا سازمان را حذف کنید");
+      // the trade service holds the exchange keys: they must be gone before the account is
+      if (tradeConfigured()) {
+        try { await tradeCall("erase", u.id, {}, { ip: at }); }
+        catch (e) { return bad(e instanceof TradeCallError && e.status === 409 ? e.message : "سرویس معاملات در دسترس نیست، پس کلید صرافی و سفارش‌های خودکار پاک نشدند. کمی بعد دوباره امتحان کنید.", 503); }
+      }
       await logEvent(u.id, "account-deleted", at); await deleteAccount(u.id); await destroySession();
       return NextResponse.json({ ok: true });
     }
@@ -123,8 +129,16 @@ export async function POST(req: NextRequest) {
       const o = (await db.query("SELECT o.id, o.seats, o.name FROM orgs o JOIN org_members m ON m.org_id=o.id WHERE m.user_id=$1 AND m.role IN ('owner','admin') AND m.accepted_at IS NOT NULL", [u.id])).rows[0];
       if (!o) return bad("فقط مدیر سازمان می‌تواند اعضا را تغییر دهد", 403);
       if (d.act === "orgRemove") { await db.query("DELETE FROM org_members WHERE org_id=$1 AND lower(email)=lower($2) AND role<>'owner'", [o.id, d.email]); return NextResponse.json({ ok: true }); }
-      const n = (await db.query("SELECT count(*)::int n FROM org_members WHERE org_id=$1", [o.id])).rows[0].n; if (n >= o.seats) return bad(`ظرفیت ${o.seats} نفره پر است`);
-      await db.query("INSERT INTO org_members(org_id,email) VALUES($1,lower($2)) ON CONFLICT DO NOTHING", [o.id, d.email]);
+      // count and insert under a lock on the organisation, so parallel invitations cannot pass the paid seats
+      const c = await db.connect();
+      try {
+        await c.query("BEGIN");
+        const seats = (await c.query("SELECT seats FROM orgs WHERE id=$1 FOR UPDATE", [o.id])).rows[0].seats;
+        const n = (await c.query("SELECT count(*)::int n FROM org_members WHERE org_id=$1", [o.id])).rows[0].n;
+        if (n >= seats) { await c.query("ROLLBACK"); return bad(`ظرفیت ${seats} نفره پر است`); }
+        await c.query("INSERT INTO org_members(org_id,email) VALUES($1,lower($2)) ON CONFLICT DO NOTHING", [o.id, d.email]);
+        await c.query("COMMIT");
+      } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
       const target = (await db.query("SELECT id, email_verified_at FROM users WHERE email=lower($1) AND deleted_at IS NULL", [d.email])).rows[0];
       if (target) await notify(Number(target.id), target.email_verified_at ? `دعوت به سازمان «${o.name}» در نماگر` : "یک دعوت سازمانی دارید؛ برای دیدنش ایمیلتان را در صفحه‌ی حساب تأیید کنید", "/account").catch(() => {});
       return NextResponse.json({ ok: true });

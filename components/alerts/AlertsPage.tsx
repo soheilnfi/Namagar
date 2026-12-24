@@ -12,7 +12,7 @@ import { TIMEFRAMES } from "@/lib/market/types";
 import { LIBRARY } from "@/lib/chart/library";
 import { enablePush } from "@/components/pwa/RegisterSW";
 
-type Alert = { id: number; symbol: string; name?: string; kind: AlertKind; value: number; note: string; repeat: boolean; active: boolean; paused: boolean; group_name: string | null;
+type Alert = { id: number; symbol: string; name?: string; kind: AlertKind; value: number; note: string; repeat: boolean; active: boolean; paused: boolean; overPlan?: boolean; group_name: string | null;
   channels: string[]; params: Record<string, unknown>; last_fired_at: string | null; expires_at: string | null };
 type Ch = { ready: Record<string, boolean>; configured: Record<string, boolean>; fa: Record<string, string>; links: string[]; emailVerified: boolean; phone: boolean };
 type List = { alerts: Alert[]; limit: number; plan: string; push: boolean; groups: { fa: string; kinds: AlertKind[] }[]; kindFa: Record<AlertKind, string>; channels: Ch; prefs: { quietFrom?: string; quietTo?: string; detailed?: boolean } };
@@ -133,7 +133,7 @@ export default function AlertsPage({ instruments, initialSymbol, initialPrice, i
                 <td className="num">{valueText(a)}</td><td>{a.group_name ?? ""}</td>
                 <td style={{ fontSize: 12 }}>{a.channels.map((c) => ch?.fa[c] ?? c).join("، ")}</td>
                 <td>{a.last_fired_at ? fmtDateTime(new Date(a.last_fired_at).getTime() / 1000, p) : "—"}</td>
-                <td><button className="pill" onClick={() => act(a, a.active ? { paused: !a.paused } : { active: true })} style={{ color: a.active && !a.paused ? "var(--up)" : "var(--muted)" }}>{!a.active ? "تمام‌شده (فعال‌سازی)" : a.paused ? "متوقف (ادامه)" : "فعال"}</button></td>
+                <td><button className="pill" onClick={() => act(a, a.active ? { paused: !a.paused } : { active: true })} style={{ color: a.active && !a.paused ? "var(--up)" : "var(--muted)" }}>{!a.active ? "تمام‌شده (فعال‌سازی)" : a.paused ? "متوقف (ادامه)" : a.overPlan ? "خارج از سقف اشتراک" : "فعال"}</button></td>
                 <td style={{ whiteSpace: "nowrap" }}><button className="muted" onClick={() => act(a, { duplicate: true })}>کپی</button> · <button className="muted" onClick={async () => { const g = await askText("نام گروه", a.group_name ?? "", { empty: true, note: "خالی یعنی بدون گروه" }); if (g != null) act(a, { group: g }); }}>گروه</button> · <button className="muted" onClick={async () => (await askYes("این هشدار حذف شود؟")) && act(a, null)}>حذف</button></td>
               </tr>))}
             {list.data && !shown.length && <tr><td colSpan={8} className="muted">هشداری نیست.</td></tr>}

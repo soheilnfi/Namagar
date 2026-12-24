@@ -5,6 +5,7 @@ import { db } from "@/lib/server/db";
 import { bad, sameOrigin, limited } from "@/lib/server/http";
 import { member, notify } from "@/lib/server/social";
 import { handleError, scan, nameError } from "@/lib/social/moderation";
+import { ARTICLES } from "@/lib/learn/content";
 import { findInstrument } from "@/lib/market/instruments";
 
 export async function GET() {
@@ -21,6 +22,12 @@ const Act = z.discriminatedUnion("act", [
   z.object({ act: z.literal("report"), kind: z.enum(["idea", "comment", "user", "listing", "article", "room", "news"]), ref: z.string().max(40), reason: z.enum(["advice", "spam", "channel", "abuse", "impersonation", "manipulation", "other"]), note: z.string().max(500).default("") }),
   z.object({ act: z.literal("profile"), handle: z.string().max(20), bio: z.string().max(400), displayName: z.string().trim().min(2).max(40) }),
 ]);
+const TABLE = { idea: "ideas", comment: "comments", user: "users", listing: "listings", room: "room_messages", news: "news_items" } as const;
+/** A report must point at something that exists: the queue looks every one of them up. */
+async function reportable(kind: keyof typeof TABLE | "article", ref: string) {
+  if (kind === "article") return ARTICLES.some((x) => x.slug === ref) || !!(await db.query("SELECT 1 FROM articles WHERE slug=$1", [ref])).rowCount;
+  return /^\d{1,18}$/.test(ref) && !!(await db.query(`SELECT 1 FROM ${TABLE[kind]} WHERE id=$1`, [ref])).rowCount;
+}
 const PRIORITY: Record<string, number> = { manipulation: 5, advice: 4, impersonation: 4, channel: 3, abuse: 3, spam: 2, other: 1 };
 
 export async function POST(req: NextRequest) {
@@ -46,6 +53,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ blocked: !!ins.rowCount });
   }
   if (a.act === "report") {
+    if (!(await reportable(a.kind, a.ref))) return bad("مورد گزارش‌شده پیدا نشد");
     // several reports on the same thing raise its priority
     await db.query(`INSERT INTO reports(reporter_id,kind,ref,reason,note,priority) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, [m.id, a.kind, a.ref, a.reason, a.note, PRIORITY[a.reason]]);
     await db.query("UPDATE reports SET priority=priority+1 WHERE kind=$1 AND ref=$2 AND status='open' AND reporter_id IS DISTINCT FROM $3", [a.kind, a.ref, m.id]);

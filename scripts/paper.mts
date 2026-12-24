@@ -3,6 +3,7 @@
 import { db } from "../lib/server/db.ts";
 import { open } from "../lib/server/crypto.ts";
 import { matchOpenOrders, placeOrder, paperQuote } from "../lib/server/paper.ts";
+import { userPlans } from "../lib/billing/server.ts";
 import { getSeries } from "../lib/market/registry.ts";
 import { compile, run, ScriptError } from "../lib/script/lang.ts";
 import { RULES } from "../lib/backtest/engine.ts";
@@ -11,12 +12,15 @@ import { TF_SECONDS, type Timeframe, type Candle } from "../lib/market/types.ts"
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function runBots() {
-  const bots = (await db.query(`SELECT b.id,b.account_id,b.script_id,b.listing_id,b.symbol,b.tf,b.inputs,b.size::float8 AS size,b.last_bar, s.payload, l.code AS lcode, l.hidden AS lhidden
-    FROM paper_bots b LEFT JOIN scripts s ON s.id=b.script_id LEFT JOIN listings l ON l.id=b.listing_id WHERE b.active AND (s.id IS NOT NULL OR l.id IS NOT NULL)`)).rows;
+  const bots = (await db.query(`SELECT b.id,b.account_id,b.script_id,b.listing_id,b.symbol,b.tf,b.inputs,b.size::float8 AS size,b.last_bar, s.payload, l.code AS lcode, l.hidden AS lhidden, a.user_id
+    FROM paper_bots b JOIN paper_accounts a ON a.id=b.account_id LEFT JOIN scripts s ON s.id=b.script_id LEFT JOIN listings l ON l.id=b.listing_id WHERE b.active AND (s.id IS NOT NULL OR l.id IS NOT NULL) ORDER BY b.id`)).rows;
+  const plans = await userPlans([...new Set(bots.map((b) => Number(b.user_id)))]); const running = new Map<number, number>();
   const series = new Map<string, Candle[]>();
   for (const b of bots) {
     const setErr = (m: string | null) => db.query("UPDATE paper_bots SET last_error=$2 WHERE id=$1", [b.id, m]);
     try {
+      const owner = Number(b.user_id); const n = (running.get(owner) ?? 0) + 1; running.set(owner, n);
+      if (n > plans.get(owner)!.limits.bots) { await setErr("اشتراک فعلی شما این ربات را پوشش نمی‌دهد؛ با تمدید دوباره کار می‌کند"); continue; }
       const tf = b.tf as Timeframe; const key = `${b.symbol}:${tf}`;
       if (!series.has(key)) series.set(key, (await getSeries(b.symbol, tf, 500)).candles);
       const now = Date.now() / 1000; const closed = series.get(key)!.filter((c) => c.t + TF_SECONDS[tf] <= now);

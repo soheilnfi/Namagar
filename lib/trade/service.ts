@@ -29,6 +29,16 @@ async function settings(userId: number): Promise<Settings> {
   return r ? { ...r, locked_until: r.locked_until ? new Date(r.locked_until).toISOString() : null } : DEFAULT_SETTINGS;
 }
 async function ensureSettings(userId: number) { await tdb.query("INSERT INTO trade_settings(user_id) VALUES($1) ON CONFLICT DO NOTHING", [userId]); }
+/** One user at a time, so that a count and the insert that depends on it cannot be passed by parallel requests. */
+async function withUserLock<T>(userId: number, fn: (q: (sql: string, args: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }>) => Promise<T>): Promise<T> {
+  const c = await tdb.connect();
+  try {
+    await c.query("BEGIN"); await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`trade:${userId}`]);
+    const out = await fn((sql, args) => c.query(sql, args)); await c.query("COMMIT"); return out;
+  } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
+}
+/** Resting limit orders one user may hold; market orders (how a stop-loss fires) are not counted against it. */
+export const MAX_OPEN_LIMIT_ORDERS = 200;
 export async function globalHalt() { return !!(await tdb.query("SELECT value FROM trade_flags WHERE name='halt_all'")).rows[0]?.value; }
 
 async function conn(userId: number, id: number): Promise<Conn & { adapter: string }> {
@@ -87,9 +97,12 @@ export async function place(userId: number, o: PlaceIn, ip?: string): Promise<{ 
   if (!chk.ok) { await event(userId, "order-rejected", { symbol: o.symbol, side: o.side, qty: o.qty, reason: chk.error }, { conn: c.id, origin, ip }); await maybeLock(userId); fail(chk.error); }
   if (chk.ok && chk.needsConfirm) return { needsConfirm: true, value: chk.value };
   const clientId = (o.clientId ?? randomUUID()).slice(0, 64);
-  const ins = await tdb.query(`INSERT INTO trade_orders(user_id,connection_id,client_id,symbol,side,type,qty,price,tif,expires_at,origin)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (user_id,client_id) DO NOTHING RETURNING id`,
-    [userId, c.id, clientId, o.symbol, o.side, o.type, o.qty, o.type === "limit" ? o.price : null, o.tif, o.tif === "date" ? o.expiresAt : null, origin]);
+  const ins = await withUserLock(userId, async (q) => {
+    if (o.type === "limit" && (await q("SELECT count(*)::int n FROM trade_orders WHERE user_id=$1 AND type='limit' AND status IN ('open','partial','pending') AND client_id<>$2", [userId, clientId])).rows[0].n >= MAX_OPEN_LIMIT_ORDERS) fail(`حداکثر ${MAX_OPEN_LIMIT_ORDERS} سفارش محدود باز`);
+    return q(`INSERT INTO trade_orders(user_id,connection_id,client_id,symbol,side,type,qty,price,tif,expires_at,origin)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (user_id,client_id) DO NOTHING RETURNING id`,
+      [userId, c.id, clientId, o.symbol, o.side, o.type, o.qty, o.type === "limit" ? o.price : null, o.tif, o.tif === "date" ? o.expiresAt : null, origin]);
+  });
   if (!ins.rowCount) { // same clientId again: idempotent, report the original
     const ex = (await tdb.query("SELECT id,status FROM trade_orders WHERE user_id=$1 AND client_id=$2", [userId, clientId])).rows[0]; return { id: ex.id, status: ex.status };
   }
@@ -141,9 +154,11 @@ export async function addConditional(userId: number, a: { connectionId: number; 
   const ad = adapterOf(c.adapter); if (!ad.markets().some((m) => m.symbol === a.symbol)) fail("نماد نامعتبر");
   if (!(a.qty > 0)) fail("مقدار نامعتبر");
   if (a.kind === "trailing" ? !(a.trailPct! > 0 && a.trailPct! <= 50) : !(a.trigger! > 0)) fail(a.kind === "trailing" ? "درصد دنباله‌دار بین ۰ تا ۵۰" : "قیمت فعال‌سازی لازم است");
-  if ((await tdb.query("SELECT count(*)::int n FROM trade_conditionals WHERE user_id=$1 AND status='active'", [userId])).rows[0].n >= 50) fail("حداکثر ۵۰ سفارش شرطی فعال");
-  const r = await tdb.query(`INSERT INTO trade_conditionals(user_id,connection_id,symbol,kind,side,qty,trigger_price,trail_pct,limit_price,oco_group,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [userId, c.id, a.symbol, a.kind, a.side, a.qty, a.kind === "trailing" ? null : a.trigger, a.kind === "trailing" ? a.trailPct : null, a.limitPrice ?? null, a.oco?.slice(0, 40) ?? null, a.note?.slice(0, 200) ?? null]);
+  const r = await withUserLock(userId, async (q) => {
+    if ((await q("SELECT count(*)::int n FROM trade_conditionals WHERE user_id=$1 AND status='active'", [userId])).rows[0].n >= 50) fail("حداکثر ۵۰ سفارش شرطی فعال");
+    return q(`INSERT INTO trade_conditionals(user_id,connection_id,symbol,kind,side,qty,trigger_price,trail_pct,limit_price,oco_group,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      [userId, c.id, a.symbol, a.kind, a.side, a.qty, a.kind === "trailing" ? null : a.trigger, a.kind === "trailing" ? a.trailPct : null, a.limitPrice ?? null, a.oco?.slice(0, 40) ?? null, a.note?.slice(0, 200) ?? null]);
+  });
   await event(userId, "conditional-added", { id: r.rows[0].id, ...a }, { conn: c.id, ip });
   return { id: Number(r.rows[0].id) };
 }
@@ -171,6 +186,25 @@ export async function kill(userId: number, ip?: string) {
   await event(userId, "kill-switch", { ...r, conditionals: conds.rowCount }, { ip });
   await notify(userId, `کلید توقف اضطراری زده شد: ${r.canceled} سفارش و ${conds.rowCount} سفارش شرطی لغو شد و معاملات خودکار متوقف شد.`);
   return { ...r, conditionals: conds.rowCount };
+}
+/**
+ * Account deletion: stop every automation, cancel at the exchanges and destroy the credentials. Safe to repeat.
+ * Fails, so that the account is not deleted yet, while an order cannot be cancelled at its exchange.
+ */
+export async function erase(userId: number, ip?: string) {
+  await ensureSettings(userId);
+  await tdb.query("UPDATE trade_settings SET automation_halted=true, copy_leader=false, known_ips='{}', updated_at=now() WHERE user_id=$1", [userId]);
+  await tdb.query("UPDATE trade_conditionals SET status='canceled' WHERE user_id=$1 AND status='active'", [userId]);
+  await tdb.query("UPDATE trade_schedules SET status='canceled', last_error='حذف حساب' WHERE user_id=$1 AND status='active'", [userId]);
+  await tdb.query("UPDATE trade_algos SET status='stopped' WHERE user_id=$1", [userId]);
+  await tdb.query("UPDATE trade_copies SET status='stopped' WHERE follower_id=$1 OR leader_id=$1", [userId]);
+  // orders of a connection that was already removed cannot be reached any more
+  const open = (await tdb.query("SELECT o.id FROM trade_orders o JOIN trade_connections c ON c.id=o.connection_id WHERE o.user_id=$1 AND o.status IN ('open','partial','pending') AND c.status<>'revoked'", [userId])).rows;
+  let failed = 0; for (const o of open) await cancel(userId, o.id, ip, "account-deleted").catch(() => failed++);
+  if (failed) fail(`${failed} سفارش باز در کارگزار لغو نشد. آن‌ها را در خود کارگزار لغو کنید، اتصال را در صفحه‌ی معاملات حذف کنید و دوباره امتحان کنید.`, 409);
+  await tdb.query("UPDATE trade_connections SET status='revoked', cred='\\x' WHERE user_id=$1", [userId]);
+  await event(userId, "erased", { canceled: open.length }, { ip, origin: "system" });
+  return { ok: true };
 }
 export async function saveSettings(userId: number, s: Partial<Pick<Settings, "max_order" | "confirm_above" | "daily_loss" | "sell_only" | "automation_halted">>, ip?: string) {
   await ensureSettings(userId);
@@ -201,10 +235,19 @@ export async function setGlobalHalt(adminId: number, value: boolean) {
 }
 
 // ---------- background loops ----------
+/** Every row of a work list shared by all users, page by page: a fixed LIMIT would let parked rows starve the others. */
+async function* everyRow(sql: string, start: string | number) {
+  for (let after = start; ; ) {
+    const rows = (await tdb.query(sql, [after])).rows; if (!rows.length) return;
+    yield* rows; after = rows[rows.length - 1].id;
+  }
+}
 export async function syncOrders() {
-  const open = (await tdb.query("SELECT id,user_id,connection_id,exchange_id,tif,expires_at,created_at,symbol,side,origin,qty::float8 FROM trade_orders WHERE status IN ('open','partial') AND exchange_id IS NOT NULL LIMIT 500")).rows;
+  const open = everyRow("SELECT id,user_id,connection_id,exchange_id,tif,expires_at,created_at,symbol,side,origin,qty::float8 FROM trade_orders WHERE status IN ('open','partial') AND exchange_id IS NOT NULL AND id > $1 ORDER BY id LIMIT 500", "00000000-0000-0000-0000-000000000000");
+  let seen = 0;
   const tehranDay = (d: Date) => new Date(d.getTime() + 3.5 * 3600_000).toISOString().slice(0, 10);
-  for (const o of open) {
+  for await (const o of open) {
+    seen++;
     try {
       const c = await conn(Number(o.user_id), Number(o.connection_id)); const ad = adapterOf(c.adapter);
       const expired = (o.tif === "day" && tehranDay(new Date(o.created_at)) !== tehranDay(new Date())) || (o.tif === "date" && o.expires_at && new Date(o.expires_at) < new Date());
@@ -213,12 +256,12 @@ export async function syncOrders() {
       if (f.status !== "open") { await applyFill(o.id, f); if (f.status === "filled" && !String(o.origin).startsWith("copy:")) await mirrorFill(Number(o.user_id), { id: o.id, symbol: o.symbol, side: o.side, qty: f.filledQty }); if (f.status === "filled") await notify(Number(o.user_id), `سفارش ${o.side === "buy" ? "خرید" : "فروش"} ${o.qty} ${o.symbol} انجام شد${f.avgPrice ? ` (${f.avgPrice})` : ""}`); }
     } catch (e) { console.warn("sync", o.id, (e as Error).message); }
   }
-  return open.length;
+  return seen;
 }
 export async function runConditionals() {
-  const act = (await tdb.query("SELECT * FROM trade_conditionals WHERE status='active' ORDER BY id LIMIT 1000")).rows;
+  const act = everyRow("SELECT * FROM trade_conditionals WHERE status='active' AND id > $1 ORDER BY id LIMIT 500", 0);
   const prices = new Map<string, number>(); let fired = 0;
-  for (const t of act) {
+  for await (const t of act) {
     try {
       if (!prices.has(t.symbol)) prices.set(t.symbol, await priceFn(t.symbol));
       const px = prices.get(t.symbol)!;

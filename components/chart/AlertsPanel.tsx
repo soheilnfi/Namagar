@@ -11,7 +11,7 @@ import { LIBRARY, byId, defaults } from "@/lib/chart/library";
 import { TIMEFRAMES, tfAvailable, type Instrument, type Timeframe } from "@/lib/market/types";
 
 type Params = Record<string, unknown>;
-type Alert = { id: number; symbol: string; kind: AlertKind; value: number; note: string | null; repeat: boolean; cooldown_sec: number; expires_at: string | null; channels: string[]; params: Params; active: boolean; paused: boolean; last_fired_at: string | null };
+type Alert = { id: number; symbol: string; kind: AlertKind; value: number; note: string | null; repeat: boolean; cooldown_sec: number; expires_at: string | null; channels: string[]; params: Params; active: boolean; paused: boolean; overPlan?: boolean; last_fired_at: string | null };
 type Data = { alerts: Alert[]; limit: number; push: boolean; groups: { fa: string; kinds: AlertKind[] }[]; kindFa: Record<string, string>; channels: { ready: Record<string, boolean>; fa: Record<string, string> } };
 /** What the chart hands over: a line, an indicator or a price. n makes every click a new draft. */
 export type AlertDraft = { kind: AlertKind; value?: number; params?: Params; n: number };
@@ -94,7 +94,7 @@ export default function AlertsPanel({ inst, loggedIn, P, price, draft, onDraftUs
     {!list ? !msg && <div className="spn-skel"><i /><i /><i /></div> : list.length ? list.map((a) => { const on = a.active && !a.paused; const here = !HERE_NOT.includes(a.kind);
       return <div key={a.id} className={`al-row ${on ? "" : "off"} ${f?.id === a.id ? "sel" : ""}`}><span className={`spn-dot ${on ? "on" : ""}`} />
         <button className="al-main" disabled={!here} title={here ? "ویرایش" : undefined} onClick={() => edit(a)}><b>{d!.kindFa[a.kind] ?? a.kind} {describe(a)}</b>
-          <em>{a.paused ? "متوقف" : !a.active ? "غیرفعال" : a.last_fired_at ? `آخرین بار ${ago(a.last_fired_at)}` : "فعال"}{a.repeat ? " · هر بار" : ""}{a.note ? ` · ${a.note}` : ""}</em></button>
+          <em>{a.paused ? "متوقف" : !a.active ? "غیرفعال" : a.overPlan ? "خارج از سقف اشتراک" : a.last_fired_at ? `آخرین بار ${ago(a.last_fired_at)}` : "فعال"}{a.repeat ? " · هر بار" : ""}{a.note ? ` · ${a.note}` : ""}</em></button>
         {sure === a.id ? <span className="al-act sure"><button className="down" onClick={() => act(a, null)}>پاک شود</button><button onClick={() => setSure(null)}>نه</button></span>
           : <span className="al-act">{here && <button title="ویرایش" onClick={() => edit(a)}><Icon n="edit" size={14} /></button>}<button title={on ? "توقف" : "فعال کردن"} onClick={() => act(a, a.active ? { paused: !a.paused } : { active: true, paused: false })}><Icon n={on ? "pause" : "play"} size={14} /></button><button title="حذف" onClick={() => setSure(a.id)}><Icon n="trash" size={14} /></button></span>}
       </div>; }) : !f && <p className="muted spn-tip">هشداری برای این نماد ندارید. روی هر خط افقی یا خط روند هم می‌شود هشدار گذاشت.</p>}

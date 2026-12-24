@@ -20,10 +20,13 @@ const num = (v: unknown): number | string | null => {
   const m = /^\(([\d.]+)\)$/.exec(s); if (m) return -Number(m[1]);
   return /^-?[\d.]+$/.test(s) ? Number(s) : fa(s);
 };
+const MAX_COLUMNS = 64, MAX_CELLS = 20_000;
 /** Cells → header rows (expanded by colSpan) and body rows with the first column as label. Empty rows dropped. */
 export function toGrid(cells: Cell[]): Grid {
   const head = new Map<number, string[]>(); const body = new Map<number, Map<number, unknown>>(); let width = 0;
-  for (const c of cells) {
+  // positions come from the report itself: a huge one would allocate the machine's memory away
+  const fits = (c: Cell) => { const at = c.columnSequence, span = c.colSpan ?? 1; return Number.isInteger(at) && Number.isInteger(span) && at >= 1 && span >= 1 && at + span - 1 <= MAX_COLUMNS; };
+  for (const c of cells.slice(0, MAX_CELLS).filter(fits)) {
     width = Math.max(width, c.columnSequence + (c.colSpan ?? 1) - 1);
     if (c.cellGroupName === "Header") { const r = head.get(c.rowSequence) ?? []; for (let k = 0; k < (c.colSpan ?? 1); k++) r[c.columnSequence - 1 + k] = fa(String(c.value ?? "")); head.set(c.rowSequence, r); }
     else { const r = body.get(c.rowSequence) ?? new Map(); r.set(c.columnSequence, c.value); body.set(c.rowSequence, r); }

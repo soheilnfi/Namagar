@@ -26,6 +26,22 @@ export function resolve(dir: Dir, entry: number, target: number | null, stop: nu
   return { status: "open" };
 }
 
+/**
+ * The bars an idea may be judged on: only price action between publication and the horizon. A bar of the idea's own
+ * timeframe counts when it lies wholly inside; the cut-off first and last intervals are covered with finer bars, and
+ * only when those reach back to the start of the interval (a partial view could miss which level was hit first).
+ */
+export function judgedBars(coarse: Candle[], step: number, fine: Candle[], fineStep: number, createdAt: number, horizonAt: number, now: number): Candle[] {
+  // a bar still forming while the idea is alive holds nothing from after the horizon
+  const whole = coarse.filter((c) => c.t >= createdAt && c.t <= horizonAt && (c.t + step <= horizonAt || now < horizonAt));
+  const covered = (from: number, to: number, start: number) => (fine.length && fine[0].t <= start ? fine.filter((c) => c.t >= from && c.t + fineStep <= to) : []);
+  const opening = coarse.filter((c) => c.t < createdAt).at(-1);
+  const head = opening && opening.t + step > createdAt ? covered(createdAt, Math.min(opening.t + step, horizonAt), createdAt) : [];
+  const closing = coarse.filter((c) => c.t >= createdAt && c.t <= horizonAt && !whole.includes(c)).at(0);
+  const tail = closing ? covered(closing.t, horizonAt, closing.t) : [];
+  return [...head, ...whole, ...tail];
+}
+
 /** Return of an idea in its own direction, in percent. */
 export const ideaReturn = (dir: Dir, entry: number, exit: number) => (dir === "short" ? (entry / exit - 1) * 100 : dir === "long" ? (exit / entry - 1) * 100 : 0);
 

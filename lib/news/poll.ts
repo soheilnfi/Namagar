@@ -5,6 +5,17 @@ import { watch } from "../tse/server";
 import { normalizeFa } from "../fmt";
 import { parseFeed, tagSymbols } from "./rss";
 
+const MAX_FEED_BYTES = 3_000_000;
+/** The body as text, or "" once it passes the limit: the rest is never downloaded. */
+async function readCapped(r: Response, max: number) {
+  const reader = r.body?.getReader(); if (!reader) return "";
+  const parts: Uint8Array[] = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) return Buffer.concat(parts).toString("utf8");
+    size += value.length; if (size > max) { await reader.cancel(); return ""; }
+    parts.push(value);
+  }
+}
 let last = 0;
 export async function pollNews(force = false) {
   if (!force && Date.now() - last < 15 * 60_000) return 0; last = Date.now();
@@ -14,8 +25,8 @@ export async function pollNews(force = false) {
   for (const r of snap?.rows ?? []) if (r.kind === "stock" && r.symbol.length >= 3) tickers.set(normalizeFa(r.symbol), `TSE_${r.insCode}`);
   let n = 0;
   for (const f of cfg.feeds) {
-    const xml = await fetch(f.url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "NamagarNewsBot/1.0" } }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
-    if (!xml || xml.length > 3_000_000) continue;
+    const xml = await fetch(f.url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "NamagarNewsBot/1.0" } }).then((r) => (r.ok ? readCapped(r, MAX_FEED_BYTES) : "")).catch(() => "");
+    if (!xml) continue;
     for (const it of parseFeed(xml)) {
       const syms = tagSymbols(`${it.title} ${it.summary}`, tickers);
       const r = await db.query("INSERT INTO news_items(source,title,link,summary,symbols,published_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (link) DO NOTHING", [f.name, it.title, it.link, it.summary, syms, it.published]).catch(() => ({ rowCount: 0 }));

@@ -85,21 +85,28 @@ export async function confirmVerify(userId: number, ch: "eitaa" | "email", code:
 /** Poll Telegram/Bale for "/start <code>" messages (called by the alert worker). */
 async function tseNamesList() { const s = await watch().catch(() => null); return (s?.rows ?? []).filter((r) => r.kind === "stock").map((r) => ({ symbol: `TSE_${r.insCode}`, name: r.symbol })); }
 export async function pollBots() {
-  for (const ch of ["telegram", "bale"] as const) {
-    const b = BOT[ch]; if (!b.token) continue;
-    const off = Number((await db.query("SELECT offset_id FROM bot_offsets WHERE channel=$1", [ch])).rows[0]?.offset_id ?? 0);
-    const r = await fetch(`${b.base}${b.token}/getUpdates?timeout=0&offset=${off + 1}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
-    let max = off;
-    for (const u of (r?.result ?? []) as { update_id: number; message?: { chat?: { id: number }; text?: string } }[]) {
-      max = Math.max(max, u.update_id); const txt = u.message?.text?.trim() ?? ""; const m = /^\/start\s+([\w-]{8,20})$/.exec(txt); const chat = u.message?.chat?.id; if (chat == null || !txt) continue;
-      if (!m) { if (!limited(`bot:${ch}:${chat}`, 20, 60_000)) await botSend(ch, String(chat), await reply(txt.slice(0, 60), await tseNamesList())); continue; }
-      const row = (await db.query("DELETE FROM channel_codes WHERE code=$1 AND channel=$2 AND expires_at>now() RETURNING user_id", [m[1], ch])).rows[0];
-      if (!row) { await botSend(ch, String(chat), "این کد معتبر نیست یا منقضی شده. از صفحه‌ی هشدارهای نماگر دوباره «اتصال» را بزنید."); continue; }
-      await db.query("INSERT INTO channel_links(user_id,channel,target) VALUES($1,$2,$3) ON CONFLICT (user_id,channel) DO UPDATE SET target=EXCLUDED.target, linked_at=now()", [row.user_id, ch, seal({ chatId: String(chat) }, `chan:${row.user_id}`)]);
-      await botSend(ch, String(chat), "حساب نماگر شما وصل شد. هشدارها از این پس این‌جا هم می‌آیند.");
-    }
-    if (max > off) await db.query("INSERT INTO bot_offsets(channel,offset_id) VALUES($1,$2) ON CONFLICT (channel) DO UPDATE SET offset_id=EXCLUDED.offset_id", [ch, max]);
+  // each bot on its own, and each message on its own: one that fails is logged and left behind, never retried forever
+  await Promise.all((["telegram", "bale"] as const).map((ch) => pollBot(ch).catch((e) => console.warn("bot", ch, (e as Error).message))));
+}
+type Update = { update_id: number; message?: { chat?: { id: number }; text?: string } };
+async function pollBot(ch: "telegram" | "bale") {
+  const b = BOT[ch]; if (!b.token) return;
+  const off = Number((await db.query("SELECT offset_id FROM bot_offsets WHERE channel=$1", [ch])).rows[0]?.offset_id ?? 0);
+  const r = await fetch(`${b.base}${b.token}/getUpdates?timeout=0&offset=${off + 1}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
+  let max = off;
+  for (const u of (r?.result ?? []) as Update[]) {
+    max = Math.max(max, u.update_id);
+    await answer(ch, u).catch((e) => console.warn("bot", ch, "update", u.update_id, (e as Error).message));
   }
+  if (max > off) await db.query("INSERT INTO bot_offsets(channel,offset_id) VALUES($1,$2) ON CONFLICT (channel) DO UPDATE SET offset_id=EXCLUDED.offset_id", [ch, max]);
+}
+async function answer(ch: "telegram" | "bale", u: Update) {
+  const txt = u.message?.text?.trim() ?? ""; const m = /^\/start\s+([\w-]{8,20})$/.exec(txt); const chat = u.message?.chat?.id; if (chat == null || !txt) return;
+  if (!m) { if (!limited(`bot:${ch}:${chat}`, 20, 60_000)) await botSend(ch, String(chat), await reply(txt.slice(0, 60), await tseNamesList())); return; }
+  const row = (await db.query("DELETE FROM channel_codes WHERE code=$1 AND channel=$2 AND expires_at>now() RETURNING user_id", [m[1], ch])).rows[0];
+  if (!row) { await botSend(ch, String(chat), "این کد معتبر نیست یا منقضی شده. از صفحه‌ی هشدارهای نماگر دوباره «اتصال» را بزنید."); return; }
+  await db.query("INSERT INTO channel_links(user_id,channel,target) VALUES($1,$2,$3) ON CONFLICT (user_id,channel) DO UPDATE SET target=EXCLUDED.target, linked_at=now()", [row.user_id, ch, seal({ chatId: String(chat) }, `chan:${row.user_id}`)]);
+  await botSend(ch, String(chat), "حساب نماگر شما وصل شد. هشدارها از این پس این‌جا هم می‌آیند.");
 }
 /** Channels this user can receive on right now (verified and configured). */
 export async function userChannels(userId: number) {

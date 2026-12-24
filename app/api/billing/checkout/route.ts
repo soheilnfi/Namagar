@@ -5,7 +5,8 @@ import { currentUser } from "@/lib/server/auth";
 import { bad, sameOrigin, limited } from "@/lib/server/http";
 import { priceToman, planById, periods } from "@/lib/billing/catalog";
 import { getSetting } from "@/lib/server/settings";
-import { requestPayment } from "@/lib/billing/zarinpal";
+import { payUrlOf, requestPayment } from "@/lib/billing/zarinpal";
+import { HOLD_MINUTES, discountTaken } from "@/lib/billing/discounts";
 import { checkDiscount } from "@/lib/server/account";
 
 const Body = z.object({ plan: z.string().regex(/^[a-z0-9_-]{1,30}$/), months: z.number().int().min(1).max(36), discount: z.string().max(30).optional(), orgId: z.number().int().optional(), preview: z.boolean().optional() });
@@ -30,7 +31,27 @@ export async function POST(req: NextRequest) {
   if (p.data.preview) return NextResponse.json({ listToman, toman, percent, seats, vat });
   if (toman <= 0) return bad("مبلغ صفر را نمی‌توان پرداخت کرد؛ با پشتیبانی تماس بگیرید");
   const origin = process.env.PUBLIC_URL || req.nextUrl.origin;
-  const { authority, payUrl } = await requestPayment(toman * 10, `${origin}/api/billing/callback`, `اشتراک ${(await planById(p.data.plan))!.fa} نماگر — ${p.data.months} ماه${seats > 1 ? ` — ${seats} کاربر` : ""}`);
-  await db.query("INSERT INTO payments(user_id,plan,months,amount_rial,list_rial,discount_code,org_id,gateway,authority) VALUES($1,$2,$3,$4,$5,$6,$7,'zarinpal',$8)", [u.id, p.data.plan, p.data.months, toman * 10, listToman * 10, code, p.data.orgId ?? null, authority]);
+  // the payment row is written before the gateway is asked, so that it holds its use of the discount code
+  let id = "";
+  const c = await db.connect();
+  try {
+    await c.query("BEGIN");
+    if (code) {
+      // pressing "pay" again on the same order goes back to the payment already open
+      const open = (await c.query(`SELECT authority FROM payments WHERE user_id=$1 AND plan=$2 AND months=$3 AND discount_code=$4 AND amount_rial=$5 AND org_id IS NOT DISTINCT FROM $6 AND status='pending' AND authority IS NOT NULL
+        AND created_at > now() - make_interval(mins => $7) ORDER BY created_at DESC LIMIT 1`, [u.id, p.data.plan, p.data.months, code, toman * 10, p.data.orgId ?? null, HOLD_MINUTES])).rows[0];
+      if (open) { await c.query("COMMIT"); return NextResponse.json({ payUrl: payUrlOf(open.authority) }); }
+      const taken = await discountTaken(c, code, u.id);
+      if (taken) { await c.query("ROLLBACK"); return bad(taken); }
+    }
+    id = (await c.query("INSERT INTO payments(user_id,plan,months,amount_rial,list_rial,discount_code,org_id,gateway) VALUES($1,$2,$3,$4,$5,$6,$7,'zarinpal') RETURNING id",
+      [u.id, p.data.plan, p.data.months, toman * 10, listToman * 10, code, p.data.orgId ?? null])).rows[0].id;
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
+  let payUrl: string;
+  try {
+    const g = await requestPayment(toman * 10, `${origin}/api/billing/callback`, `اشتراک ${(await planById(p.data.plan))!.fa} نماگر — ${p.data.months} ماه${seats > 1 ? ` — ${seats} کاربر` : ""}`);
+    await db.query("UPDATE payments SET authority=$2 WHERE id=$1", [id, g.authority]); payUrl = g.payUrl;
+  } catch (e) { await db.query("UPDATE payments SET status='failed' WHERE id=$1", [id]); throw e; }
   return NextResponse.json({ payUrl });
 }

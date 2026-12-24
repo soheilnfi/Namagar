@@ -9,6 +9,7 @@ import { ALERT_KINDS, TSE_KINDS, PORTFOLIO_KINDS } from "./eval";
 import { userPlan } from "../billing/server";
 import { parseFormula, symbolsOf } from "../chart/formula";
 import { byId } from "../chart/library";
+import { channelAllowed, liveScreenerCap } from "../billing/entitlements";
 import { CHANNELS, CHANNEL_FA, userChannels } from "../server/channels";
 import { owned } from "../portfolio/server";
 
@@ -33,7 +34,7 @@ export async function validate(userId: number, a: z.infer<typeof Body>): Promise
   if (a.kind === "screener") {
     if (!a.params.screenerId || !(await db.query("SELECT 1 FROM saved_screeners WHERE id=$1 AND user_id=$2", [a.params.screenerId, userId])).rowCount) return { error: "فیلتر ذخیره‌شده را انتخاب کنید" };
     const n = (await db.query("SELECT count(*)::int n FROM alerts WHERE user_id=$1 AND kind='screener' AND active", [userId])).rows[0].n;
-    const cap = Math.max(1, Math.min(10, (await userPlan(userId)).limits.screenerSaved)); // live screeners are costly: capped per plan
+    const cap = liveScreenerCap((await userPlan(userId)).limits);
     if (n >= cap) return { error: `حداکثر ${cap} هشدار فیلتر فعال در اشتراک شما` };
     return { symbol: "SCREENER" };
   }
@@ -59,9 +60,8 @@ export async function validate(userId: number, a: z.infer<typeof Body>): Promise
 }
 export async function checkChannels(userId: number, channels: string[]) {
   const plan = await userPlan(userId); const ch = await userChannels(userId);
-  if (channels.includes("push") && !plan.limits.pushAlerts) return "اعلان مرورگر در اشتراک پایه و بالاتر است";
-  const paid = !!plan.expiresAt;
-  if (!paid && channels.some((c) => ["sms", "call", "email", "telegram", "bale", "eitaa"].includes(c))) return "کانال‌های بیرونی (پیامک، ایمیل، پیام‌رسان) در اشتراک‌های پولی است";
+  if (channels.includes("push") && !channelAllowed("push", plan)) return "اعلان مرورگر در اشتراک پایه و بالاتر است";
+  if (channels.some((c) => c !== "push" && !channelAllowed(c, plan))) return "کانال‌های بیرونی (پیامک، ایمیل، پیام‌رسان) در اشتراک‌های پولی است";
   const missing = channels.filter((c) => !["inapp", "push", "webhook"].includes(c) && !ch.ready[c as keyof typeof ch.ready]);
   if (missing.length) return `اول این کانال‌ها را وصل و تأیید کنید: ${missing.map((c) => CHANNEL_FA[c as keyof typeof CHANNEL_FA]).join("، ")}`;
   return null;

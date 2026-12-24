@@ -7,6 +7,7 @@ import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { GROUPS, KIND_FA } from "@/lib/alerts/eval";
 import { Body, validate, checkChannels } from "@/lib/alerts/validate";
 import { userPlan } from "@/lib/billing/server";
+import { alertsOverPlan } from "@/lib/billing/entitlements";
 import { watch } from "@/lib/tse/server";
 import { CHANNEL_FA, userChannels } from "@/lib/server/channels";
 import { getSetting } from "@/lib/server/settings";
@@ -19,6 +20,8 @@ export async function GET() {
   const plan = await userPlan(u.id);
   if (r.rows.some((a) => a.symbol.startsWith("TSE_"))) await watch().catch(() => null); // fills stock names
   for (const a of r.rows) { a.id = Number(a.id); a.name = a.portfolio_id ? "پرتفوی" : a.kind === "screener" ? "فیلتر بازار" : findInstrument(a.symbol)?.nameFa ?? a.symbol; }
+  const over = alertsOverPlan(r.rows.filter((a) => a.active && !a.paused).map((a) => ({ id: a.id, user_id: u.id, kind: a.kind })), new Map([[u.id, plan]]));
+  for (const a of r.rows) a.overPlan = over.has(a.id);
   const ch = await userChannels(u.id);
   return NextResponse.json({ alerts: r.rows, limit: plan.limits.alerts, plan: plan.id, push: plan.limits.pushAlerts, groups: GROUPS, kindFa: KIND_FA,
     channels: { ready: ch.ready, configured: ch.configured, fa: CHANNEL_FA, links: ch.links, emailVerified: ch.emailVerified, phone: !!ch.phone }, prefs: ch.prefs });
