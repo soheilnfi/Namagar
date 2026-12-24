@@ -6,6 +6,7 @@ import Plans from "./Plans";
 import Symbols from "./Symbols";
 import Settings from "./Settings";
 import { Banners, Pages, Faqs } from "./Content";
+import Articles from "./Articles";
 import Tickets, { Canned } from "./Tickets";
 import Leads, { EconCalendar } from "./Leads";
 import Health from "./Health";
@@ -15,7 +16,7 @@ import { Err, Section, Toaster, useApi, when } from "./ui";
 const TABS: { id: string; fa: string; area: string }[] = [
   { id: "dashboard", fa: "داشبورد", area: "dashboard" }, { id: "users", fa: "کاربران", area: "users" }, { id: "tickets", fa: "پشتیبانی", area: "tickets" }, { id: "leads", fa: "درخواست‌های سایت", area: "tickets" },
   { id: "finance", fa: "گزارش مالی", area: "finance" }, { id: "plans", fa: "پلن‌ها و تخفیف", area: "plans" }, { id: "symbols", fa: "نمادها", area: "symbols" },
-  { id: "settings", fa: "تنظیمات و فیچرها", area: "settings" }, { id: "content", fa: "بنرها و صفحه‌ها", area: "content" }, { id: "faq", fa: "سؤالات متداول", area: "faq" }, { id: "calendar", fa: "تقویم اقتصادی", area: "content" },
+  { id: "settings", fa: "تنظیمات و فیچرها", area: "settings" }, { id: "articles", fa: "مقاله‌ها و نقشه‌ی محتوا", area: "content" }, { id: "content", fa: "بنرها و صفحه‌ها", area: "content" }, { id: "faq", fa: "سؤالات متداول", area: "faq" }, { id: "calendar", fa: "تقویم اقتصادی", area: "content" },
   { id: "health", fa: "سلامت داده و وضعیت", area: "health" }, { id: "log", fa: "گزارش فعالیت", area: "log" },
 ];
 
@@ -45,6 +46,7 @@ export default function AdminApp({ areas, role, roleFa }: { areas: string[]; rol
         {tab === "plans" && <Plans />}
         {tab === "symbols" && <Symbols />}
         {tab === "settings" && <Settings />}
+        {tab === "articles" && <Articles />}
         {tab === "content" && <><Banners /><Pages /></>}
         {tab === "faq" && <Faqs />}
         {tab === "health" && <Health />}

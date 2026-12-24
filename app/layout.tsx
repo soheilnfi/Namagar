@@ -6,6 +6,9 @@ import RegisterSW from "@/components/pwa/RegisterSW";
 import { brand } from "@/lib/brand";
 
 export const metadata: Metadata = {
+  // absolute addresses for link previews and canonical links; set PUBLIC_URL in production
+  metadataBase: new URL(process.env.PUBLIC_URL || "http://localhost:3300"),
+  openGraph: { siteName: brand.name, locale: "fa_IR", type: "website" },
   title: `${brand.name} — ${brand.tagline}`,
   appleWebApp: { capable: true, title: brand.name, statusBarStyle: "black-translucent" },
   description: "چارت، اندیکاتور و ابزار رسم برای رمزارز، طلا و ارز. ابزار تحلیل است، نه توصیه‌ی خرید و فروش.",

@@ -13,6 +13,9 @@ import { getPlans, periods } from "@/lib/billing/catalog";
 import { getQuote, getSeries } from "@/lib/market/registry";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import { findInstrument } from "@/lib/market/instruments";
+import { siteUrl } from "@/lib/server/site";
+import { orgLd, websiteLd } from "@/lib/learn/seo";
+import JsonLd from "@/components/learn/JsonLd";
 
 export const dynamic = "force-dynamic";
 const TICKER = ["USDTIRT", "USDIRT", "GERAM18", "SEKKEH", "XAUUSD", "BTCUSDT", "ETHUSDT", "EURIRT"];
@@ -38,7 +41,9 @@ export default async function Home() {
   const yearly = per.find((x) => x.months === 12);
   const qs = quotes.filter(Boolean) as NonNullable<(typeof quotes)[number]>[];
   const primary = u ? { href: "/market", fa: "ورود به پنل" } : { href: "/register", fa: "شروع رایگان" };
+  const base = await siteUrl();
   return <>
+    <JsonLd data={[orgLd(base), websiteLd(base)]} />
     {/* hero */}
     <section className="st-hero" data-tone="dark">
       <HeroCanvas />
