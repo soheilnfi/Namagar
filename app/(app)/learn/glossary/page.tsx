@@ -1,5 +1,6 @@
 import { GLOSSARY } from "@/lib/learn/content";
-export const metadata = { title: "واژه‌نامه‌ی بازار | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/learn/glossary");
 export default function Page() {
   const items = [...GLOSSARY].sort((a, b) => a.term.localeCompare(b.term, "fa"));
   return (

@@ -22,7 +22,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const page = pageOf((await searchParams).page); const f = await find((await params).tag, page); if (!f) return { title: `آموزش | ${brand.name}`, robots: { index: false } };
   const base = await siteUrl(); const url = abs(base, tagPath(f.tag) + (page > 1 ? `?page=${page}` : ""));
   const title = `${f.tag}: ${faNum(f.total)} مقاله‌ی آموزشی${page > 1 ? ` (صفحه‌ی ${faNum(page)})` : ""} | ${brand.name}`; const description = `مقاله‌های آموزشی نماگر با برچسب «${f.tag}»: مفاهیم، روش محاسبه و کاربرد در تحلیل بازارهای مالی ایران.`;
-  return { title, description, alternates: { canonical: url }, robots: f.total < MIN_INDEXED ? { index: false, follow: true } : undefined, openGraph: { type: "website", url, title, description, siteName: brand.name, locale: "fa_IR" } };
+  return { title, description, alternates: { canonical: url }, robots: f.total < MIN_INDEXED ? { index: false, follow: true } : undefined, openGraph: { type: "website", url, title, description, siteName: brand.name, locale: "fa_IR", images: ["/og/learn.png"] } };
 }
 export default async function Page({ params, searchParams }: Props) {
   const page = pageOf((await searchParams).page); const f = await find((await params).tag, page); if (!f || !f.rows.length) notFound();

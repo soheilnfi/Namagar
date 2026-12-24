@@ -2,19 +2,27 @@
 import { getSetting } from "../server/settings";
 import { db } from "../server/db";
 import { CATEGORIES } from "./categories";
-import { coverPath, type SitemapEntry } from "./seo";
+import { coverPath, DISALLOW, type SitemapEntry } from "./seo";
+import { PAGES } from "../seo/pages";
+import { FEATURE_PATHS, pathOff } from "../featurePaths";
+import { INSTRUMENTS } from "../market/instruments";
+import { syncInstruments } from "../market/instrumentsServer";
 import { articlePath, categoryPath, tagPath } from "./slug";
 import { allLive, type Article } from "./store";
 
 export async function liveArticles(): Promise<Article[]> { return (await getSetting("features")).learn === false ? [] : allLive(); }
-/** Public pages worth indexing: site and company pages, product landing pages, the learning section. */
-const STATIC = ["/", "/about", "/blog", "/help", "/business", "/brokers", "/education", "/advertising", "/partners", "/careers", "/media-kit", "/accessibility", "/downloads", "/widgets", "/pricing", "/rules", "/status",
-  "/market", "/screener", "/funds", "/options", "/codal", "/tools/gold", "/tools/crypto", "/chart/BTCUSDT", "/ideas", "/market-scripts", "/news", "/calendar", "/developers"];
+/** Public pages worth indexing: everything in the pages table except what needs a sign-in (robots.txt closes those). */
+const STATIC = [...Object.keys(PAGES).filter((p) => !DISALLOW.some((d) => p === d || p.startsWith(`${d}/`)) && !p.startsWith("/learn") && p !== "/charts"), "/chart/BTCUSDT"];
 export async function sitemapEntries(): Promise<SitemapEntry[]> {
   const [arts, pages] = await Promise.all([liveArticles(), db.query("SELECT slug, updated_at FROM pages WHERE published ORDER BY position, slug").then((r) => r.rows as { slug: string; updated_at: Date }[]).catch(() => [])]);
   // a scheduled article is last changed when it goes live, not when its text was loaded
   const mod = (a: Article) => (a.publishedAt && a.publishedAt > a.updatedAt ? a.publishedAt : a.updatedAt);
-  const newest = (xs: Article[]) => xs.reduce((m, a) => (mod(a) > m ? mod(a) : m), ""); const out: SitemapEntry[] = STATIC.map((path) => ({ path }));
+  const newest = (xs: Article[]) => xs.reduce((m, a) => (mod(a) > m ? mod(a) : m), "");
+  // a section switched off in the panel must not stay listed
+  const flags = await getSetting("features"); const off = Object.entries(FEATURE_PATHS).filter(([k]) => flags[k as keyof typeof flags] === false).flatMap(([, v]) => v);
+  await syncInstruments();
+  // the curated symbols and the ones added in the panel; the exchange's full list would be hundreds of thin pages
+  const out: SitemapEntry[] = [...STATIC, ...INSTRUMENTS.map((i) => `/symbols/${encodeURIComponent(i.symbol)}`)].filter((p) => !pathOff(p, off)).map((path) => ({ path }));
   for (const p of pages) out.push({ path: `/p/${p.slug}`, lastmod: new Date(p.updated_at).toISOString() });
   if (!arts.length) return out;
   out.push({ path: "/learn", lastmod: newest(arts) }, { path: "/learn/glossary" });

@@ -1,3 +1,4 @@
 import Breadth from "@/components/tools/Breadth";
-export const metadata = { title: "پهنای بازار بورس تهران: خط صعود و نزول، مک‌کللان، صف‌ها | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/breadth");
 export default function Page() { return <Breadth />; }

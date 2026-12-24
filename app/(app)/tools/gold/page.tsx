@@ -1,3 +1,4 @@
 import GoldTools from "@/components/tools/GoldTools";
-export const metadata = { title: "حباب سکه و طلا، دلار محاسباتی | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/gold");
 export default function Page() { return <GoldTools />; }

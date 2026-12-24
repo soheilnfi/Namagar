@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import LeadForm from "@/components/site/LeadForm";
-export const metadata = { title: "برنامه‌ی آموزشی | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/education");
 export default function Page() {
   return <>
     <Hero art="education" eyebrow="برنامه‌ی آموزشی" a="کلاس بازار سرمایه،" b="با ابزار واقعی." lead="برای دانشگاه‌ها، آموزشگاه‌ها و مدرسان: حساب‌های آموزشی، معامله‌ی کاغذی، مسابقه‌ی کلاسی و انتشار دوره."><div className="st-ctas"><a className="st-btn solid" href="#contact">درخواست همکاری</a></div></Hero>

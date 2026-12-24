@@ -1,3 +1,4 @@
 import OptionsPage from "@/components/options/OptionsPage";
-export const metadata = { title: "اختیار معامله، زنجیره و استراتژی‌ساز | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/options");
 export default function Page() { return <OptionsPage />; }

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import { brand } from "@/lib/brand";
 import LeadForm from "@/components/site/LeadForm";
-export const metadata = { title: "کیت رسانه | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/media-kit");
 export default function Page() {
   return <>
     <Hero art="media" eyebrow="کیت رسانه" a="نام و نشان نماگر" b="برای رسانه‌ها و همکاران." lead="لوگو، رنگ‌ها و نکات استفاده از نام نماگر در گزارش‌ها و مطالب." />

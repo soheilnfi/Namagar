@@ -1,3 +1,4 @@
 import Screener from "@/components/screener/Screener";
-export const metadata = { title: "فیلتر و اسکرینر بازار | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/screener");
 export default function Page() { return <Screener />; }

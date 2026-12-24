@@ -66,14 +66,14 @@ async function text(s: string, o: { size: number; weight: string; color: string;
 
 const cache = new Map<string, Buffer>();
 /** PNG cover (1200×630) or its thumbnail (600×315) for an article. */
-export async function coverPng(a: { slug: string; title: string; category: string }, width: 1200 | 600 = 1200): Promise<Buffer> {
-  const key = `${width}|${a.slug}|${a.title}|${a.category}`; const hit = cache.get(key); if (hit) return hit;
+export async function coverPng(a: { slug: string; title: string; category: string; /** pages that are not articles bring their own label and foot line */ chip?: string; foot?: string }, width: 1200 | 600 = 1200): Promise<Buffer> {
+  const key = `${width}|${a.slug}|${a.title}|${a.category}|${a.chip ?? ""}`; const hit = cache.get(key); if (hit) return hit;
   const right = W - 72; const n = a.title.length; const size = n <= 26 ? 62 : n <= 44 ? 54 : n <= 62 ? 47 : 41;
   const [title, chip, name, foot] = await Promise.all([
     text(a.title, { size, weight: "Heavy", color: "#ffffff", width: 590, spacing: Math.round(size * 0.34) }),
-    text(categoryOf(a.category)?.fa ?? "آموزش", { size: 21, weight: "Medium", color: "#d6d6da" }),
+    text(a.chip ?? categoryOf(a.category)?.fa ?? "آموزش", { size: 21, weight: "Medium", color: "#d6d6da" }),
     text(brand.name, { size: 33, weight: "Black", color: "#ffffff" }),
-    text(`آموزش ${brand.name}  ·  ابزار تحلیل، نه توصیه‌ی خرید و فروش`, { size: 20, weight: "Regular", color: "#8b8b90" }),
+    text(a.foot ?? `آموزش ${brand.name}  ·  ابزار تحلیل، نه توصیه‌ی خرید و فروش`, { size: 20, weight: "Regular", color: "#8b8b90" }),
   ]);
   const chipW = chip.w + 40; const top = 236 + Math.max(0, Math.round((270 - title.h) / 2.6));
   const full = await sharp(Buffer.from(backdrop(a.category, a.slug, chipW))).composite([

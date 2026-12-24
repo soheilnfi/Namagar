@@ -1,5 +1,6 @@
 import { serviceStatus, type Level } from "@/lib/server/status";
-export const metadata = { title: "وضعیت سرویس | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/status");
 export const dynamic = "force-dynamic";
 const FA: Record<Level, string> = { up: "عادی", degraded: "اختلال جزئی", down: "قطع", unknown: "نامشخص" };
 const SEV: Record<string, string> = { minor: "اختلال جزئی", major: "اختلال جدی", maintenance: "به‌روزرسانی برنامه‌ریزی‌شده" };

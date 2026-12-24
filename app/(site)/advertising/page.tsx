@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import LeadForm from "@/components/site/LeadForm";
-export const metadata = { title: "تبلیغات | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/advertising");
 export default function Page() {
   return <>
     <Hero art="advertising" eyebrow="تبلیغات" a="مخاطب شما" b="این‌جا تصمیم می‌گیرد." lead="جایگاه‌های تبلیغاتی در نماگر برای کارگزاری‌ها، صندوق‌ها، صرافی‌های دارای مجوز و آموزشگاه‌ها."><div className="st-ctas"><a className="st-btn solid" href="#contact">درخواست همکاری</a></div></Hero>

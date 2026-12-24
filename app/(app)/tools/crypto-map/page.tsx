@@ -1,3 +1,4 @@
 import CryptoMap from "@/components/tools/CryptoMap";
-export const metadata = { title: "نقشه‌ی بازار رمزارز: پرمعامله‌ترین‌ها در یک نگاه | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/crypto-map");
 export default function Page() { return <CryptoMap />; }

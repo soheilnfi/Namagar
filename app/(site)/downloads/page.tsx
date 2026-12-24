@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
-export const metadata = { title: "دانلودها | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/downloads");
 export default function Page() {
   const tg = process.env.TELEGRAM_BOT_NAME, bale = process.env.BALE_BOT_NAME;
   return <>

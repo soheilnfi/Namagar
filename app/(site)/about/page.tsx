@@ -3,7 +3,8 @@ import { Hero, Band, Cards } from "@/components/site/Page";
 import { db } from "@/lib/server/db";
 import { INSTRUMENTS } from "@/lib/market/instruments";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
-export const metadata = { title: "درباره‌ی ما | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/about");
 export const dynamic = "force-dynamic";
 export default async function Page() {
   await syncInstruments();

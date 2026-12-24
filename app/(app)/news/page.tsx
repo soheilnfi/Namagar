@@ -3,7 +3,8 @@ import { db } from "@/lib/server/db";
 import { findInstrument } from "@/lib/market/instruments";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import SymbolIcon from "@/components/SymbolIcon";
-export const metadata = { title: "اخبار بازار | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/news");
 export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ symbol?: string }> }) {
   await syncInstruments(); const sym = (await searchParams).symbol?.toUpperCase().slice(0, 30);

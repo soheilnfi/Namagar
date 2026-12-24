@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import { db } from "@/lib/server/db";
-export const metadata = { title: "وبلاگ و اخبار | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/blog");
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const r = await db.query(`SELECT a.slug,a.title,a.summary,a.tags,a.published_at,u.display_name FROM articles a LEFT JOIN users u ON u.id=a.author_id WHERE a.status='published'

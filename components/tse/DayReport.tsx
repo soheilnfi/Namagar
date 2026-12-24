@@ -12,7 +12,7 @@ export default function DayReport() {
   const p = usePrefs();
   const { data, error } = useJson<D>("/api/tse/watch", 60_000);
   if (error) return <div className="panel down">{error}</div>;
-  if (!data) return <div className="panel muted">در حال دریافت…</div>;
+  if (!data) return <><h1 className="page-title">گزارش پایان روز</h1><div className="panel muted">در حال دریافت…</div></>;
   const traded = data.rows.filter((r) => r.tr > 0 && r.val > 0);
   const top = (f: (r: R) => number, n = 10) => [...traded].sort((a, b) => f(b) - f(a)).slice(0, n);
   const b = data.breadth; const total = data.indices?.find((i) => i.name === "شاخص کل"); const eq = data.indices?.find((i) => i.name === "شاخص کل (هم وزن)");

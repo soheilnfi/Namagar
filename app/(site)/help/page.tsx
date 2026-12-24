@@ -3,7 +3,8 @@ import RichText from "@/components/social/RichText";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import { db } from "@/lib/server/db";
 import HelpSearch from "@/components/site/HelpSearch";
-export const metadata = { title: "مرکز راهنما | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/help");
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const [faqs, arts] = await Promise.all([db.query("SELECT category, q, a FROM faqs WHERE published ORDER BY category, position, id").then((r) => r.rows as { category: string; q: string; a: string }[]).catch(() => []),

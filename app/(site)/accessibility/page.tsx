@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
-export const metadata = { title: "بیانیه‌ی دسترس‌پذیری | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/accessibility");
 export default function Page() {
   return <>
     <Hero art="accessibility" eyebrow="دسترس‌پذیری" a="نماگر برای همه" b="قابل استفاده باشد." />

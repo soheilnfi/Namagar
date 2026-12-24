@@ -1,4 +1,5 @@
 import { Suspense } from "react";
 import CodalPage from "@/components/tse/CodalPage";
-export const metadata = { title: "اطلاعیه‌های کدال | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/codal");
 export default function Page() { return <Suspense><CodalPage /></Suspense>; }

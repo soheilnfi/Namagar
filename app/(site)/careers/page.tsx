@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import LeadForm from "@/components/site/LeadForm";
 import { getSetting } from "@/lib/server/settings";
-export const metadata = { title: "فرصت‌های شغلی | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/careers");
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const c = await getSetting("careers");

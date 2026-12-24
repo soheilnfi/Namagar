@@ -16,7 +16,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const cat = categoryBySlug(decodeSlug((await params).cat)); if (!cat) return { title: `آموزش | ${brand.name}`, robots: { index: false } };
   const page = pageOf((await searchParams).page); const base = await siteUrl(); const url = abs(base, categoryPath(cat.slug) + (page > 1 ? `?page=${page}` : ""));
   const title = `آموزش ${cat.fa}: مقاله‌ها و راهنماها${page > 1 ? ` (صفحه‌ی ${faNum(page)})` : ""} | ${brand.name}`;
-  return { title, description: cat.desc, alternates: { canonical: url }, openGraph: { type: "website", url, title, description: cat.desc, siteName: brand.name, locale: "fa_IR" }, twitter: { card: "summary", title, description: cat.desc } };
+  return { title, description: cat.desc, alternates: { canonical: url }, openGraph: { type: "website", url, title, description: cat.desc, siteName: brand.name, locale: "fa_IR", images: ["/og/learn.png"] }, twitter: { card: "summary_large_image", title, description: cat.desc, images: ["/og/learn.png"] } };
 }
 export default async function Page({ params, searchParams }: Props) {
   const cat = categoryBySlug(decodeSlug((await params).cat)); if (!cat) notFound();

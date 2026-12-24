@@ -2,7 +2,8 @@ import IdeasFeed from "@/components/social/IdeasFeed";
 import { currentUser } from "@/lib/server/auth";
 import { findInstrument, tseCode } from "@/lib/market/instruments";
 import { watch } from "@/lib/tse/server";
-export const metadata = { title: "تحلیل‌ها | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/ideas");
 export default async function Page({ searchParams }: { searchParams: Promise<{ symbol?: string; feed?: string }> }) {
   const u = await currentUser(); const { symbol, feed } = await searchParams;
   const inst = symbol ? findInstrument(symbol) : undefined; let name = inst?.nameFa;

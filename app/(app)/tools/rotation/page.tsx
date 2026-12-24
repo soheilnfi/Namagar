@@ -1,3 +1,4 @@
 import Rotation from "@/components/tools/Rotation";
-export const metadata = { title: "چرخش نسبی صنایع و دارایی‌ها (نمودار RRG) | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/rotation");
 export default function Page() { return <Rotation />; }

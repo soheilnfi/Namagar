@@ -1,3 +1,4 @@
 import Intermarket from "@/components/tools/Intermarket";
-export const metadata = { title: "نگاه بین‌بازاری: همبستگی و عملکرد دلار، طلا، سکه، رمزارز و بورس | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/intermarket");
 export default function Page() { return <Intermarket />; }

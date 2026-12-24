@@ -16,8 +16,10 @@ import { findInstrument } from "@/lib/market/instruments";
 import { siteUrl } from "@/lib/server/site";
 import { orgLd, websiteLd } from "@/lib/learn/seo";
 import JsonLd from "@/components/learn/JsonLd";
+import { pageMeta } from "@/lib/server/pageMeta";
 
 export const dynamic = "force-dynamic";
+export const generateMetadata = () => pageMeta("/");
 const TICKER = ["USDTIRT", "USDIRT", "GERAM18", "SEKKEH", "XAUUSD", "BTCUSDT", "ETHUSDT", "EURIRT"];
 const COVERED = ["بورس تهران", "فرابورس", "کدال", "صندوق‌ها", "اختیار معامله", "رمزارز", "طلا و سکه", "دلار و ارزها"];
 const f = (n: number, d = 0) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);

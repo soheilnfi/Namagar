@@ -1,3 +1,4 @@
 import DayReport from "@/components/tse/DayReport";
-export const metadata = { title: "گزارش پایان روز بورس | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/market/report");
 export default function Page() { return <DayReport />; }

@@ -1,7 +1,8 @@
 import { Icon } from "@/components/icons";
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
-export const metadata = { title: "ویجت‌ها | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/widgets");
 export default function Page() {
   const W = [{ t: "چارت", d: "کندل، خطی یا ناحیه‌ای؛ تایم‌فریم دلخواه، تیره یا روشن.", src: "/embed/chart/BTCUSDT?tf=1D&type=area&theme=light", h: 300 },
     { t: "کارت قیمت", d: "قیمت، تغییر و نمودار ۳۰ روزه‌ی یک نماد.", src: "/embed/quote/GERAM18?theme=light", h: 170 },

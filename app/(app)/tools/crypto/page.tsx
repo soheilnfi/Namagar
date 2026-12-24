@@ -1,3 +1,4 @@
 import CryptoTools from "@/components/tools/CryptoTools";
-export const metadata = { title: "قیمت تتر و اختلاف قیمت رمزارز | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/crypto");
 export default function Page() { return <CryptoTools />; }

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import LeadForm from "@/components/site/LeadForm";
-export const metadata = { title: "برای کسب‌وکارها | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/business");
 export default function Page() {
   return <>
     <Hero art="business" eyebrow="برای کسب‌وکارها" a="زیرساخت تحلیل بازار،" b="با نام و ظاهر خودتان." lead="کارگزاری‌ها، صرافی‌ها، صندوق‌ها و رسانه‌های مالی می‌توانند چارت، دیتا، هشدار و ابزارهای نماگر را در محصول خود به کار ببرند.">

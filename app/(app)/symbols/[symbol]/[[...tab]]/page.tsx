@@ -15,6 +15,7 @@ import { anomalies } from "@/lib/ai/insights";
 import { similarSymbols } from "@/lib/server/insights";
 import { oscillators, movingAverages, summarize, keyStats, seasonals, type Reading } from "@/lib/symbols/analysis";
 import SymbolIcon from "@/components/SymbolIcon";
+import { metaFor } from "@/lib/server/pageMeta";
 import { WatchBtn, Gauge } from "@/components/symbols/SymbolParts";
 import { HeroChart, PeerCards, VolumeCard, SnapshotCard } from "@/components/symbols/Dash";
 import { IdeaCard, FollowBtn } from "@/components/social/IdeaParts";
@@ -34,9 +35,15 @@ const ABOUT: Record<string, string> = {
   stock: "سهم پذیرفته‌شده در بورس یا فرابورس تهران. دیتا پایان روز است؛ تابلو، صف، حقیقی و حقوقی و صورت‌های مالی در صفحه‌ی تابلو.",
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
-  await syncInstruments(); const i = findInstrument(decodeURIComponent((await params).symbol));
-  return { title: i ? `${i.nameFa} (${i.symbol.replace(/^TSE_/, "")}) | نماگر` : "نماد | نماگر" };
+/** What each tab shows, for its own search description. */
+const TAB_DESC: Record<string, string> = { "": "قیمت، تغییرات، نمودار، آمار کلیدی و نمادهای مشابه", ideas: "تحلیل‌هایی که کاربران منتشر کرده‌اند", news: "تازه‌ترین خبرهای مرتبط",
+  technicals: "خلاصه‌ی نوسان‌گرها و میانگین‌های متحرک در تایم‌فریم‌های مختلف", seasonals: "بازده ماه‌به‌ماه در سال‌های گذشته", chat: "گفت‌وگوی کاربران درباره‌ی این نماد" };
+export async function generateMetadata({ params }: { params: Promise<{ symbol: string; tab?: string[] }> }) {
+  const pr = await params; await syncInstruments(); const i = findInstrument(decodeURIComponent(pr.symbol)); if (!i) return { title: "نماد | نماگر" };
+  const tab = pr.tab?.[0] ?? ""; const tabFa = TABS.find(([k]) => k === tab)?.[1];
+  const name = `${i.nameFa} (${i.symbol.replace(/^TSE_/, "")})`;
+  return metaFor(`/symbols/${encodeURIComponent(i.symbol)}${tab ? `/${tab}` : ""}`, `${name}${tab && tabFa ? ` — ${tabFa}` : ""} | نماگر`,
+    `${name}: ${TAB_DESC[tab] ?? TAB_DESC[""]} در نماگر.`, `/og/symbol-${encodeURIComponent(i.symbol)}.png`);
 }
 
 export default async function Page({ params, searchParams }: { params: Promise<{ symbol: string; tab?: string[] }>; searchParams: Promise<{ tf?: string }> }) {

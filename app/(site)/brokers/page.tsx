@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import LeadForm from "@/components/site/LeadForm";
-export const metadata = { title: "اتصال کارگزاری | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/brokers");
 export default function Page() {
   return <>
     <Hero art="brokers" eyebrow="اتصال کارگزاری" a="حساب کارگزاری را" b="به چارت وصل کنید." lead="کارگزاری‌ها و صرافی‌ها می‌توانند حساب مشتریان را به نماگر وصل کنند تا سفارش از روی چارت، سفارش شرطی و الگوریتمی ممکن شود."><div className="st-ctas"><a className="st-btn solid" href="#contact">درخواست همکاری</a></div></Hero>

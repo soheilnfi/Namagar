@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import Figure from "./figures";
 import { inlineText, type Block, type Inline, type TocItem } from "@/lib/learn/markdown";
 import { articlePath, isArticleLink } from "@/lib/learn/slug";
+import { DISALLOW } from "@/lib/learn/seo";
 
 export function Inl({ c, live }: { c: Inline[]; live: ReadonlySet<string> | null }): ReactNode {
   return c.map((x, i) => {
@@ -15,7 +16,8 @@ export function Inl({ c, live }: { c: Inline[]; live: ReadonlySet<string> | null
     const inner = <Inl c={x.c} live={live} />;
     if (!x.href.startsWith("/")) return /^https:\/\/\S+$/.test(x.href) ? <a key={i} href={x.href} rel="noopener noreferrer" target="_blank">{inner}</a> : <span key={i}>{inner}</span>;
     const slug = isArticleLink(x.href);
-    if (!slug) return <a key={i} href={encodeURI(x.href)}>{inner}</a>;
+    // signed-in pages are closed to crawlers in robots.txt, so say so on the link too
+    if (!slug) return <a key={i} href={encodeURI(x.href)} rel={DISALLOW.some((d) => x.href === d || x.href.startsWith(`${d}/`) || x.href.startsWith(`${d}?`)) ? "nofollow" : undefined}>{inner}</a>;
     if (live && !live.has(slug)) return <span key={i}>{inner}</span>;
     return <a key={i} href={articlePath(slug) + (live ? "" : "?preview=1")}>{inner}</a>;
   });

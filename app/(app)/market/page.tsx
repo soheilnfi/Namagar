@@ -1,3 +1,4 @@
 import MarketWatch from "@/components/tse/MarketWatch";
-export const metadata = { title: "دیده‌بان بورس و نقشه‌ی بازار | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/market");
 export default function Page() { return <MarketWatch />; }

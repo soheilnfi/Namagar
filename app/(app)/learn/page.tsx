@@ -16,9 +16,9 @@ const href = (p: number) => (p > 1 ? `/learn?page=${p}` : "/learn");
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const page = pageOf((await searchParams).page); const base = await siteUrl();
   const title = `آموزش بورس، تحلیل تکنیکال، طلا و رمزارز${page > 1 ? ` (صفحه‌ی ${faNum(page)})` : ""} | ${brand.name}`;
-  const description = "مقاله‌های آموزشی نماگر: قواعد بورس تهران و تابلوخوانی، تحلیل تکنیکال و اندیکاتورها، تحلیل بنیادی و کدال، طلا و سکه، دلار و تتر، رمزارز، صندوق‌ها و اختیار معامله.";
+  const description = "مقاله‌های آموزشی نماگر: بورس تهران و تابلوخوانی، تحلیل تکنیکال و اندیکاتورها، تحلیل بنیادی و کدال، طلا و سکه، دلار و تتر، رمزارز، صندوق‌ها و اختیار معامله.";
   return { title, description, alternates: { canonical: abs(base, href(page)), types: { "application/rss+xml": abs(base, "/feed.xml") } },
-    openGraph: { type: "website", url: abs(base, href(page)), title, description, siteName: brand.name, locale: "fa_IR" }, twitter: { card: "summary", title, description } };
+    openGraph: { type: "website", url: abs(base, href(page)), title, description, siteName: brand.name, locale: "fa_IR", images: ["/og/learn.png"] }, twitter: { card: "summary_large_image", title, description, images: ["/og/learn.png"] } };
 }
 export default async function Page({ searchParams }: Props) {
   const page = pageOf((await searchParams).page);

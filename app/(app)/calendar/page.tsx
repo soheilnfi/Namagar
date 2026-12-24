@@ -1,5 +1,6 @@
 import { db } from "@/lib/server/db";
-export const metadata = { title: "تقویم اقتصادی | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/calendar");
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const r = await db.query("SELECT id,at,country,title,importance,actual,forecast,previous,note FROM econ_events WHERE at > now()-interval '7 days' AND at < now()+interval '60 days' ORDER BY at").catch(() => ({ rows: [] }));

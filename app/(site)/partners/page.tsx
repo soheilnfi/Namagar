@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Hero, Band, Cards } from "@/components/site/Page";
 import { getSetting } from "@/lib/server/settings";
-export const metadata = { title: "برنامه‌ی همکاری | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/partners");
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const r = await getSetting("referral"); const days = r.rewardDays.toLocaleString("fa-IR");

@@ -1,3 +1,4 @@
 import FundsPage from "@/components/tse/FundsPage";
-export const metadata = { title: "صندوق‌ها و اوراق بدهی | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/funds");
 export default function Page() { return <FundsPage />; }

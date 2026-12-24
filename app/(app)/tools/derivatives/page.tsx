@@ -1,3 +1,4 @@
 import Derivatives from "@/components/tools/Derivatives";
-export const metadata = { title: "بازار آتی رمزارز: موقعیت‌های باز، فاندینگ و لیکوییدیشن | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/derivatives");
 export default function Page() { return <Derivatives />; }

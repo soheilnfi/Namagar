@@ -1,5 +1,6 @@
 import PositionSize from "@/components/tools/PositionSize";
-export const metadata = { title: "ماشین‌حساب حجم معامله و مدیریت ریسک | نماگر" };
+import { pageMeta } from "@/lib/server/pageMeta";
+export const generateMetadata = () => pageMeta("/tools/position");
 export default async function Page({ searchParams }: { searchParams: Promise<{ entry?: string; stop?: string; target?: string; market?: string }> }) {
   const q = await searchParams; const n = (s?: string) => (s && Number(s) > 0 ? Number(s) : undefined);
   return <>
