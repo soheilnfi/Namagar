@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
-import { bad, limited, sameOrigin } from "@/lib/server/http";
+import { bad, limited, sameOrigin, take } from "@/lib/server/http";
 import { CHANNEL_FA, confirmVerify, deliverExternal, linkUrlAvailable, startLink, startVerify, userChannels } from "@/lib/server/channels";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -30,8 +30,12 @@ export async function POST(req: NextRequest) {
   switch (d.act) {
     case "link": { const r = await startLink(u.id, d.channel); return r ? NextResponse.json(r) : bad("ربات این پیام‌رسان هنوز راه‌اندازی نشده", 503); }
     case "eitaaStart": return (await startVerify(u.id, "eitaa", { token: d.token, chatId: d.chatId })) ? NextResponse.json({ sent: true }) : bad("ارسال به ایتا نشد؛ توکن ایتایار و شناسه‌ی کانال را بررسی کنید");
-    case "emailStart": return (await startVerify(u.id, "email", { email: u.email })) ? NextResponse.json({ sent: true }) : bad("ارسال ایمیل ممکن نشد", 503);
-    case "confirm": return (await confirmVerify(u.id, d.channel, d.code)) ? NextResponse.json({ ok: true }) : bad("کد درست نیست یا منقضی شده", 401);
+    case "emailStart":
+      if (!take(`mailv:${u.id}`, 5, 3600_000)) return bad("درخواست زیاد؛ بعداً امتحان کنید", 429);
+      return (await startVerify(u.id, "email", { email: u.email })) ? NextResponse.json({ sent: true }) : bad("ارسال ایمیل ممکن نشد", 503);
+    case "confirm": // a 6-digit code now also opens organisation invitations: few guesses only
+      if (!take(`vcode:${u.id}`, 5, 600_000)) return bad("تلاش زیاد است؛ ۱۰ دقیقه بعد امتحان کنید", 429);
+      return (await confirmVerify(u.id, d.channel, d.code)) ? NextResponse.json({ ok: true }) : bad("کد درست نیست یا منقضی شده", 401);
     case "unlink": await db.query("DELETE FROM channel_links WHERE user_id=$1 AND channel=$2", [u.id, d.channel]); return NextResponse.json({ ok: true });
     case "prefs": await db.query("UPDATE users SET alert_prefs=$2 WHERE id=$1", [u.id, JSON.stringify({ quietFrom: d.quietFrom || undefined, quietTo: d.quietTo || undefined, detailed: d.detailed })]); return NextResponse.json({ ok: true });
     case "test": { const r = await deliverExternal(u.id, null, [d.channel], { full: "این یک پیام آزمایشی از نماگر است.", title: "آزمایش هشدار نماگر" });

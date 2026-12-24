@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Session = { id: number; ip: string | null; user_agent: string | null; created_at: string; last_seen: string; current: boolean };
 type Data = {
-  email: string; displayName: string; createdAt: string; plan: { id: string; expiresAt: string | null; via?: string };
+  email: string; emailVerified: boolean; emailAvailable: boolean; displayName: string; createdAt: string; plan: { id: string; expiresAt: string | null; via?: string };
   phone: string | null; smsAvailable: boolean; totp: boolean; backupLeft: number; sessions: Session[];
   events: { kind: string; ip: string | null; detail: string | null; created_at: string }[];
   referral: { code: string; invited: number; rewarded: number; days: number; rewardDays: number } | null;
@@ -43,7 +43,7 @@ export default function AccountPage() {
 
       <section className="panel sec">
         <div className="panel-head"><h3>مشخصات</h3><a className="btn sm" href="/profile">پروفایل عمومی</a></div>
-        <div className="kv"><span>ایمیل</span><b dir="ltr">{d.email}</b></div>
+        <Email d={d} flash={flash} reload={load} />
         <NameForm initial={d.displayName} onSave={(displayName) => act({ act: "name", displayName }, "نام ذخیره شد")} />
         <div className="kv"><span>عضویت از</span><b>{when(d.createdAt)}</b></div>
         <div className="kv"><span>اشتراک</span><b>{PLAN_FA[d.plan.id] ?? d.plan.id}{d.plan.expiresAt && ` تا ${when(d.plan.expiresAt)}`}{d.plan.via === "org" && " (از طریق سازمان)"}</b><a className="btn sm" href="/pricing">تمدید یا ارتقا</a></div>
@@ -51,7 +51,7 @@ export default function AccountPage() {
 
       <section className="panel sec">
         <div className="panel-head"><h3>امنیت</h3></div>
-        <PasswordForm onSave={(current, next) => act({ act: "password", current, next }, "رمز عوض شد؛ دستگاه‌های دیگر خارج شدند")} />
+        <PasswordForm hasPhone={!!d.phone} onSave={(current, next, removePhone) => act({ act: "password", current, next, removePhone }, "رمز عوض شد؛ دستگاه‌های دیگر خارج شدند")} />
         <Totp d={d} act={act} flash={flash} />
         <Phone d={d} act={act} />
       </section>
@@ -94,16 +94,31 @@ function NameForm({ initial, onSave }: { initial: string; onSave: (n: string) =>
   const [v, setV] = useState(initial);
   return <form className="kv" onSubmit={(e) => { e.preventDefault(); onSave(v); }}><span>نام نمایشی</span><input value={v} onChange={(e) => setV(e.target.value)} minLength={2} maxLength={60} required />{v !== initial && <button className="btn sm primary">ذخیره</button>}</form>;
 }
-function PasswordForm({ onSave }: { onSave: (c: string, n: string) => Promise<unknown> }) {
-  const [open, setOpen] = useState(false); const [c, setC] = useState(""); const [n, setN] = useState(""); const [n2, setN2] = useState("");
+function PasswordForm({ hasPhone, onSave }: { hasPhone: boolean; onSave: (c: string, n: string, removePhone: boolean) => Promise<unknown> }) {
+  const [open, setOpen] = useState(false); const [c, setC] = useState(""); const [n, setN] = useState(""); const [n2, setN2] = useState(""); const [drop, setDrop] = useState(false);
   if (!open) return <div className="kv"><span>رمز عبور</span><b>••••••••</b><button className="btn sm" onClick={() => setOpen(true)}>تغییر رمز</button></div>;
   return (
-    <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (n !== n2) return await tell("تکرار رمز یکی نیست"); if (await onSave(c, n)) { setOpen(false); setC(""); setN(""); setN2(""); } }}>
+    <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (n !== n2) return await tell("تکرار رمز یکی نیست"); if (await onSave(c, n, drop)) { setOpen(false); setC(""); setN(""); setN2(""); setDrop(false); } }}>
       <input type="password" placeholder="رمز فعلی" value={c} onChange={(e) => setC(e.target.value)} required dir="ltr" autoComplete="current-password" />
       <input type="password" placeholder="رمز تازه (حداقل ۸ نویسه)" value={n} onChange={(e) => setN(e.target.value)} minLength={8} required dir="ltr" autoComplete="new-password" />
       <input type="password" placeholder="تکرار رمز تازه" value={n2} onChange={(e) => setN2(e.target.value)} minLength={8} required dir="ltr" autoComplete="new-password" />
+      {hasPhone && <label className="row muted" style={{ fontSize: 13 }}><input type="checkbox" checked={drop} onChange={(e) => setDrop(e.target.checked)} />شماره‌ی موبایل ورود را هم حذف کن (اگر فکر می‌کنید کسی به حساب دسترسی داشته)</label>}
       <div className="row"><button className="btn primary">ذخیره</button><button type="button" className="btn" onClick={() => setOpen(false)}>انصراف</button></div>
     </form>
+  );
+}
+function Email({ d, flash, reload }: { d: Data; flash: (ok: boolean, t: string) => void; reload: () => unknown }) {
+  const [sent, setSent] = useState(false); const [code, setCode] = useState("");
+  const post = async (body: object) => { const r = await fetch("/api/alerts/channels", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) flash(false, j.error ?? "خطا"); return r.ok; };
+  return (
+    <>
+      <div className="kv"><span>ایمیل</span><b dir="ltr">{d.email}</b>
+        {d.emailVerified ? <span className="chip">تأییدشده</span>
+          : !d.emailAvailable ? <span className="muted">تأیید ایمیل هنوز راه‌اندازی نشده</span>
+          : !sent && <button className="btn sm" onClick={async () => { if (await post({ act: "emailStart" })) { setSent(true); flash(true, "کد به ایمیل شما فرستاده شد"); } }}>تأیید ایمیل</button>}</div>
+      {sent && !d.emailVerified && <form className="kv" onSubmit={async (e) => { e.preventDefault(); if (await post({ act: "confirm", channel: "email", code })) { flash(true, "ایمیل تأیید شد"); setSent(false); setCode(""); reload(); } }}>
+        <span>کد ایمیل</span><input value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" inputMode="numeric" maxLength={6} required style={{ width: 110 }} /><button className="btn sm primary">تأیید</button></form>}
+    </>
   );
 }
 type Act = (body: object, ok?: string) => Promise<Record<string, unknown> | null>;
@@ -120,12 +135,14 @@ function Codes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   );
 }
 function Totp({ d, act, flash }: { d: Data; act: Act; flash: (ok: boolean, t: string) => void }) {
-  const [enroll, setEnroll] = useState<{ secret: string; uri: string } | null>(null); const [code, setCode] = useState(""); const [codes, setCodes] = useState<string[] | null>(null);
+  const [enroll, setEnroll] = useState<{ secret: string; uri: string } | null>(null); const [code, setCode] = useState(""); const [codes, setCodes] = useState<string[] | null>(null); const [asking, setAsking] = useState(false); const [pw, setPw] = useState("");
   const totp = async (body: object) => { const r = await fetch("/api/auth/totp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) { flash(false, j.error ?? "خطا"); return null; } return j; };
   return (
     <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
       <div className="kv"><span>ورود دومرحله‌ای</span><b className={d.totp ? "pos" : "neg"}>{d.totp ? "فعال" : "غیرفعال"}</b>
-        {!d.totp && !enroll && <button className="btn sm primary" onClick={async () => setEnroll(await totp({ act: "start" }))}>فعال‌سازی</button>}</div>
+        {!d.totp && !enroll && !asking && <button className="btn sm primary" onClick={() => setAsking(true)}>فعال‌سازی</button>}</div>
+      {!d.totp && !enroll && asking && <form className="row" onSubmit={async (e) => { e.preventDefault(); const j = await totp({ act: "start", password: pw }); if (j) { setEnroll(j); setAsking(false); setPw(""); } }}>
+        <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="رمز عبور" required dir="ltr" autoComplete="current-password" style={{ flex: 1 }} /><button className="btn primary">ادامه</button><button type="button" className="btn" onClick={() => { setAsking(false); setPw(""); }}>انصراف</button></form>}
       {enroll && <>
         <p>در برنامه‌ی Authenticator گزینه‌ی «وارد کردن کلید» را بزنید و این کلید را وارد کنید:</p>
         <code className="secret" dir="ltr">{enroll.secret.match(/.{1,4}/g)?.join(" ")}</code>
@@ -144,12 +161,24 @@ function Totp({ d, act, flash }: { d: Data; act: Act; flash: (ok: boolean, t: st
 }
 function Phone({ d, act }: { d: Data; act: Act }) {
   const [ph, setPh] = useState(""); const [sent, setSent] = useState(false); const [code, setCode] = useState("");
+  const [removing, setRemoving] = useState(false); const [pw, setPw] = useState(""); const [code2, setCode2] = useState("");
+  const clear = () => { setPw(""); setCode2(""); };
+  const proof = (
+    <>
+      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="رمز عبور" required dir="ltr" autoComplete="current-password" style={{ width: 150 }} />
+      {d.totp && <input value={code2} onChange={(e) => setCode2(e.target.value)} placeholder="کد دومرحله‌ای" required maxLength={16} dir="ltr" autoComplete="one-time-code" style={{ width: 130 }} />}
+    </>
+  );
   return (
     <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
-      {d.phone ? <div className="kv"><span>موبایل</span><b dir="ltr">0{d.phone.slice(2)}</b><button className="btn sm" onClick={async () => (await askYes("شماره حذف شود؟ ورود با پیامک دیگر کار نمی‌کند.")) && act({ act: "phoneRemove" }, "حذف شد")}>حذف</button></div>
-        : !d.smsAvailable ? <div className="kv"><span>موبایل</span><span className="muted">سرویس پیامک هنوز راه‌اندازی نشده است.</span></div>
-        : <form className="kv" onSubmit={async (e) => { e.preventDefault(); if (!sent) { if (await act({ act: "phoneStart", phone: ph })) setSent(true); } else if (await act({ act: "phoneVerify", phone: ph, code }, "موبایل تأیید شد؛ حالا می‌توانید با پیامک وارد شوید")) { setSent(false); setCode(""); } }}>
+      {d.phone ? <>
+        <div className="kv"><span>موبایل</span><b dir="ltr">0{d.phone.slice(2)}</b>{!removing && <button className="btn sm" onClick={() => setRemoving(true)}>حذف</button>}</div>
+        {removing && <form className="row" onSubmit={async (e) => { e.preventDefault(); if (await act({ act: "phoneRemove", password: pw, code2: code2 || undefined }, "حذف شد")) { setRemoving(false); clear(); } }}>
+          <span className="muted" style={{ flex: 1 }}>ورود با پیامک دیگر کار نمی‌کند.</span>{proof}<button className="btn sm danger">حذف شماره</button><button type="button" className="btn sm" onClick={() => { setRemoving(false); clear(); }}>انصراف</button></form>}
+      </> : !d.smsAvailable ? <div className="kv"><span>موبایل</span><span className="muted">سرویس پیامک هنوز راه‌اندازی نشده است.</span></div>
+        : <form className="kv" onSubmit={async (e) => { e.preventDefault(); if (!sent) { if (await act({ act: "phoneStart", phone: ph, password: pw, code2: code2 || undefined })) { setSent(true); clear(); } } else if (await act({ act: "phoneVerify", phone: ph, code }, "موبایل تأیید شد؛ حالا می‌توانید با پیامک وارد شوید")) { setSent(false); setCode(""); } }}>
           <span>موبایل</span><input value={ph} onChange={(e) => setPh(e.target.value)} placeholder="09121234567" dir="ltr" inputMode="tel" required readOnly={sent} style={{ width: 150 }} />
+          {!sent && proof}
           {sent && <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="کد پیامک" dir="ltr" inputMode="numeric" maxLength={6} required style={{ width: 110 }} />}
           <button className="btn sm primary">{sent ? "تأیید" : "ارسال کد"}</button></form>}
     </div>
@@ -160,6 +189,7 @@ function Org({ d, act }: { d: Data; act: Act }) {
   return (
     <section className="panel sec">
       <div className="panel-head"><h3>حساب سازمانی</h3></div>
+      {!d.emailVerified && !d.org && <p className="muted" style={{ fontSize: 12 }}>برای دیدن و پذیرفتن دعوت سازمان، اول ایمیلتان را در بخش «مشخصات» تأیید کنید.</p>}
       {d.invites.map((i) => <div key={i.id} className="kv"><span>دعوت</span><b>{i.name}</b><button className="btn sm primary" onClick={() => act({ act: "orgAccept", id: i.id }, "به سازمان پیوستید")}>پذیرفتن</button></div>)}
       {!d.org ? (
         <form className="row" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); act({ act: "orgCreate", name: String(f.get("n")), seats: Number(f.get("s")) }, "سازمان ساخته شد"); }}>

@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { safeNext } from "@/lib/safeNext";
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter(); const sp = useSearchParams();
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [need2fa, setNeed2fa] = useState(false);
   const [via, setVia] = useState<"email" | "sms">("email"); const [smsSent, setSmsSent] = useState(false);
-  const next = sp.get("next")?.startsWith("/") && !sp.get("next")?.startsWith("//") ? sp.get("next")! : "/market";
+  const next = safeNext(sp.get("next"));
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setErr(null);
     const body = Object.fromEntries(new FormData(e.currentTarget));

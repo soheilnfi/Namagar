@@ -30,6 +30,19 @@ export function scan(text: string): Verdict {
   return { action: "allow", flags };
 }
 
+// Words that make a name sound like the platform or its staff; reserved for verified accounts.
+const RESERVED_NAME = /(تایید|پشتیبانی|نماگر|سازمان\s*بورس|(?<!\p{L})(مدیر(یت)?|رسمی)(?!\p{L})|\b(namagar|support|official|admin)\b)/iu;
+const ZERO_WIDTH = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+const plainName = (s: string) => s.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإ]/g, "ا").replace(/ي/g, "ی").replace(/ك/g, "ک");
+
+/** A display name, checked the same way wherever it is set: sign-up, account page and public profile. */
+export function nameError(name: string, verified = false): string | null {
+  const v = scan(name); if (v.action !== "allow") return v.message ?? "نام نباید پیوند بیرونی، شماره یا دعوت به کانال داشته باشد";
+  const n = plainName(name); // zero-width characters can hide a word or glue two together, so try both readings
+  if (!verified && [n.replace(ZERO_WIDTH, ""), n.replace(ZERO_WIDTH, " ")].some((x) => RESERVED_NAME.test(x))) return "این نام برای حساب‌های تأییدشده رزرو است";
+  return null;
+}
+
 /** Handles: 3–20 latin letters, digits or underscore; names that imitate the platform or staff are reserved. */
 const RESERVED = ["namagar", "admin", "administrator", "support", "moderator", "mod", "staff", "official", "sebo", "seo", "codal", "tsetmc", "sena", "root", "system", "api", "help", "security"];
 export function handleError(h: string, verifiedHandles: string[] = []): string | null {

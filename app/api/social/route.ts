@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/server/db";
 import { bad, sameOrigin, limited } from "@/lib/server/http";
 import { member, notify } from "@/lib/server/social";
-import { handleError, scan } from "@/lib/social/moderation";
+import { handleError, scan, nameError } from "@/lib/social/moderation";
 import { findInstrument } from "@/lib/market/instruments";
 
 export async function GET() {
@@ -54,8 +54,8 @@ export async function POST(req: NextRequest) {
   // profile
   const verified = (await db.query("SELECT handle FROM users WHERE verified AND handle IS NOT NULL AND id<>$1", [m.id])).rows.map((r) => r.handle as string);
   const he = handleError(a.handle, verified); if (he) return bad(he);
-  const v = scan(`${a.displayName}\n${a.bio}`); if (v.action !== "allow") return bad(v.message ?? "معرفی نباید پیوند بیرونی، شماره یا دعوت به کانال داشته باشد", 422);
-  if (!m.verified && /(تایید|تأیید|رسمی|مدیر|پشتیبانی|نماگر|سازمان\s*بورس)/.test(a.displayName)) return bad("این نام برای حساب‌های تأییدشده رزرو است");
+  const v = scan(a.bio); if (v.action !== "allow") return bad(v.message ?? "معرفی نباید پیوند بیرونی، شماره یا دعوت به کانال داشته باشد", 422);
+  const ne = nameError(a.displayName, m.verified); if (ne) return bad(ne, 422);
   try { await db.query("UPDATE users SET handle=$2,bio=$3,display_name=$4 WHERE id=$1", [m.id, a.handle, a.bio, a.displayName]); }
   catch { return bad("این شناسه قبلاً گرفته شده است"); }
   return NextResponse.json({ ok: true });

@@ -12,3 +12,11 @@ export function limited(key: string, max: number, windowMs: number) {
   arr.push(now); hits.set(key, arr); return arr.length > max;
 }
 export const ip = (req: NextRequest) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+/** Reserve one attempt within a budget. A refused call records nothing, so someone who keeps trying cannot extend the block. */
+export function take(key: string, max: number, windowMs: number) {
+  const now = Date.now(); const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  const ok = arr.length < max; if (ok) arr.push(now); hits.set(key, arr); return ok;
+}
+/** Hand back a reserved attempt that turned out not to count. */
+export function giveBack(key: string) { hits.get(key)?.pop(); }
+export function forget(key: string) { hits.delete(key); }

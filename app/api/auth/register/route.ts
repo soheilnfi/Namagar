@@ -4,6 +4,7 @@ import { db } from "@/lib/server/db";
 import { hashPassword, createSession } from "@/lib/server/auth";
 import { bad, ip, limited, sameOrigin } from "@/lib/server/http";
 import { getSetting } from "@/lib/server/settings";
+import { nameError } from "@/lib/social/moderation";
 
 const Body = z.object({ email: z.string().email().max(200), password: z.string().min(8).max(200), displayName: z.string().trim().min(2).max(60) });
 export async function POST(req: NextRequest) {
@@ -13,6 +14,7 @@ export async function POST(req: NextRequest) {
   const p = Body.safeParse(await req.json().catch(() => null));
   if (!p.success) return bad("ایمیل معتبر، نام و رمز حداقل ۸ نویسه لازم است");
   const { email, password, displayName } = p.data;
+  const ne = nameError(displayName); if (ne) return bad(ne, 422);
   const r = await db.query("INSERT INTO users(email,display_name,password_hash) VALUES(lower($1),$2,$3) ON CONFLICT (email) DO NOTHING RETURNING id", [email, displayName, await hashPassword(password)]);
   if (!r.rows[0]) return bad("این ایمیل قبلاً ثبت شده است", 409);
   const ref = req.cookies.get("ng_ref")?.value; // referral link (/r/<code>), kept 30 days

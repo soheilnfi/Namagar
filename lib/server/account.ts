@@ -2,6 +2,7 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { giveBack, take } from "./http";
 import { getSetting } from "./settings";
 import { listScripts, getScript } from "./scripts";
 
@@ -54,12 +55,23 @@ export async function devPhoneUser(phone: string) {
   return r.rows[0] as { id: string; totp_enabled_at: Date | null };
 }
 export const smsAvailable = () => !!process.env.KAVENEGAR_API_KEY || process.env.NODE_ENV !== "production";
-/** Issue a 6-digit code (2 min). One live code per phone+purpose; resend after 60 s. */
+/**
+ * Issue a 6-digit code (2 min). One live code per phone+purpose; resend after 60 s. Every path that sends shares the
+ * same budgets: per number (hour and day) and for the whole service (SMS_HOURLY_BUDGET), since each message costs money.
+ */
 export async function issueOtp(phone: string, purpose: "login" | "verify", userId: number | null): Promise<string | null> {
-  const prev = (await db.query("SELECT created_at FROM phone_otps WHERE phone=$1 AND purpose=$2", [phone, purpose])).rows[0];
-  if (prev && Date.now() - new Date(prev.created_at).getTime() < 60_000) return "یک دقیقه صبر کنید و دوباره درخواست کنید";
+  const budgets: [string, number, number][] = [[`otp:h:${phone}`, 5, 3600_000], [`otp:d:${phone}`, 20, 86400_000], ["otp:all", Number(process.env.SMS_HOURLY_BUDGET) || 300, 3600_000]];
+  const reserved: string[] = []; const refund = () => reserved.forEach(giveBack);
+  for (const [key, max, window] of budgets) {
+    if (!take(key, max, window)) { refund(); return "تعداد درخواست زیاد است؛ بعداً امتحان کنید"; }
+    reserved.push(key);
+  }
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  await db.query("INSERT INTO phone_otps(phone,purpose,code_hash,user_id,expires_at) VALUES($1,$2,$3,$4,now()+interval '2 minutes') ON CONFLICT (phone,purpose) DO UPDATE SET code_hash=EXCLUDED.code_hash, user_id=EXCLUDED.user_id, attempts=0, expires_at=EXCLUDED.expires_at, created_at=now()", [phone, purpose, sha(`${phone}:${code}`), userId]);
+  // the 60 s gap is checked by the write itself, so requests sent at the same moment cannot all pass
+  const r = await db.query(`INSERT INTO phone_otps(phone,purpose,code_hash,user_id,expires_at) VALUES($1,$2,$3,$4,now()+interval '2 minutes')
+    ON CONFLICT (phone,purpose) DO UPDATE SET code_hash=EXCLUDED.code_hash, user_id=EXCLUDED.user_id, attempts=0, expires_at=EXCLUDED.expires_at, created_at=now()
+    WHERE phone_otps.created_at < now() - interval '60 seconds' RETURNING 1`, [phone, purpose, sha(`${phone}:${code}`), userId]);
+  if (!r.rowCount) { refund(); return "یک دقیقه صبر کنید و دوباره درخواست کنید"; }
   const brand = process.env.BRAND_NAME || "نماگر";
   if (!(await sendSms(phone, `کد ${purpose === "login" ? "ورود" : "تأیید"} ${brand}: ${code}\nاین کد را به کسی ندهید.`))) return "ارسال پیامک ممکن نشد";
   return null;
