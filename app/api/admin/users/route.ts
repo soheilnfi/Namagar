@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
 import { staff, isErr, adminLog, csv, roles } from "@/lib/server/admin";
-import { leavesNoAdmin } from "@/lib/admin/roles";
+import { leavesNoAdmin, mayManage } from "@/lib/admin/roles";
 import { userPlan } from "@/lib/billing/server";
 import { planById } from "@/lib/billing/catalog";
 import { notify } from "@/lib/server/social";
@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
   const d = p.data; const target = `user:${id}`;
   const u = (await db.query("SELECT id, role, banned_at FROM users WHERE id=$1 AND deleted_at IS NULL", [id])).rows[0]; if (!u) return NextResponse.json({ error: "پیدا نشد" }, { status: 404 });
   if (id === s.id && (d.act === "role" || d.act === "ban")) return NextResponse.json({ error: "روی حساب خودتان این کار ممکن نیست" }, { status: 400 });
+  if (d.act !== "note" && d.act !== "message" && !mayManage(s.role, u.role)) return NextResponse.json({ error: "این حساب از کارکنان است؛ فقط مدیر کل می‌تواند تغییرش دهد" }, { status: 403 });
   switch (d.act) {
     case "role": {
       // Handing out roles is handing out access: only whoever may edit roles (the `staff` area, admin only) can do it.

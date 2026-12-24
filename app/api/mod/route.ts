@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
 import { bad, sameOrigin } from "@/lib/server/http";
+import { adminLog, isErr, staff } from "@/lib/server/admin";
+import { mayManage } from "@/lib/admin/roles";
 import { member, isMod, modLog, notify } from "@/lib/server/social";
 
 async function preview(kind: string, ref: string) {
@@ -27,9 +29,9 @@ export async function GET() {
 }
 
 const Body = z.object({
-  action: z.enum(["dismiss", "hide", "unhide", "mute", "ban", "unban", "verify", "unverify", "role"]),
+  action: z.enum(["dismiss", "hide", "unhide", "mute", "ban", "unban", "verify", "unverify"]),
   kind: z.enum(["idea", "comment", "user", "listing", "article", "room", "news"]), ref: z.string().max(80),
-  days: z.number().int().min(1).max(365).optional(), role: z.enum(["user", "mod", "admin"]).optional(), note: z.string().max(500).default(""),
+  days: z.number().int().min(1).max(365).optional(), note: z.string().max(500).default(""),
 });
 const TABLE: Record<string, string> = { idea: "ideas", comment: "comments", listing: "listings", room: "room_messages", news: "news_items" };
 
@@ -40,22 +42,33 @@ export async function POST(req: NextRequest) {
   const { action, kind, ref, note } = p.data;
   const item = await preview(kind, ref); if (!item && action !== "dismiss") return bad("پیدا نشد", 404);
   const owner = item ? Number(item.uid) : null;
-  if (["verify", "unverify", "role"].includes(action) && m!.role !== "admin") return bad("فقط مدیر کل", 403);
-  if (owner === m!.id && ["mute", "ban", "role"].includes(action)) return bad("روی حساب خودتان ممکن نیست");
+  if (owner === m!.id && ["mute", "ban", "unban"].includes(action)) return bad("روی حساب خودتان ممکن نیست");
+  if (owner && ["mute", "ban", "unban"].includes(action)) {
+    const target = (await db.query("SELECT role FROM users WHERE id=$1", [owner])).rows[0];
+    if (target && !mayManage(m!.role, target.role)) return bad("این حساب از کارکنان است؛ فقط مدیر کل می‌تواند", 403);
+  }
+  // the blue badge is an admin decision, under the same checks as the panel (2FA, audit log)
+  const admin = action === "verify" || action === "unverify" ? await staff(req, "usersWrite") : null;
+  if (admin && isErr(admin)) return admin;
+  if (admin && m!.role !== "admin") return bad("فقط مدیر کل", 403);
   switch (action) {
     case "hide": case "unhide":
       if (kind === "user") return bad("برای کاربر از مسدودسازی استفاده کنید");
-      if (kind === "article") await db.query("UPDATE articles SET status=$2 WHERE slug=$1", [ref, action === "hide" ? "hidden" : "published"]);
+      if (kind === "article") {
+        // moderators withdraw a published article and put it back; drafts and the schedule belong to the content team
+        const [to, from] = action === "hide" ? ["hidden", "published"] : ["published", "hidden"];
+        const r = await db.query("UPDATE articles SET status=$2 WHERE slug=$1 AND status=$3 RETURNING 1", [ref, to, from]);
+        if (!r.rowCount) return bad(action === "hide" ? "فقط مقاله‌ی منتشرشده پنهان می‌شود" : "این مقاله پنهان نشده است", 409);
+      }
       else await db.query(`UPDATE ${TABLE[kind]} SET hidden=$2 WHERE id=$1`, [ref, action === "hide"]);
       if (action === "hide" && owner) await notify(owner, `یکی از محتواهای شما به دلیل نقض قواعد پنهان شد${note ? `: ${note}` : ""}`, "/rules");
       break;
     case "mute": if (owner) { await db.query("UPDATE users SET muted_until=now() + make_interval(days => $2) WHERE id=$1", [owner, p.data.days ?? 3]); await notify(owner, `امکان انتشار شما برای ${p.data.days ?? 3} روز بسته شد${note ? `: ${note}` : ""}`, "/rules"); } break;
     case "ban": if (owner) await db.query("UPDATE users SET banned_at=now() WHERE id=$1", [owner]); break;
     case "unban": if (owner) await db.query("UPDATE users SET banned_at=NULL, muted_until=NULL WHERE id=$1", [owner]); break;
-    case "verify": case "unverify": if (owner) await db.query("UPDATE users SET verified=$2 WHERE id=$1", [owner, action === "verify"]); break;
-    case "role": if (owner) await db.query("UPDATE users SET role=$2 WHERE id=$1", [owner, p.data.role ?? "user"]); break;
+    case "verify": case "unverify": if (owner && admin && !isErr(admin)) { await db.query("UPDATE users SET verified=$2 WHERE id=$1", [owner, action === "verify"]); await adminLog(admin, "user.verify", `user:${owner}`, null, { verified: action === "verify" }); } break;
   }
   await db.query("UPDATE reports SET status=$3, handled_by=$4, handled_at=now() WHERE kind=$1 AND ref=$2 AND status='open'", [kind, ref, action === "dismiss" ? "dismissed" : "actioned", m!.id]);
-  await modLog(m!.id, action, kind, ref, [note, p.data.days && `${p.data.days}d`, p.data.role].filter(Boolean).join(" "));
+  await modLog(m!.id, action, kind, ref, [note, p.data.days && `${p.data.days}d`].filter(Boolean).join(" "));
   return NextResponse.json({ ok: true });
 }

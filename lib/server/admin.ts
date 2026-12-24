@@ -50,7 +50,7 @@ export async function adminLog(s: Staff, action: string, target: string | null, 
 /** CSV with a BOM so Excel opens Persian text correctly. */
 export function csv(name: string, rows: Record<string, unknown>[]) {
   const cols = rows.length ? Object.keys(rows[0]) : [];
-  const esc = (v: unknown) => { const s = v == null ? "" : v instanceof Date ? v.toISOString() : String(v); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : "") + s.replace(/"/g, '""')}"` : s; };
+  const esc = (v: unknown) => { const s = v == null ? "" : v instanceof Date ? v.toISOString() : String(v); const formula = /^[=+\-@\t\r]/.test(s); return formula || /[",\r\n]/.test(s) ? `"${(formula ? "'" : "") + s.replace(/"/g, '""')}"` : s; };
   const body = "﻿" + [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
   return new NextResponse(body, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}.csv"`, "cache-control": "no-store" } });
 }

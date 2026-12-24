@@ -37,3 +37,9 @@ export function cleanRole(id: string, fa: string, areas: string[], all: string[]
 
 /** Changing this user's role must never leave the panel without a single admin. */
 export const leavesNoAdmin = (current: string, next: string, admins: number) => current === "admin" && next !== "admin" && admins <= 1;
+
+/**
+ * Banning, muting, signing out, resetting 2FA or changing the plan of a staff account is the admin's call; other roles
+ * act on plain members only. With "never on yourself", this also keeps the panel from losing its last active admin.
+ */
+export const mayManage = (actorRole: string, targetRole: string) => actorRole === "admin" || targetRole === "user";

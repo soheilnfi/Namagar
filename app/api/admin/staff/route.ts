@@ -50,9 +50,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
   // setRole / add: both change one user's role.
-  const u = d.act === "add" ? (await db.query("SELECT id, role FROM users WHERE lower(email)=$1 AND deleted_at IS NULL", [d.email])).rows[0]
+  const u = d.act === "add" ? (await db.query("SELECT id, role, email_verified_at FROM users WHERE lower(email)=$1 AND deleted_at IS NULL", [d.email])).rows[0]
     : (await db.query("SELECT id, role FROM users WHERE id=$1 AND deleted_at IS NULL", [d.userId])).rows[0];
   if (!u) return no(d.act === "add" ? "کاربری با این ایمیل پیدا نشد؛ اول باید در سایت ثبت‌نام کند" : "پیدا نشد", 404);
+  // sign-up does not prove who owns an address, so an address alone must not hand out access
+  if (d.act === "add" && !u.email_verified_at) return no("این حساب ایمیلش را تأیید نکرده است؛ صاحبش باید اول در صفحه‌ی «حساب کاربری» تأیید کند");
   const id = Number(u.id);
   if (!map[d.role]) return no("نقش ناشناخته");
   if (id === s.id) return no("نقش خودتان را از این‌جا نمی‌توانید عوض کنید");

@@ -10,7 +10,7 @@ export async function member(): Promise<Member | null> {
   const r = (await db.query("SELECT handle,role,verified,banned_at,muted_until,extract(epoch FROM now()-created_at)/86400 AS age FROM users WHERE id=$1", [u.id])).rows[0];
   return { id: u.id, displayName: u.displayName, handle: r.handle, role: r.role, verified: r.verified, banned: !!r.banned_at, mutedUntil: r.muted_until && new Date(r.muted_until) > new Date() ? r.muted_until : null, ageDays: Number(r.age) };
 }
-export const isMod = (m: Member | null) => !!m && (m.role === "mod" || m.role === "admin");
+export const isMod = (m: Member | null) => !!m && !m.banned && (m.role === "mod" || m.role === "admin");
 
 /** Why this member may not post right now, or null. */
 export async function postBlock(m: Member, what: "idea" | "comment" | "listing"): Promise<string | null> {

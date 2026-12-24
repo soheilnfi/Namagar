@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
 import { bad, ip, limited, sameOrigin } from "@/lib/server/http";
+import { adminLog } from "@/lib/server/admin";
 import { enabled, check } from "@/lib/server/totp";
 import { tradeSession } from "@/lib/server/tradeSession";
 import { tradeCall, tradeConfigured, TradeCallError } from "@/lib/trade/client";
@@ -27,11 +28,17 @@ export async function POST(req: NextRequest) {
   if (limited(`trade:${u.id}`, 60, 60_000)) return bad("درخواست زیاد است", 429);
   const b = await req.json().catch(() => null); if (!b || typeof b.op !== "string") return bad("ورودی نامعتبر");
   const op = b.op as Op; const args = (b.args ?? {}) as Record<string, unknown>;
-  // the kill switch works with just a login: stopping must never be harder than starting
-  if (op === "setGlobalHalt") { // operator kill switch for the whole platform
-    const role = (await db.query("SELECT role FROM users WHERE id=$1", [u.id])).rows[0]?.role;
+  // Emergency stop for the whole platform: an admin's login is enough to stop, since stopping must never be harder than
+  // starting. Resuming is done in the panel, with 2FA.
+  if (op === "setGlobalHalt") {
+    if (!args.value) return bad("ازسرگیری معاملات فقط از پنل مدیریت انجام می‌شود", 403);
+    const role = (await db.query("SELECT role FROM users WHERE id=$1 AND banned_at IS NULL", [u.id])).rows[0]?.role;
     if (role !== "admin") return bad("forbidden", 403);
-    try { return NextResponse.json(await tradeCall(op, u.id, { value: !!args.value }, { ip: ip(req) })); } catch (e) { return bad((e as Error).message, 503); }
+    try {
+      const out = await tradeCall(op, u.id, { value: true }, { ip: ip(req) });
+      await adminLog({ id: u.id, role, ip: ip(req), areas: [] }, "trade.halt", "trade:halt_all", null, { value: true, via: "/api/trade" }).catch(() => {});
+      return NextResponse.json(out);
+    } catch (e) { return bad((e as Error).message, 503); }
   }
   if (op !== "kill" && !READ.includes(op) && !WRITE.includes(op)) return bad("عملیات نامعتبر");
   if (WRITE.includes(op) && op !== "kill" && !(await tradeSession(u.id, ip(req)))) return bad("جلسه‌ی معامله باز نیست؛ کد دومرحله‌ای را وارد کنید", 403);
