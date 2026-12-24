@@ -15,6 +15,8 @@ COPY --from=build /app/public ./public
 # background jobs (bundled) and SQL migrations; pg comes from the standalone node_modules
 COPY --from=build /app/dist ./jobs
 COPY --from=build /app/db ./db
+# the article sources and topic map, read by `node jobs/content.mjs load`
+COPY --from=build /app/content ./content
 EXPOSE 3300
 USER node
 CMD ["node", "server.js"]

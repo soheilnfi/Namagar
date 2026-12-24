@@ -10,6 +10,7 @@ import { pushToUser } from "../lib/server/push.ts";
 import { deliver } from "../lib/server/webhook.ts";
 import { deliverExternal, pollBots } from "../lib/server/channels.ts";
 import { pollNews } from "../lib/news/poll.ts";
+import { publishDue } from "../lib/learn/publish.ts";
 import { findInstrument, tseCode } from "../lib/market/instruments.ts";
 import { syncInstruments } from "../lib/market/instrumentsServer.ts";
 import { getSeries, providerLast } from "../lib/market/registry.ts";
@@ -95,8 +96,15 @@ async function evaluate(a: Row, s: Snapshot | undefined, series: (sym: string, t
   return { res, detail, secret };
 }
 
+let publishedAt = 0;
+/** Scheduled articles: published once a minute when their time has come (lib/learn/publish.ts). */
+async function publishArticles() {
+  if (Date.now() - publishedAt < 60_000) return; publishedAt = Date.now();
+  await publishDue().then((x) => (x.published.length || x.held.length) && console.log(new Date().toISOString(), "articles", x)).catch((e) => console.warn("articles", e.message));
+}
 async function tick() {
   await syncInstruments();
+  await publishArticles();
   await pollBots().catch((e) => console.warn("bots", e.message));
   await pollNews().then((n) => n && console.log(new Date().toISOString(), "news +", n)).catch((e) => console.warn("news", e.message));
   const c = await db.connect(); const fired: Fired[] = [];

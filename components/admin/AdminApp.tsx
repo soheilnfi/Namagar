@@ -6,6 +6,7 @@ import Plans from "./Plans";
 import Symbols from "./Symbols";
 import Settings from "./Settings";
 import { Banners, Pages, Faqs } from "./Content";
+import Articles from "./Articles";
 import Tickets, { Canned } from "./Tickets";
 import Leads, { EconCalendar } from "./Leads";
 import Health from "./Health";
@@ -23,7 +24,7 @@ const TABS: { id: string; fa: string; area: string }[] = [
   { id: "tickets", fa: "پشتیبانی", area: "tickets" }, { id: "leads", fa: "درخواست‌های سایت", area: "tickets" }, { id: "broadcast", fa: "اعلان همگانی", area: "broadcast" },
   { id: "finance", fa: "گزارش مالی", area: "finance" }, { id: "plans", fa: "پلن‌ها و تخفیف", area: "plans" }, { id: "symbols", fa: "نمادها", area: "symbols" },
   { id: "community", fa: "محتوای کاربران و بازارچه", area: "community" }, { id: "integrations", fa: "API و اتصال‌ها", area: "integrations" },
-  { id: "settings", fa: "تنظیمات و فیچرها", area: "settings" }, { id: "menu", fa: "منوها", area: "settings" }, { id: "content", fa: "بنرها و صفحه‌ها", area: "content" }, { id: "faq", fa: "سؤالات متداول", area: "faq" }, { id: "calendar", fa: "تقویم اقتصادی", area: "content" },
+  { id: "settings", fa: "تنظیمات و فیچرها", area: "settings" }, { id: "menu", fa: "منوها", area: "settings" }, { id: "articles", fa: "مقاله‌ها و نقشه‌ی محتوا", area: "content" }, { id: "content", fa: "بنرها و صفحه‌ها", area: "content" }, { id: "faq", fa: "سؤالات متداول", area: "faq" }, { id: "calendar", fa: "تقویم اقتصادی", area: "content" },
   { id: "health", fa: "سلامت داده و وضعیت", area: "health" }, { id: "staff", fa: "کارکنان و نقش‌ها", area: "staff" }, { id: "log", fa: "گزارش فعالیت", area: "log" },
 ];
 
@@ -61,6 +62,7 @@ export default function AdminApp({ areas, role, roleFa }: { areas: string[]; rol
         {tab === "plans" && <Plans />}
         {tab === "symbols" && <Symbols />}
         {tab === "settings" && <Settings />}
+        {tab === "articles" && <Articles />}
         {tab === "content" && <><Banners /><Pages /></>}
         {tab === "faq" && <Faqs />}
         {tab === "health" && <Health />}

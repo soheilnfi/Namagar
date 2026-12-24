@@ -22,6 +22,9 @@ npm run backtest-worker  # background job: runs queued backtests in sandboxed wo
 npm run paper    # background job: fills paper-trading orders, runs paper bots
 npm run ideas    # background job: checks published ideas against later prices (target/stop/expired)
 npm run role -- you@example.com admin   # give moderation rights
+npm run content -- check     # validates content/articles/*.md and content/topics.json (headings, meta, links, wording)
+npm run content -- load      # loads the topic map and the articles into the database as scheduled drafts (two a day)
+npm run content -- status    # how many are written, scheduled and live; the alerts job publishes the due ones
 npm run trade-service   # trading: exchange connections, orders, conditional orders, algos (needs TRADE_SERVICE_TOKEN + TRADE_MASTER_KEY)
 ```
 

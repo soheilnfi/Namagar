@@ -5,9 +5,10 @@ import { bad, sameOrigin, limited, ip } from "@/lib/server/http";
 import { member, postBlock, autoReport, notify, isMod, modLog } from "@/lib/server/social";
 import { scan } from "@/lib/social/moderation";
 import { findInstrument } from "@/lib/market/instruments";
+import { slugOk } from "@/lib/learn/slug";
 
 const KINDS = ["idea", "symbol", "article", "listing"] as const;
-const refOk = (kind: string, ref: string) => (kind === "symbol" ? !!findInstrument(ref) : kind === "article" ? /^[a-z0-9-]{3,80}$/.test(ref) : /^\d{1,18}$/.test(ref));
+const refOk = (kind: string, ref: string) => (kind === "symbol" ? !!findInstrument(ref) : kind === "article" ? slugOk(ref) : /^\d{1,18}$/.test(ref));
 
 /** Comments for one thing (an idea, a symbol's discussion room, an article, a marketplace script). */
 export async function GET(req: NextRequest) {

@@ -10,6 +10,8 @@ export default {
   poweredByHeader: false,
   env: { NEXT_PUBLIC_ICONS: icons },
   output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
+  // /learn/<slug>.md is the plain-Markdown form of an article (for AI assistants); the page itself stays canonical
+  async rewrites() { return [{ source: "/learn/:slug([^/]+)\\.md", destination: "/learn/:slug/md" }]; },
   async headers() {
     return [{
       // everything except /embed/* (widgets, framed by other sites; the middleware sets frame-ancestors)
