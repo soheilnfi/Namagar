@@ -57,10 +57,11 @@ export default function Settings() {
     </Section>
     <Section title="پرداخت" actions={<Save k="billing" />}>
       <div className="adm-form">
+        <Switch on={!!s.billing.freeForAll} onChange={(v) => set("billing", "freeForAll", v)} label="همه‌چیز برای همه رایگان است" />
         <Switch on={!!s.billing.gatewayOpen} onChange={(v) => set("billing", "gatewayOpen", v)} label="خرید اشتراک باز است" />
         <label>مالیات بر ارزش افزوده (٪)<Num value={Number(s.billing.vatPct)} max={30} onChange={(v) => set("billing", "vatPct", v)} width={80} /></label>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>دوره‌ها و تخفیف دوره‌ای در بخش «پلن‌ها» ویرایش می‌شوند.</p>
+      <p className="muted" style={{ fontSize: 12 }}>تا وقتی «همه‌چیز برای همه رایگان است» روشن باشد، خرید بسته است، سقف هر امکان برای همه برابر بیشترین مقدار آن در پلن‌هاست و پرسش‌های متداول دسته‌ی اشتراک نشان داده نمی‌شوند. اشتراک‌های خریده‌شده دست نمی‌خورند. دوره‌ها و تخفیف دوره‌ای در بخش «پلن‌ها» ویرایش می‌شوند.</p>
     </Section>
     <Section title="قوانین بازار بورس تهران" actions={<Save k="market" />}>
       <div className="adm-form">

@@ -47,9 +47,9 @@ export async function POST(req: NextRequest) {
   const s = (await db.query("SELECT id, user_id, name, definition FROM saved_screeners WHERE share_token=$1 AND visibility<>'private'", [d.token])).rows[0];
   if (!s) return bad("فیلتر پیدا نشد", 404);
   if (d.act === "copy") {
-    const { limits } = await userPlan(u.id);
+    const { limits, scope } = await userPlan(u.id);
     const r = await db.query(`INSERT INTO saved_screeners(user_id,name,definition) SELECT $1,$2,$3 WHERE (SELECT count(*) FROM saved_screeners WHERE user_id=$1) < $4 RETURNING id`, [u.id, `${s.name} (کپی)`.slice(0, 60), s.definition, limits.screenerSaved]);
-    if (!r.rows[0]) return bad(`سقف فیلتر ذخیره‌شده در اشتراک شما ${limits.screenerSaved} است`, 402);
+    if (!r.rows[0]) return bad(`سقف فیلتر ذخیره‌شده ${scope} ${limits.screenerSaved} است`, 402);
     if (Number(s.user_id) !== u.id) await db.query("UPDATE saved_screeners SET copies=copies+1 WHERE id=$1", [s.id]);
     return NextResponse.json({ id: r.rows[0].id });
   }

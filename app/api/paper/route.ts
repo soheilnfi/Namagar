@@ -19,9 +19,9 @@ export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("وارد شوید", 401);
   if (limited(`paperacc:${u.id}`, 10, 60_000)) return bad("درخواست زیاد است", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
-  const { limits } = await userPlan(u.id); const init = START[p.data.currency];
+  const { limits, scope } = await userPlan(u.id); const init = START[p.data.currency];
   const r = await db.query("INSERT INTO paper_accounts(user_id,name,currency,initial,cash) SELECT $1,$2,$3,$4,$4 WHERE (SELECT count(*) FROM paper_accounts WHERE user_id=$1 AND contest_id IS NULL) < $5 RETURNING id",
     [u.id, p.data.name, p.data.currency, init, limits.paperAccounts]);
-  if (!r.rows[0]) return bad(`سقف حساب مجازی در اشتراک شما ${limits.paperAccounts} است`, 402);
+  if (!r.rows[0]) return bad(`سقف حساب مجازی ${scope} ${limits.paperAccounts} است`, 402);
   return NextResponse.json({ id: Number(r.rows[0].id) });
 }

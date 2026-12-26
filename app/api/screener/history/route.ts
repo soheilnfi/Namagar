@@ -14,8 +14,8 @@ export async function POST(req: NextRequest) {
   if (limited(`scrh:${u.id}`, 10, 60_000)) return bad("درخواست زیاد است؛ یک دقیقه صبر کنید", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
   const date = Date.parse(p.data.date + "T23:59:59Z") / 1000; if (!(date < Date.now() / 1000) || date < Date.now() / 1000 - 5 * 365 * 86400) return bad("تاریخ باید در پنج سال گذشته باشد");
-  const limits = (await userPlan(u.id)).limits;
+  const { limits, scope } = await userPlan(u.id);
   let f; try { f = prepare(p.data); } catch (e) { return bad((e as Error).message); }
-  if (f.conditions > limits.screenerConditions) return bad(`اشتراک شما حداکثر ${limits.screenerConditions} شرط دارد`, 402);
+  if (f.conditions > limits.screenerConditions) return bad(`سقف شرط فیلتر ${scope} ${limits.screenerConditions} است`, 402);
   return NextResponse.json(await historical(f, date, p.data.horizons));
 }

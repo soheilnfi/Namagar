@@ -14,7 +14,7 @@ function setTheme(t: "dark" | "light") {
   try { const p = JSON.parse(localStorage.getItem("ng.prefs") || "{}"); localStorage.setItem("ng.prefs", JSON.stringify({ ...p, theme: t })); } catch {}
 }
 
-export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { displayName: string; staff?: boolean } | null }) {
+export default function ShellClient({ free, nav, user }: { free: boolean; nav: NavGroup[]; user: { displayName: string; staff?: boolean } | null }) {
   const path = usePathname(); const router = useRouter();
   const [open, setOpen] = useState<string | null>(null); const [theme, setT] = useState<"dark" | "light">("dark"); const [drawer, setDrawer] = useState(false);
   useEffect(() => { try { const p = JSON.parse(localStorage.getItem("ng.prefs") || "{}"); if (p.theme) { document.documentElement.dataset.theme = p.theme; setT(p.theme); } } catch {} }, []);
@@ -56,7 +56,7 @@ export default function ShellClient({ nav, user }: { nav: NavGroup[]; user: { di
                 <Link href="/ideas?feed=saved"><b>تحلیل‌های ذخیره‌شده</b></Link>
                 <Link href="/portfolio"><b>پرتفوی</b></Link>
                 <Link href="/alerts"><b>هشدارها</b></Link>
-                <Link href="/pricing"><b>اشتراک</b></Link>
+                {!free && <Link href="/pricing"><b>اشتراک</b></Link>}
                 <Link href="/developers"><b>کلیدهای API</b></Link>
                 <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.refresh(); }}><b>خروج</b></button>
               </div>

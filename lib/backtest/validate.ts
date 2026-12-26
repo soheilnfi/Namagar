@@ -38,7 +38,7 @@ export function combos(grid: GridParam[], max: number): Record<string, number>[]
     if (!(g.step > 0) || g.to < g.from) throw new Error(`بازه‌ی «${g.title}» نامعتبر است`);
     const vals: number[] = []; for (let v = g.from; v <= g.to + 1e-9 && vals.length <= max; v += g.step) vals.push(Math.round(v * 1e6) / 1e6);
     out = out.flatMap((o) => vals.map((v) => ({ ...o, [g.title]: v })));
-    if (out.length > max) throw new Error(`ترکیب پارامترها ${out.length.toLocaleString("fa-IR")} است؛ سقف اشتراک شما ${max.toLocaleString("fa-IR")} است`);
+    if (out.length > max) throw new Error(`ترکیب پارامترها ${out.length.toLocaleString("fa-IR")} است؛ سقف مجاز ${max.toLocaleString("fa-IR")} است`);
   }
   return out;
 }

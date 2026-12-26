@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Session = { id: number; ip: string | null; user_agent: string | null; created_at: string; last_seen: string; current: boolean };
 type Data = {
-  email: string; emailVerified: boolean; emailAvailable: boolean; displayName: string; createdAt: string; plan: { id: string; expiresAt: string | null; via?: string };
+  email: string; emailVerified: boolean; emailAvailable: boolean; displayName: string; createdAt: string; plan: { id: string; expiresAt: string | null; via?: string; open: boolean };
   phone: string | null; smsAvailable: boolean; totp: boolean; backupLeft: number; sessions: Session[];
   events: { kind: string; ip: string | null; detail: string | null; created_at: string }[];
   referral: { code: string; invited: number; rewarded: number; days: number; rewardDays: number } | null;
@@ -46,7 +46,7 @@ export default function AccountPage() {
         <Email d={d} flash={flash} reload={load} />
         <NameForm initial={d.displayName} onSave={(displayName) => act({ act: "name", displayName }, "نام ذخیره شد")} />
         <div className="kv"><span>عضویت از</span><b>{when(d.createdAt)}</b></div>
-        <div className="kv"><span>اشتراک</span><b>{PLAN_FA[d.plan.id] ?? d.plan.id}{d.plan.expiresAt && ` تا ${when(d.plan.expiresAt)}`}{d.plan.via === "org" && " (از طریق سازمان)"}</b><a className="btn sm" href="/pricing">تمدید یا ارتقا</a></div>
+        <div className="kv"><span>اشتراک</span><b>{d.plan.open && "همه‌ی امکانات برای همه رایگان است"}{d.plan.open && d.plan.expiresAt && " · اشتراک شما: "}{(!d.plan.open || d.plan.expiresAt) && (PLAN_FA[d.plan.id] ?? d.plan.id)}{d.plan.expiresAt && ` تا ${when(d.plan.expiresAt)}`}{d.plan.via === "org" && " (از طریق سازمان)"}</b><a className="btn sm" href="/pricing">{d.plan.open ? "فهرست امکانات" : "تمدید یا ارتقا"}</a></div>
       </section>
 
       <section className="panel sec">
@@ -70,10 +70,10 @@ export default function AccountPage() {
       {d.referral && (
         <section className="panel sec">
           <div className="panel-head"><h3>دعوت از دوستان</h3></div>
-          <p className="muted">هر دوستی که با لینک شما ثبت‌نام کند و اولین اشتراکش را بخرد، {d.referral.rewardDays} روز اشتراک رایگان برای شما می‌آورد.</p>
+          <p className="muted">{d.plan.open ? "این لینک را برای دوستانتان بفرستید؛ همه‌ی امکانات برای آن‌ها هم رایگان است." : <>هر دوستی که با لینک شما ثبت‌نام کند و اولین اشتراکش را بخرد، {d.referral.rewardDays} روز اشتراک رایگان برای شما می‌آورد.</>}</p>
           <div className="row"><code dir="ltr" className="secret" style={{ flex: 1 }}>{typeof location !== "undefined" ? location.origin : ""}/r/{d.referral.code}</code>
             <button className="btn sm" onClick={() => { navigator.clipboard.writeText(`${location.origin}/r/${d.referral!.code}`); flash(true, "لینک کپی شد"); }}>کپی</button></div>
-          <p>{d.referral.invited} نفر ثبت‌نام کرده‌اند · {d.referral.rewarded} خرید · {d.referral.days} روز هدیه گرفته‌اید</p>
+          <p>{d.referral.invited} نفر ثبت‌نام کرده‌اند{(!d.plan.open || d.referral.days > 0) && <> · {d.referral.rewarded} خرید · {d.referral.days} روز هدیه گرفته‌اید</>}</p>
         </section>
       )}
 
@@ -191,14 +191,14 @@ function Org({ d, act }: { d: Data; act: Act }) {
       <div className="panel-head"><h3>حساب سازمانی</h3></div>
       {!d.emailVerified && !d.org && <p className="muted" style={{ fontSize: 12 }}>برای دیدن و پذیرفتن دعوت سازمان، اول ایمیلتان را در بخش «مشخصات» تأیید کنید.</p>}
       {d.invites.map((i) => <div key={i.id} className="kv"><span>دعوت</span><b>{i.name}</b><button className="btn sm primary" onClick={() => act({ act: "orgAccept", id: i.id }, "به سازمان پیوستید")}>پذیرفتن</button></div>)}
-      {!d.org ? (
+      {!d.org && d.plan.open ? <p className="muted">حساب سازمانی برای خرید اشتراک گروهی است. تا وقتی همه‌چیز رایگان است، اعضای تیم به آن نیاز ندارند.</p> : !d.org ? (
         <form className="row" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); act({ act: "orgCreate", name: String(f.get("n")), seats: Number(f.get("s")) }, "سازمان ساخته شد"); }}>
           <span className="muted" style={{ flex: 1 }}>برای تیم‌ها: یک اشتراک برای همه‌ی اعضا، با صورت‌حساب واحد.</span>
           <input name="n" placeholder="نام سازمان" required minLength={2} maxLength={60} style={{ width: 160 }} /><input name="s" type="number" min={2} max={500} defaultValue={5} style={{ width: 70 }} title="تعداد صندلی" /><button className="btn sm primary">ساخت سازمان</button>
         </form>
       ) : <>
         <div className="kv"><span>سازمان</span><b>{d.org.name}</b><span className="muted">{d.org.members.length}/{d.org.seats} نفر · {d.org.plan ? `${PLAN_FA[d.org.plan] ?? d.org.plan} تا ${when(d.org.expires_at!)}` : "بدون اشتراک"}</span>
-          {d.org.owner ? <a className="btn sm" href={`/pricing?org=${d.org.id}`}>خرید اشتراک سازمان</a> : <button className="btn sm" onClick={() => act({ act: "orgLeave" }, "از سازمان خارج شدید")}>خروج</button>}</div>
+          {d.org.owner ? !d.plan.open && <a className="btn sm" href={`/pricing?org=${d.org.id}`}>خرید اشتراک سازمان</a> : <button className="btn sm" onClick={() => act({ act: "orgLeave" }, "از سازمان خارج شدید")}>خروج</button>}</div>
         <table className="tbl"><tbody>{d.org.members.map((m) => <tr key={m.email}><td dir="ltr">{m.email}</td><td>{m.role === "owner" ? "مالک" : m.role === "admin" ? "مدیر" : "عضو"}</td><td>{m.accepted_at ? "عضو" : "دعوت‌شده"}</td>
           <td>{(d.org!.owner || d.org!.role === "admin") && m.role !== "owner" && <button className="btn sm" onClick={() => act({ act: "orgRemove", email: m.email }, "حذف شد")}>حذف</button>}</td></tr>)}</tbody></table>
         {(d.org.owner || d.org.role === "admin") && <form className="row" onSubmit={async (e) => { e.preventDefault(); if (await act({ act: "orgInvite", email }, "دعوت فرستاده شد")) setEmail(""); }}>

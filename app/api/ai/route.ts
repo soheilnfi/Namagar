@@ -24,11 +24,11 @@ export async function POST(req: NextRequest) {
   if ((b.mode === "ask" || b.mode === "script") && !b.text.trim()) return bad("پرسش خالی است");
   if (b.mode === "explain" && !b.code?.trim()) return bad("کدی برای توضیح نیست");
   if (b.mode === "codal" && !b.symbol?.trim()) return bad("نماد را بنویسید");
-  const { limits } = await userPlan(u.id);
+  const { limits, scope } = await userPlan(u.id);
   // reserve one request of today's quota before calling the model (cost is per call)
   const q = await db.query(`INSERT INTO ai_usage(user_id,day,requests) VALUES($1,current_date,1)
     ON CONFLICT (user_id,day) DO UPDATE SET requests=ai_usage.requests+1 WHERE ai_usage.requests < $2 RETURNING requests`, [u.id, limits.aiPerDay]);
-  if (!q.rows[0]) return bad(`سقف روزانه‌ی دستیار در اشتراک شما ${limits.aiPerDay} پرسش است`, 402);
+  if (!q.rows[0]) return bad(`سقف روزانه‌ی دستیار ${scope} ${limits.aiPerDay} پرسش است`, 402);
   try {
     const a = await answer(b.mode, { text: b.text, code: b.code, symbol: b.symbol }, u.id);
     await db.query("UPDATE ai_usage SET tokens=tokens+$2 WHERE user_id=$1 AND day=current_date", [u.id, a.tokens]);

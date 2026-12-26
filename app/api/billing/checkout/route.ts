@@ -16,7 +16,9 @@ export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("ابتدا وارد شوید", 401);
   if (limited(`pay:${u.id}`, 30, 3600_000)) return bad("تلاش زیاد؛ بعداً امتحان کنید", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("درخواست نامعتبر است");
-  if (!(await getSetting("billing")).gatewayOpen && !p.data.preview) return bad("خرید اشتراک موقتاً بسته است", 503);
+  const billing = await getSetting("billing");
+  if (billing.freeForAll) return bad("فعلاً همه‌ی امکانات برای همه رایگان است و چیزی فروخته نمی‌شود", 409);
+  if (!billing.gatewayOpen && !p.data.preview) return bad("خرید اشتراک موقتاً بسته است", 503);
   if (!(await periods()).some((x) => x.months === p.data.months)) return bad("این دوره فروخته نمی‌شود");
   const list = await priceToman(p.data.plan, p.data.months); if (!list) return bad("این طرح فروخته نمی‌شود");
   let seats = 1;
@@ -26,7 +28,7 @@ export async function POST(req: NextRequest) {
   }
   let percent = 0, code: string | null = null;
   if (p.data.discount?.trim()) { const d = await checkDiscount(p.data.discount, u.id, p.data.plan, p.data.months); if (typeof d === "string") return bad(d); percent = d.percent; code = d.code; }
-  const vat = (await getSetting("billing")).vatPct;
+  const vat = billing.vatPct;
   const listToman = list * seats; const toman = Math.round((listToman * (100 - percent) * (100 + vat)) / 10000 / 1000) * 1000;
   if (p.data.preview) return NextResponse.json({ listToman, toman, percent, seats, vat });
   if (toman <= 0) return bad("مبلغ صفر را نمی‌توان پرداخت کرد؛ با پشتیبانی تماس بگیرید");

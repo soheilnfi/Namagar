@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { Logo } from "./menu";
 import type { SiteMenu } from "@/lib/shell/nav";
 
-export default function SiteChrome({ name, user, children, footer, menu: items }: { name: string; user: boolean; children: React.ReactNode; footer: React.ReactNode; menu: SiteMenu }) {
+export default function SiteChrome({ free, name, user, children, footer, menu: items }: { free: boolean; name: string; user: boolean; children: React.ReactNode; footer: React.ReactNode; menu: SiteMenu }) {
   const [tone, setTone] = useState<"dark" | "light">("dark"); const [menu, setMenu] = useState<string | null>(null); const [cta, setCta] = useState(false); const [mob, setMob] = useState(false);
   const path = usePathname(); const head = useRef<HTMLElement>(null);
   useEffect(() => { setMenu(null); setMob(false); }, [path]);
@@ -33,7 +33,7 @@ export default function SiteChrome({ name, user, children, footer, menu: items }
         <button aria-expanded={menu === m.fa} onClick={() => setMenu(menu === m.fa ? null : m.fa)}>{m.fa}<span className="st-car"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M2.5 4.25 6 7.75l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span></button>
         {menu === m.fa && <div className="st-mega">{m.cols.map((c, i) => <div key={i} className="st-col">{c.title && <div className="st-eyebrow">{c.title}</div>}
           {c.items.map((it) => <Link key={it.href} href={it.href}><b>{it.fa}</b>{it.sub && <span>{it.sub}</span>}</Link>)}</div>)}</div>}
-      </div>)}<Link href="/#pricing" className="st-nav-a">قیمت‌ها</Link></nav>
+      </div>)}<Link href="/#pricing" className="st-nav-a">{free ? "رایگان برای همه" : "قیمت‌ها"}</Link></nav>
       <span style={{ flex: 1 }} />
       {user ? <Link className="st-btn solid" href="/market">ورود به پنل</Link> : <><Link className="st-link" href="/login">ورود</Link><Link className="st-btn solid" href="/register">شروع رایگان</Link></>}
       <button className="st-burger" onClick={() => setMob(!mob)} aria-label={mob ? "بستن منو" : "منو"} aria-expanded={mob}><Icon n={mob ? "close" : "menu"} size={22} /></button>

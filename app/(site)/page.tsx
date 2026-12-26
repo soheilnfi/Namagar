@@ -9,6 +9,8 @@ import HeroCanvas from "@/components/site/HeroCanvas";
 import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
 import { getSetting } from "@/lib/server/settings";
+import { freeForAll } from "@/lib/billing/server";
+import { publicFaqs } from "@/lib/server/faqs";
 import { getPlans, periods } from "@/lib/billing/catalog";
 import { getQuote, getSeries } from "@/lib/market/registry";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
@@ -30,11 +32,19 @@ function Spark({ c, w = 260, h = 70 }: { c: number[]; w?: number; h?: number }) 
   return <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} preserveAspectRatio="none" aria-hidden><path d={`${d}L${w},${h}L0,${h}Z`} fill={up ? "rgba(8,153,129,.14)" : "rgba(242,54,69,.14)"} /><path d={d} fill="none" stroke={up ? "#089981" : "#f23645"} strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
+// what the pricing band lists while everything is free
+const OPEN: [string, string[]][] = [
+  ["چارت و بازار", ["همه‌ی اندیکاتورها و ابزارهای رسم", "چند چارت و بازپخش", "دیده‌بان، صندوق‌ها، آپشن و کدال"]],
+  ["هشدار و فیلتر", ["هشدار با همه‌ی کانال‌ها", "فیلتر چندشرطی و فیلتر با کد", "اجرای فیلتر روی گذشته"]],
+  ["اسکریپت و آزمون", ["بک‌تست و بهینه‌سازی", "آزمون پیش‌رونده", "معامله‌ی کاغذی و ربات کاغذی"]],
+  ["پرتفوی، دستیار و API", ["چند پرتفوی با بازده و ریسک", "دستیار هوش مصنوعی", "کلید API برای توسعه‌دهندگان"]],
+];
+
 export default async function Home() {
   await syncInstruments();
-  const [u, site, plans, per, faqs, quotes, btc] = await Promise.all([
-    currentUser(), getSetting("site"), getPlans(), periods(),
-    db.query("SELECT q, a FROM faqs WHERE published ORDER BY position, id LIMIT 6").then((r) => r.rows as { q: string; a: string }[]).catch(() => []),
+  const [open, u, site, plans, per, faqs, quotes, btc] = await Promise.all([
+    freeForAll(), currentUser(), getSetting("site"), getPlans(), periods(),
+    publicFaqs("position").then((r) => r.slice(0, 6)).catch(() => []),
     Promise.all(TICKER.map(async (s) => { const q = await getQuote(s).catch(() => null); const i = findInstrument(s); return q && i ? { s, fa: i.nameFa.split(/[(/]/)[0].trim(), last: q.last, ch: q.changePct, dec: i.decimals, market: i.market } : null; })),
     getSeries("BTCUSDT", "1D", 90).then((x) => x.candles.map((k) => k.c)).catch(() => [] as number[]),
   ]);
@@ -131,6 +141,13 @@ export default async function Home() {
     {/* pricing */}
     <section className="st-band light" data-tone="light" id="pricing">
       <div className="st-wrap">
+        {open ? <>
+          <h2 className="st-h2 st-center" data-reveal><span>همه‌چیز، برای همه، رایگان.</span></h2>
+          <p className="st-p st-center" data-reveal>فعلاً همه‌ی امکانات {name} بدون اشتراک و بدون کارت بانکی باز است.</p>
+          <div className="st-plans">{OPEN.map(([t, items], i) => <div key={t} className="st-plan" data-reveal style={{ transitionDelay: `${i * 70}ms` }}><h3>{t}</h3><ul>{items.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
+          <div className="st-ctas st-center" data-reveal style={{ marginTop: 24 }}><Link className="st-btn dark" href={primary.href}>{primary.fa}</Link></div>
+          <p className="st-center" style={{ marginTop: 18 }}><Link href="/pricing" className="st-link-d">فهرست کامل امکانات <Icon n="left" size={15} /></Link></p>
+        </> : <>
         <h2 className="st-h2 st-center" data-reveal><span>قیمت‌ها</span></h2>
         <p className="st-p st-center" data-reveal>با نسخه‌ی رایگان شروع کنید؛ هر وقت لازم شد ارتقا دهید.{yearly?.discount ? ` خرید سالانه ${f(Math.round(yearly.discount * 100))}٪ تخفیف دارد.` : ""}</p>
         <div className="st-plans">{shown.map((p, i) => <div key={p.id} className={`st-plan ${i === Math.min(2, shown.length - 1) && shown.length > 2 ? "hl" : ""}`} data-reveal style={{ transitionDelay: `${i * 70}ms` }}>
@@ -140,6 +157,7 @@ export default async function Home() {
           <Link className={`st-btn ${p.monthlyToman ? "dark" : "ghost-d"}`} href={u ? "/pricing" : `/register?next=${encodeURIComponent("/pricing")}`}>{p.monthlyToman ? "انتخاب" : "شروع رایگان"}</Link>
         </div>)}</div>
         <p className="st-center" style={{ marginTop: 18 }}><Link href="/pricing" className="st-link-d">مقایسه‌ی کامل اشتراک‌ها <Icon n="left" size={15} /></Link></p>
+        </>}
       </div>
     </section>
 

@@ -12,7 +12,9 @@ export const SETTINGS = {
   referral: { enabled: true, rewardDays: 14, rewardPlan: "basic", firstPaymentOnly: true },
   signup: { open: true, requireInvite: false, smsLogin: true },
   features: Object.fromEntries(Object.keys(FEATURES).map((k) => [k, true])) as Record<Feature, boolean>,
-  billing: { periods: [{ months: 1, fa: "ماهانه", discount: 0 }, { months: 3, fa: "سه‌ماهه", discount: 0.1 }, { months: 12, fa: "سالانه", discount: 0.2 }], vatPct: 0, gatewayOpen: true },
+  billing: { periods: [{ months: 1, fa: "ماهانه", discount: 0 }, { months: 3, fa: "سه‌ماهه", discount: 0.1 }, { months: 12, fa: "سالانه", discount: 0.2 }], vatPct: 0, gatewayOpen: true,
+    // everything open to everyone: no plan limits, nothing on sale. Subscriptions already bought stay as they are.
+    freeForAll: true },
   market: { tseOpen: "08:45", tseClose: "12:40", tseDays: [6, 0, 1, 2, 3], holidays: [] as string[] },
   maintenance: { enabled: false, message: "در حال به‌روزرسانی هستیم؛ تا دقایقی دیگر برمی‌گردیم.", readOnly: true },
   support: { email: "", telegram: "", phone: "", hours: "شنبه تا چهارشنبه، ۹ تا ۱۷", slaHours: 24 },

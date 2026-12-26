@@ -6,26 +6,26 @@ import { db } from "@/lib/server/db";
 import { activeBanners, getSetting } from "@/lib/server/settings";
 import { FEATURE_PATHS, pathOff } from "@/lib/featurePaths";
 import { staffMember } from "@/lib/server/admin";
-import { userPlan } from "@/lib/billing/server";
+import { freeForAll, userPlan } from "@/lib/billing/server";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import Banners from "./Banners";
 import Rail from "./Rail";
-import { NAV, applyNav } from "@/lib/shell/nav";
+import { NAV, applyNav, freeLabel } from "@/lib/shell/nav";
 
 export { NAV };
 /** The app menu as the visitor should see it: defaults, then the admin's changes, then white-label and feature flags
  *  (a page that is switched off stays out whatever the menu settings say). */
 export async function resolvedNav(): Promise<NavGroup[]> {
-  const [features, ov] = await Promise.all([getSetting("features"), getSetting("nav")]);
+  const [features, ov, free] = await Promise.all([getSetting("features"), getSetting("nav"), freeForAll()]);
   const off = Object.entries(features).filter(([, on]) => !on).flatMap(([k]) => FEATURE_PATHS[k] ?? []);
-  return applyNav(NAV, ov).map((g) => ({ ...g, items: g.items.filter((i) => !brand.hidden.some((h) => i.href === h || i.href.startsWith(h + "/")) && !pathOff(i.href.split("?")[0].replace(/\/[A-Z0-9_]+$/, ""), off)) })).filter((g) => g.items.length);
+  return applyNav(NAV, ov).map((g) => ({ ...g, items: g.items.filter((i) => !brand.hidden.some((h) => i.href === h || i.href.startsWith(h + "/")) && !pathOff(i.href.split("?")[0].replace(/\/[A-Z0-9_]+$/, ""), off)).map((i) => (free ? freeLabel(i) : i)) })).filter((g) => g.items.length);
 }
 
 export default async function AppShell({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   await syncInstruments();
-  const [features, maint, banners, pages, isStaff, plan, site, nav, foot] = await Promise.all([
-    getSetting("features"), getSetting("maintenance"), activeBanners(),
+  const [free, features, maint, banners, pages, isStaff, plan, site, nav, foot] = await Promise.all([
+    freeForAll(), getSetting("features"), getSetting("maintenance"), activeBanners(),
     db.query("SELECT slug, title FROM pages WHERE published AND in_footer ORDER BY position, slug").then((r) => r.rows as { slug: string; title: string }[]).catch(() => []),
     user ? staffMember().then((x) => !!x) : false, user ? userPlan(user.id) : null, getSetting("site"), resolvedNav(), getSetting("footer"),
   ]);
@@ -36,7 +36,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     <div className="shell">
       <header className="shell-top">
         <Link href="/market" className="brand" style={{ color: "var(--text)" }}>{brand.logo ? <img src={brand.logo} alt="" width={26} height={26} /> : <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="var(--accent)" /><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}{name}</Link>
-        <ShellClient nav={nav} user={user ? { displayName: user.displayName, staff: isStaff } : null} />
+        <ShellClient free={free} nav={nav} user={user ? { displayName: user.displayName, staff: isStaff } : null} />
       </header>
       <Banners items={[...(maint.enabled ? [{ id: "maintenance", text: maint.message, kind: "warn" as const, dismissible: false }] : []), ...shown]} />
       <main className="shell-main">{children}</main>

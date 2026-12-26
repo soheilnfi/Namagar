@@ -44,7 +44,7 @@ export default function DevelopersPage({ loggedIn, origin }: { loggedIn: boolean
         <div className="grid g2" style={{ alignItems: "start" }}>
           <div className="panel">
             <h3 style={{ marginTop: 0 }}>کلیدهای API</h3>
-            <p className="note" style={{ marginTop: 0 }}>سقف اشتراک شما: {fmtNum(keys.data?.limit ?? 0, p, 0)} کلید، {fmtNum(keys.data?.perMin ?? 0, p, 0)} درخواست در دقیقه برای هر کلید.</p>
+            <p className="note" style={{ marginTop: 0 }}>سقف شما: {fmtNum(keys.data?.limit ?? 0, p, 0)} کلید، {fmtNum(keys.data?.perMin ?? 0, p, 0)} درخواست در دقیقه برای هر کلید.</p>
             {keys.data?.keys.map((k) => (
               <div key={k.id} className="row-line">
                 <span><b>{k.name}</b> <code className="ltr">{k.prefix}…</code><br /><span className="muted" style={{ fontSize: 12 }}>{k.scopes.map((s) => SCOPE_FA[s]).join("، ")}{k.ips.length ? ` · فقط از ${k.ips.join("، ")}` : ""}</span></span>

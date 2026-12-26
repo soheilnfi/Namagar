@@ -21,11 +21,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const a = e.data.edit; const own = (await db.query("SELECT symbol FROM alerts WHERE id=$1 AND user_id=$2", [aid, u.id])).rows[0]; if (!own) return bad("هشدار پیدا نشد", 404);
     const v = await validate(u.id, a); if ("error" in v) return bad(v.error); if (v.symbol !== own.symbol) return bad("نماد هشدار عوض نمی‌شود");
     const chErr = await checkChannels(u.id, a.channels); if (chErr) return bad(chErr, 402);
-    const minCd = (await getSetting("alerts")).minCooldownMin; const cap = (await userPlan(u.id)).limits.alerts;
+    const minCd = (await getSetting("alerts")).minCooldownMin; const { limits, scope } = await userPlan(u.id); const cap = limits.alerts;
     const r = await db.query(`UPDATE alerts SET kind=$3,value=$4,note=$5,repeat=$6,cooldown_sec=$7,expires_at=CASE WHEN $8 THEN expires_at ELSE $9::timestamptz END,channels=$10,params=$11,active=true,last_price=NULL,state='{}'
       WHERE id=$1 AND user_id=$2 AND (active OR (SELECT count(*) FROM alerts WHERE user_id=$2 AND active) < $12) RETURNING id`,
       [aid, u.id, a.kind, a.value, a.note, a.repeat, Math.max(minCd, a.cooldownMin) * 60, e.data.keepExpiry, a.expiresDays ? new Date(Date.now() + a.expiresDays * 864e5) : null, a.channels, JSON.stringify(a.params), cap]);
-    if (!r.rows[0]) return bad(`سقف هشدار فعال در اشتراک شما ${cap} است`, 402);
+    if (!r.rows[0]) return bad(`سقف هشدار فعال ${scope} ${cap} است`, 402);
     return NextResponse.json({ ok: true });
   }
   const p = z.object({ active: z.boolean().optional(), paused: z.boolean().optional(), group: z.string().trim().max(40).nullable().optional(), duplicate: z.boolean().optional(),
@@ -35,7 +35,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const r = await db.query(`INSERT INTO alerts(user_id,symbol,kind,value,note,repeat,cooldown_sec,expires_at,channels,params,group_name,portfolio_id)
       SELECT user_id,symbol,kind,value,note,repeat,cooldown_sec,expires_at,channels,params,group_name,portfolio_id FROM alerts
       WHERE id=$1 AND user_id=$2 AND (SELECT count(*) FROM alerts WHERE user_id=$2 AND active) < $3 RETURNING id`, [aid, u.id, plan.limits.alerts]);
-    if (!r.rows[0]) return bad(`سقف هشدار فعال در اشتراک شما ${plan.limits.alerts} است`, 402);
+    if (!r.rows[0]) return bad(`سقف هشدار فعال ${plan.scope} ${plan.limits.alerts} است`, 402);
     return NextResponse.json({ id: Number(r.rows[0].id) });
   }
   if (p.data.paused != null) await db.query("UPDATE alerts SET paused=$3 WHERE id=$1 AND user_id=$2", [aid, u.id, p.data.paused]);
@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (p.data.active) {
     const plan = await userPlan(u.id);
     const r = await db.query(`UPDATE alerts SET active=true, last_price=NULL, state='{}' WHERE id=$1 AND user_id=$2 AND (SELECT count(*) FROM alerts WHERE user_id=$2 AND active) < $3 RETURNING id`, [aid, u.id, plan.limits.alerts]);
-    if (!r.rows[0]) return bad(`سقف هشدار فعال در اشتراک شما ${plan.limits.alerts} است`, 402);
+    if (!r.rows[0]) return bad(`سقف هشدار فعال ${plan.scope} ${plan.limits.alerts} است`, 402);
   } else await db.query("UPDATE alerts SET active=false WHERE id=$1 AND user_id=$2", [aid, u.id]);
   return NextResponse.json({ ok: true });
 }

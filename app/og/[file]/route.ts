@@ -4,14 +4,15 @@ import { brand } from "@/lib/brand";
 import { coverPng } from "@/lib/learn/cover";
 import { findInstrument, MARKET_FA } from "@/lib/market/instruments";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
-import { pageByOgKey } from "@/lib/seo/pages";
+import { getSetting } from "@/lib/server/settings";
+import { FREE_PRICING, pageByOgKey } from "@/lib/seo/pages";
 
 const MOTIF_OF: Record<string, string> = { crypto: "crypto", gold: "gold", metal: "gold", commodity: "gold", fx: "currency", stock: "bourse" };
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ file: string }> }) {
   const file = decodeURIComponent((await params).file); if (!file.endsWith(".png")) return new NextResponse("not found", { status: 404 });
   const key = file.slice(0, -4); let art: { title: string; category: string; chip: string } | null = null;
-  const page = pageByOgKey(key);
+  const page = key === "pricing" && (await getSetting("billing")).freeForAll ? FREE_PRICING : pageByOgKey(key);
   if (page) art = { title: page.title, category: key.startsWith("tools-") ? "indicators" : "technical", chip: brand.name };
   else if (key.startsWith("symbol-")) {
     await syncInstruments(); const i = findInstrument(key.slice(7));

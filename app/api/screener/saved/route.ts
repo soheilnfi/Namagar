@@ -21,10 +21,10 @@ export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("برای ذخیره وارد شوید", 401);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
   try { prepare(p.data.definition); } catch (e) { return bad((e as Error).message); }
-  const { limits } = await userPlan(u.id);
+  const { limits, scope } = await userPlan(u.id);
   const r = await db.query(`INSERT INTO saved_screeners(user_id,name,definition) SELECT $1,$2,$3 WHERE (SELECT count(*) FROM saved_screeners WHERE user_id=$1) < $4 RETURNING id`,
     [u.id, clean(p.data.name), JSON.stringify(p.data.definition), limits.screenerSaved]);
-  if (!r.rows[0]) return bad(`سقف فیلتر ذخیره‌شده در اشتراک شما ${limits.screenerSaved} است`, 402);
+  if (!r.rows[0]) return bad(`سقف فیلتر ذخیره‌شده ${scope} ${limits.screenerSaved} است`, 402);
   return NextResponse.json({ id: r.rows[0].id });
 }
 /** Edit: definition, name, sharing (private / link / public), description, category. */

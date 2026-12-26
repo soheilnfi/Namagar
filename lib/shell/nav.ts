@@ -38,6 +38,10 @@ export function applyNav(defaults: NavGroup[], ov: Partial<NavOverride> | null |
 }
 
 export type SiteMenu = { fa: string; cols: { title?: string; items: { href: string; fa: string; sub?: string }[] }[] }[];
+/** While everything is free, the subscription link says so (a name the admin has given it stays). */
+export function freeLabel<T extends { href: string; fa: string; sub?: string }>(i: T): T {
+  return i.href === "/pricing" && i.fa === "اشتراک" ? { ...i, fa: "همه‌چیز رایگان", sub: "فهرست امکانات باز" } : i.href === "/partners" && i.sub === "دعوت دوستان، اشتراک هدیه" ? { ...i, sub: "دعوت دوستان" } : i;
+}
 /** The website's mega menu with the same overrides: a menu can be renamed, hidden or moved, a link renamed, hidden or
  *  moved inside its column. Own links are not offered here. */
 export function applySiteMenu(defaults: SiteMenu, ov: Partial<NavOverride> | null | undefined): SiteMenu {

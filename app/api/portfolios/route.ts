@@ -14,9 +14,9 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
   const p = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(await req.json().catch(() => null)); if (!p.success) return bad("نام لازم است");
-  const { limits } = await userPlan(u.id);
+  const { limits, scope } = await userPlan(u.id);
   const id = await createPortfolio(u.id, p.data.name, limits.portfolios);
-  return id ? NextResponse.json({ id }) : bad(`سقف پرتفوی در اشتراک شما ${limits.portfolios} است`, 402);
+  return id ? NextResponse.json({ id }) : bad(`سقف پرتفوی ${scope} ${limits.portfolios} است`, 402);
 }
 /** Deleting a portfolio needs the password again (spec §11). */
 export async function DELETE(req: NextRequest) {

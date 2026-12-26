@@ -16,8 +16,8 @@ export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("برای ذخیره وارد شوید", 401);
   if (limited(`script:${u.id}`, 60, 60_000)) return bad("درخواست زیاد است", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
-  const { limits } = await userPlan(u.id);
+  const { limits, scope } = await userPlan(u.id);
   const r = await saveScript(u.id, { name: p.data.name, code: p.data.code }, limits.scripts, p.data.id);
-  if (!r) return bad(p.data.id ? "اسکریپت پیدا نشد" : `سقف اسکریپت در اشتراک شما ${limits.scripts} است`, p.data.id ? 404 : 402);
+  if (!r) return bad(p.data.id ? "اسکریپت پیدا نشد" : `سقف اسکریپت ${scope} ${limits.scripts} است`, p.data.id ? 404 : 402);
   return NextResponse.json(r);
 }

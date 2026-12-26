@@ -34,8 +34,8 @@ export async function validate(userId: number, a: z.infer<typeof Body>): Promise
   if (a.kind === "screener") {
     if (!a.params.screenerId || !(await db.query("SELECT 1 FROM saved_screeners WHERE id=$1 AND user_id=$2", [a.params.screenerId, userId])).rowCount) return { error: "فیلتر ذخیره‌شده را انتخاب کنید" };
     const n = (await db.query("SELECT count(*)::int n FROM alerts WHERE user_id=$1 AND kind='screener' AND active", [userId])).rows[0].n;
-    const cap = liveScreenerCap((await userPlan(userId)).limits);
-    if (n >= cap) return { error: `حداکثر ${cap} هشدار فیلتر فعال در اشتراک شما` };
+    const { limits, scope } = await userPlan(userId); const cap = liveScreenerCap(limits);
+    if (n >= cap) return { error: `حداکثر ${cap} هشدار فیلتر فعال ${scope}` };
     return { symbol: "SCREENER" };
   }
   let symbol: string;

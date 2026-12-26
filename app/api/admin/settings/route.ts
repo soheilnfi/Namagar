@@ -18,7 +18,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
   features: z.object(Object.fromEntries(Object.keys(FEATURES).map((k) => [k, z.boolean()]))),
   signup: z.object({ open: z.boolean(), requireInvite: z.boolean(), smsLogin: z.boolean() }),
   referral: z.object({ enabled: z.boolean(), rewardDays: z.number().int().min(0).max(365), rewardPlan: z.string().max(30), firstPaymentOnly: z.boolean() }),
-  billing: z.object({ periods: z.array(z.object({ months: z.number().int().min(1).max(36), fa: z.string().max(30), discount: z.number().min(0).max(0.9) })).min(1).max(8), vatPct: z.number().min(0).max(30), gatewayOpen: z.boolean() }),
+  billing: z.object({ periods: z.array(z.object({ months: z.number().int().min(1).max(36), fa: z.string().max(30), discount: z.number().min(0).max(0.9) })).min(1).max(8), vatPct: z.number().min(0).max(30), gatewayOpen: z.boolean(), freeForAll: z.boolean() }),
   market: z.object({ tseOpen: hhmm, tseClose: hhmm, tseDays: z.array(z.number().int().min(0).max(6)).max(7), holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(400) }),
   maintenance: z.object({ enabled: z.boolean(), message: z.string().max(300), readOnly: z.boolean() }),
   support: z.object({ email: z.union([z.literal(""), z.string().email()]), telegram: z.string().max(60), phone: z.string().max(30), hours: z.string().max(100), slaHours: z.number().int().min(1).max(240) }),

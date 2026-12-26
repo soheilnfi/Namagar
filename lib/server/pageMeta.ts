@@ -2,7 +2,7 @@
 // metadataBase (PUBLIC_URL) makes it absolute.
 import type { Metadata } from "next";
 import { brand } from "@/lib/brand";
-import { ogKey, PAGES, type PagePath } from "@/lib/seo/pages";
+import { FREE_PRICING, ogKey, PAGES, type PagePath } from "@/lib/seo/pages";
 import { getSetting } from "./settings";
 
 export async function metaFor(path: string, title: string, description: string, image: string): Promise<Metadata> {
@@ -17,7 +17,7 @@ export async function metaFor(path: string, title: string, description: string, 
 }
 /** Metadata of a page listed in lib/seo/pages. The home page keeps the title and description set in the panel. */
 export async function pageMeta(path: PagePath): Promise<Metadata> {
-  const p = PAGES[path]; const image = `/og/${ogKey(path)}.png`;
+  const p = path === "/pricing" && (await getSetting("billing")).freeForAll ? FREE_PRICING : PAGES[path]; const image = `/og/${ogKey(path)}.png`;
   if (path !== "/") return metaFor(path, `${p.title} | ${brand.name}`, p.description, image);
   const [seo, site] = await Promise.all([getSetting("seo"), getSetting("site")]);
   return metaFor("/", seo.title.trim() || `${site.name || brand.name} — ${site.tagline || brand.tagline}`, seo.description.trim() || p.description, image);

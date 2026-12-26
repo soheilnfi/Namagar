@@ -1,6 +1,7 @@
 // User side of support: FAQ, own tickets, new ticket, reply, close, rate.
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { publicFaqs } from "@/lib/server/faqs";
 import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
 import { bad, limited, sameOrigin } from "@/lib/server/http";
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     const t = await thread(id, false); if (!t || t.ticket.user_id !== u.id) return bad("پیدا نشد", 404);
     const { email: _e, assignee: _a, assigned_to: _x, ...ticket } = t.ticket; return NextResponse.json({ ...t, ticket });
   }
-  const faq = (await db.query("SELECT id, category, q, a FROM faqs WHERE published ORDER BY category, position, id")).rows.map((r) => ({ ...r, id: Number(r.id) }));
+  const faq = await publicFaqs();
   const tickets = u ? (await db.query("SELECT id, subject, category, status, rating, created_at, updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 50", [u.id])).rows.map((r) => ({ ...r, id: Number(r.id) })) : [];
   const sup = await getSetting("support");
   return NextResponse.json({ faq, tickets, categories: CATEGORIES, status: STATUS_FA, contact: sup, signedIn: !!u });

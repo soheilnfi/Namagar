@@ -23,7 +23,7 @@ export async function GET() {
   const over = alertsOverPlan(r.rows.filter((a) => a.active && !a.paused).map((a) => ({ id: a.id, user_id: u.id, kind: a.kind })), new Map([[u.id, plan]]));
   for (const a of r.rows) a.overPlan = over.has(a.id);
   const ch = await userChannels(u.id);
-  return NextResponse.json({ alerts: r.rows, limit: plan.limits.alerts, plan: plan.id, push: plan.limits.pushAlerts, groups: GROUPS, kindFa: KIND_FA,
+  return NextResponse.json({ alerts: r.rows, limit: plan.limits.alerts, plan: plan.id, open: plan.open, push: plan.limits.pushAlerts, groups: GROUPS, kindFa: KIND_FA,
     channels: { ready: ch.ready, configured: ch.configured, fa: CHANNEL_FA, links: ch.links, emailVerified: ch.emailVerified, phone: !!ch.phone }, prefs: ch.prefs });
 }
 
@@ -40,6 +40,6 @@ export async function POST(req: NextRequest) {
      SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12 WHERE (SELECT count(*) FROM alerts WHERE user_id=$1 AND active) < $13 RETURNING id`,
     [u.id, v.symbol, a.kind, a.value, a.note, a.repeat, Math.max(minCd, a.cooldownMin) * 60, a.expiresDays ? new Date(Date.now() + a.expiresDays * 864e5) : null, a.channels,
       JSON.stringify(a.params), a.group || null, a.portfolioId ?? null, plan.limits.alerts]);
-  if (!r.rows[0]) return bad(`سقف هشدار فعال در اشتراک شما ${plan.limits.alerts} است`, 402);
+  if (!r.rows[0]) return bad(`سقف هشدار فعال ${plan.scope} ${plan.limits.alerts} است`, 402);
   return NextResponse.json({ id: Number(r.rows[0].id) });
 }

@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
   if (!b.code) return bad("کد اسکریپت خالی است");
   if (!tfAvailable(inst, b.tf as never)) return bad("این تایم‌فریم برای این نماد نیست");
   try { compile(b.code!); } catch (e) { if (e instanceof ScriptError) return bad(`${e.where}: ${e.message}`); throw e; }
-  const { limits } = await userPlan(u.id);
-  if (b.bars > limits.backtestBars) return bad(`اشتراک شما بک‌تست تا ${limits.backtestBars.toLocaleString("fa-IR")} کندل دارد`, 402);
+  const { limits, scope } = await userPlan(u.id);
+  if (b.bars > limits.backtestBars) return bad(`سقف بک‌تست ${scope} ${limits.backtestBars.toLocaleString("fa-IR")} کندل است`, 402);
   if ((b.mode === "optimize" || b.mode === "walkforward") && !limits.optimizeCombos) return bad("بهینه‌سازی در اشتراک پایه و بالاتر است", 402);
   if (b.mode === "walkforward" && !limits.walkForward) return bad("آزمون پیش‌رونده در اشتراک حرفه‌ای و بالاتر است", 402);
   if (b.mode === "portfolio") {
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   const q = await db.query(
     `SELECT count(*) FILTER (WHERE status IN ('queued','running'))::int AS pending, count(*) FILTER (WHERE created_at > now() - interval '1 day')::int AS today FROM backtest_jobs WHERE user_id=$1`, [u.id]);
   if (q.rows[0].pending >= 2) return bad("دو بک‌تست در صف دارید؛ صبر کنید تا تمام شوند", 429);
-  if (q.rows[0].today >= limits.backtestsPerDay) return bad(`سقف روزانه‌ی بک‌تست در اشتراک شما ${limits.backtestsPerDay} است`, 402);
+  if (q.rows[0].today >= limits.backtestsPerDay) return bad(`سقف روزانه‌ی بک‌تست ${scope} ${limits.backtestsPerDay} است`, 402);
   const id = randomUUID();
   const payload = { ...b, symbol: inst.symbol, market, limits: { maxCombos: limits.optimizeCombos, maxSteps: LIMITS.steps } };
   await db.query("INSERT INTO backtest_jobs(id,user_id,payload) VALUES($1,$2,$3)", [id, u.id, seal(payload, `bt:${id}`)]);

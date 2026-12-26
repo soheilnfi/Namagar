@@ -25,11 +25,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   else if (p.data.scriptId) code = (await getScript(u.id, p.data.scriptId))?.code ?? null;
   if (!code) return bad("اسکریپت پیدا نشد", 404);
   try { if (!compile(code).isStrategy) return bad("این اسکریپت سیگنال معامله (buy/sell/exit) ندارد"); } catch { return bad("اسکریپت خطا دارد"); }
-  const { limits } = await userPlan(u.id);
+  const { limits, scope } = await userPlan(u.id);
   const r = await db.query(`INSERT INTO paper_bots(account_id,script_id,listing_id,symbol,tf,size,inputs) SELECT $1,$2,$9,$3,$4,$5,$6
     WHERE (SELECT count(*) FROM paper_bots b JOIN paper_accounts a ON a.id=b.account_id WHERE a.user_id=$7 AND b.active) < $8 RETURNING id`,
     [id, p.data.listingId ? null : p.data.scriptId, inst.symbol, p.data.tf, p.data.size, JSON.stringify(p.data.inputs), u.id, limits.bots, p.data.listingId ?? null]);
-  if (!r.rows[0]) return bad(limits.bots ? `سقف ربات فعال در اشتراک شما ${limits.bots} است` : "ربات معامله‌ی کاغذی در اشتراک پایه و بالاتر است", 402);
+  if (!r.rows[0]) return bad(limits.bots ? `سقف ربات فعال ${scope} ${limits.bots} است` : "ربات معامله‌ی کاغذی در اشتراک پایه و بالاتر است", 402);
   return NextResponse.json({ id: Number(r.rows[0].id) });
 }
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -38,9 +38,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const b = z.object({ bot: z.number().int(), active: z.boolean() }).safeParse(await req.json().catch(() => null)); if (!b.success) return bad("ورودی نامعتبر");
   if (!(await own(id, u.id))) return bad("پیدا نشد", 404);
   if (b.data.active) {
-    const { limits } = await userPlan(u.id);
+    const { limits, scope } = await userPlan(u.id);
     const n = (await db.query("SELECT count(*)::int AS n FROM paper_bots b JOIN paper_accounts a ON a.id=b.account_id WHERE a.user_id=$1 AND b.active", [u.id])).rows[0].n;
-    if (n >= limits.bots) return bad(`سقف ربات فعال در اشتراک شما ${limits.bots} است`, 402);
+    if (n >= limits.bots) return bad(`سقف ربات فعال ${scope} ${limits.bots} است`, 402);
   }
   await db.query("UPDATE paper_bots SET active=$3 WHERE id=$1 AND account_id=$2", [b.data.bot, id, b.data.active]); return NextResponse.json({ ok: true });
 }

@@ -47,9 +47,9 @@ export async function POST(req: NextRequest, p: P) {
   const fresh = await db.query("INSERT INTO listing_access(user_id,listing_id,kind) VALUES($1,$2,'free') ON CONFLICT DO NOTHING RETURNING 1", [m.id, id]);
   if (fresh.rowCount) { await db.query("UPDATE listings SET installs=installs+1 WHERE id=$1", [id]); if (l.userId !== m.id) await notify(l.userId, `${m.displayName} اسکریپت «${l.name}» را نصب کرد`, `/market-scripts/${id}`); }
   if (l.mode === "open") { // open code: a private, editable copy in "my scripts"
-    const { limits } = await userPlan(m.id);
+    const { limits, scope } = await userPlan(m.id);
     const s = await saveScript(m.id, { name: `${l.name} (${l.author.handle ?? "بازارچه"})`, code: l.code() }, limits.scripts);
-    if (!s) return bad(`سقف اسکریپت در اشتراک شما ${limits.scripts} است`, 402);
+    if (!s) return bad(`سقف اسکریپت ${scope} ${limits.scripts} است`, 402);
     return NextResponse.json({ scriptId: s.id });
   }
   return NextResponse.json({ ok: true });

@@ -22,9 +22,9 @@ export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
   if (limited(`keys:${u.id}`, 10, 3600_000)) return bad("ساخت کلید زیاد است؛ بعداً امتحان کنید", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
-  const { limits } = await userPlan(u.id);
+  const { limits, scope } = await userPlan(u.id);
   const k = await createKey(u.id, p.data.name, [...new Set(p.data.scopes)], p.data.ips, limits.apiKeys);
-  return k ? NextResponse.json(k) : bad(`سقف کلید API در اشتراک شما ${limits.apiKeys} است`, 402);
+  return k ? NextResponse.json(k) : bad(`سقف کلید API ${scope} ${limits.apiKeys} است`, 402);
 }
 export async function DELETE(req: NextRequest) {
   if (!sameOrigin(req)) return bad("forbidden", 403);
