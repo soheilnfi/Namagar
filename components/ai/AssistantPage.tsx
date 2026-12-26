@@ -44,7 +44,7 @@ export default function AssistantPage({ loggedIn }: { loggedIn: boolean }) {
                 <div className="bubble me">{t.q}</div>
                 <div className="bubble">
                   {!t.a && !t.err && <span className="muted">در حال فکر کردن…</span>}
-                  {t.err && <span className="down">{t.err}</span>}
+                  {t.err && <span className="down">{t.err} {t.err.includes("ایمیلتان") && <a href="/verify?next=/assistant">تأیید ایمیل</a>}</span>}
                   {t.a && <>
                     {t.a.advice && <div className="warn-box" style={{ marginBottom: 8 }}>نماگر توصیه‌ی خرید و فروش نمی‌دهد. آنچه می‌آید فقط داده و تحلیل است و تصمیم با شماست.</div>}
                     <div style={{ whiteSpace: "pre-wrap" }}>{t.a.code ? t.a.text.replace(/```[\s\S]*?```/, "").trim() : t.a.text}</div>

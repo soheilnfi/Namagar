@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
 import { bad, sameOrigin, limited } from "@/lib/server/http";
+import { needsProof, PROOF_FIRST } from "@/lib/server/proof";
 import { userPlan } from "@/lib/billing/server";
 import { createKey, SCOPES } from "@/lib/server/apikeys";
 
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
   const u = await currentUser(); if (!u) return bad("unauthorized", 401);
   if (limited(`keys:${u.id}`, 10, 3600_000)) return bad("ساخت کلید زیاد است؛ بعداً امتحان کنید", 429);
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad("ورودی نامعتبر");
+  if (await needsProof(u.id)) return bad(PROOF_FIRST, 403);
   const { limits, scope } = await userPlan(u.id);
   const k = await createKey(u.id, p.data.name, [...new Set(p.data.scopes)], p.data.ips, limits.apiKeys);
   return k ? NextResponse.json(k) : bad(`سقف کلید API ${scope} ${limits.apiKeys} است`, 402);

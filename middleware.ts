@@ -15,7 +15,7 @@ async function load() {
   await loading;
 }
 // Always reachable, even in maintenance: sign-in, the admin panel and its APIs, status, flags.
-const ALWAYS = ["/api/flags", "/api/auth", "/api/admin", "/admin", "/login", "/status", "/api/health"];
+const ALWAYS = ["/api/flags", "/api/auth", "/api/admin", "/admin", "/login", "/forgot", "/reset", "/status", "/api/health"];
 export async function middleware(req: NextRequest) {
   const p = req.nextUrl.pathname;
   if (hidden.some((h) => p === h || p.startsWith(h + "/") || p.startsWith("/api" + h))) return p.startsWith("/api") ? NextResponse.json({ error: "not available" }, { status: 404 }) : NextResponse.redirect(new URL("/", req.url));

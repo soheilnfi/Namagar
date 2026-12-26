@@ -6,6 +6,7 @@ import { db } from "@/lib/server/db";
 import { activeBanners, getSetting } from "@/lib/server/settings";
 import { FEATURE_PATHS, pathOff } from "@/lib/featurePaths";
 import { staffMember } from "@/lib/server/admin";
+import { needsProof } from "@/lib/server/proof";
 import { freeForAll, userPlan } from "@/lib/billing/server";
 import { syncInstruments } from "@/lib/market/instrumentsServer";
 import Banners from "./Banners";
@@ -24,8 +25,8 @@ export async function resolvedNav(): Promise<NavGroup[]> {
 export default async function AppShell({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   await syncInstruments();
-  const [free, features, maint, banners, pages, isStaff, plan, site, nav, foot] = await Promise.all([
-    freeForAll(), getSetting("features"), getSetting("maintenance"), activeBanners(),
+  const [unproven, free, features, maint, banners, pages, isStaff, plan, site, nav, foot] = await Promise.all([
+    user ? needsProof(user.id).catch(() => false) : false, freeForAll(), getSetting("features"), getSetting("maintenance"), activeBanners(),
     db.query("SELECT slug, title FROM pages WHERE published AND in_footer ORDER BY position, slug").then((r) => r.rows as { slug: string; title: string }[]).catch(() => []),
     user ? staffMember().then((x) => !!x) : false, user ? userPlan(user.id) : null, getSetting("site"), resolvedNav(), getSetting("footer"),
   ]);
@@ -38,7 +39,8 @@ export default async function AppShell({ children }: { children: React.ReactNode
         <Link href="/market" className="brand" style={{ color: "var(--text)" }}>{brand.logo ? <img src={brand.logo} alt="" width={26} height={26} /> : <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="8" fill="var(--accent)" /><path d="M7 22l6-7 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}{name}</Link>
         <ShellClient free={free} nav={nav} user={user ? { displayName: user.displayName, staff: isStaff } : null} />
       </header>
-      <Banners items={[...(maint.enabled ? [{ id: "maintenance", text: maint.message, kind: "warn" as const, dismissible: false }] : []), ...shown]} />
+      <Banners items={[...(maint.enabled ? [{ id: "maintenance", text: maint.message, kind: "warn" as const, dismissible: false }] : []),
+        ...(unproven ? [{ id: `verify-${user!.id}`, text: "ایمیلتان هنوز تأیید نشده است؛ برای استفاده از دستیار، کلید API و پیامک تأییدش کنید.", link: "/verify", kind: "info" as const, dismissible: true }] : []), ...shown]} />
       <main className="shell-main">{children}</main>
       <Rail nav={nav} user={!!user} />
       <footer className="shell-foot">

@@ -45,6 +45,7 @@ export default function Settings() {
       <div className="adm-form">
         <Switch on={!!s.signup.open} onChange={(v) => set("signup", "open", v)} label="ثبت‌نام باز است" />
         <Switch on={!!s.signup.smsLogin} onChange={(v) => set("signup", "smsLogin", v)} label="ورود با پیامک" />
+        <Switch on={!!s.signup.verifyEmail} onChange={(v) => set("signup", "verifyEmail", v)} label="دستیار، کلید API و پیامک فقط پس از تأیید ایمیل" />
       </div>
     </Section>
     <Section title="معرفی دوستان" actions={<Save k="referral" />}>

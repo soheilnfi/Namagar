@@ -4,6 +4,7 @@ import { db } from "@/lib/server/db";
 import { currentUser } from "@/lib/server/auth";
 import { bad, sameOrigin, limited } from "@/lib/server/http";
 import { userPlan } from "@/lib/billing/server";
+import { needsProof, PROOF_FIRST } from "@/lib/server/proof";
 import { aiEnabled } from "@/lib/ai/provider";
 import { answer, anonymize } from "@/lib/ai/assistant";
 import { LIMITS } from "@/lib/script/lang";
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
   if ((b.mode === "ask" || b.mode === "script") && !b.text.trim()) return bad("پرسش خالی است");
   if (b.mode === "explain" && !b.code?.trim()) return bad("کدی برای توضیح نیست");
   if (b.mode === "codal" && !b.symbol?.trim()) return bad("نماد را بنویسید");
+  if (await needsProof(u.id)) return bad(PROOF_FIRST, 403);
   const { limits, scope } = await userPlan(u.id);
   // reserve one request of today's quota before calling the model (cost is per call)
   const q = await db.query(`INSERT INTO ai_usage(user_id,day,requests) VALUES($1,current_date,1)

@@ -23,7 +23,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     const j = await r.json().catch(() => ({})); setBusy(false);
     if (j.need2fa) { setNeed2fa(true); return setErr(null); }
     if (!r.ok) return setErr(j.error || "خطا؛ دوباره امتحان کنید");
-    router.push(next); router.refresh();
+    router.push(j.verify ? `/verify?next=${encodeURIComponent(next)}` : next); router.refresh();
   }
   return (
     <div className="auth">
@@ -42,8 +42,9 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           {smsSent && <p className="muted" style={{ fontSize: 12 }}>اگر این شماره به حسابی وصل باشد، کد تا چند ثانیه‌ی دیگر می‌رسد.</p>}
           {need2fa && <label className="field">کد ورود دومرحله‌ای (یا کد پشتیبان)<input name="code2" required maxLength={16} dir="ltr" autoFocus /></label>}
         </>}
-        {err && <div className="err">{err}</div>}
+        {err && <div className="err" role="alert">{err} {err.includes("بازیابی کنید") && <a href="/forgot">بازیابی رمز</a>}</div>}
         <button className="primary" disabled={busy}>{busy ? "…" : mode === "login" ? (via === "sms" && !smsSent ? "ارسال کد" : "ورود") : "ساخت حساب"}</button>
+        {mode === "login" && <p style={{ fontSize: 13, textAlign: "center", margin: "14px 0 0" }}><a href="/forgot">رمز را فراموش کرده‌اید؟</a></p>}
         <p style={{ fontSize: 13, textAlign: "center", marginTop: 16 }}>
           {mode === "login" ? <>حساب ندارید؟ <a href={`/register?next=${encodeURIComponent(next)}`}>بسازید</a></> : <>حساب دارید؟ <a href={`/login?next=${encodeURIComponent(next)}`}>وارد شوید</a></>}
         </p>

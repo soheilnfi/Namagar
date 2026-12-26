@@ -4,9 +4,10 @@ import { db } from "@/lib/server/db";
 import { currentUser, currentTokenHash, destroySession, hashPassword, logEvent, verifyPassword } from "@/lib/server/auth";
 import { check, enabled } from "@/lib/server/totp";
 import { secondFactor, securityNotice, stepUp } from "@/lib/server/stepUp";
-import { configured } from "@/lib/server/channels";
+import { configured, startVerify } from "@/lib/server/channels";
 import { nameError } from "@/lib/social/moderation";
-import { bad, ip, limited, sameOrigin } from "@/lib/server/http";
+import { bad, ip, limited, sameOrigin, take } from "@/lib/server/http";
+import { needsProof, PROOF_FIRST } from "@/lib/server/proof";
 import { backupLeft, checkOtp, deleteAccount, issueOtp, newBackupCodes, normPhone, refCode, smsAvailable } from "@/lib/server/account";
 import { TradeCallError, tradeCall, tradeConfigured } from "@/lib/trade/client";
 import { userPlan } from "@/lib/billing/server";
@@ -41,6 +42,7 @@ export async function GET() {
 
 const A = z.discriminatedUnion("act", [
   z.object({ act: z.literal("password"), current: z.string().max(200), next: z.string().min(8).max(200), removePhone: z.boolean().optional() }),
+  z.object({ act: z.literal("emailChange"), email: z.string().trim().email().max(200), password: z.string().max(200), code2: z.string().max(16).optional() }),
   z.object({ act: z.literal("name"), displayName: z.string().trim().min(2).max(60) }),
   z.object({ act: z.literal("revoke"), id: z.number().int() }),
   z.object({ act: z.literal("revokeOthers") }),
@@ -75,6 +77,24 @@ export async function POST(req: NextRequest) {
       }
       await logEvent(u.id, "password-changed", at); return NextResponse.json({ ok: true });
     }
+    case "emailChange": { // a mistyped address at sign-up; one that has been proved stays
+      if ((await db.query("SELECT 1 FROM users WHERE id=$1 AND email_verified_at IS NOT NULL", [u.id])).rowCount) return bad("ایمیل تأییدشده را نمی‌شود عوض کرد؛ به پشتیبانی پیام بدهید", 409);
+      const no = await stepUp(u.id, d.password, d.code2); if (no) return bad(no, 401);
+      const email = d.email.toLowerCase();
+      if (!take(`mailv:${u.id}`, 5, 3600_000)) return bad("درخواست زیاد؛ بعداً امتحان کنید", 429);
+      const c = await db.connect();
+      try {
+        await c.query("BEGIN");
+        const r = await c.query("UPDATE users SET email=$2 WHERE id=$1 AND email_verified_at IS NULL AND NOT EXISTS (SELECT 1 FROM users WHERE email=$2 AND id<>$1)", [u.id, email]);
+        if (!r.rowCount) { await c.query("ROLLBACK"); return bad("این ایمیل قبلاً ثبت شده است", 409); }
+        // nothing mailed to the old address may still open this account
+        await c.query("DELETE FROM password_resets WHERE user_id=$1", [u.id]); await c.query("DELETE FROM channel_codes WHERE user_id=$1 AND channel='email'", [u.id]);
+        await c.query("UPDATE org_members SET email=$2 WHERE user_id=$1", [u.id, email]);
+        await c.query("COMMIT");
+      } catch (e) { await c.query("ROLLBACK"); if ((e as { code?: string }).code === "23505") return bad("این ایمیل قبلاً ثبت شده است", 409); throw e; } finally { c.release(); }
+      await logEvent(u.id, "email-changed", at);
+      return NextResponse.json({ sent: await startVerify(u.id, "email", { email }) });
+    }
     case "name": {
       const verified = (await db.query("SELECT verified FROM users WHERE id=$1", [u.id])).rows[0].verified;
       const ne = nameError(d.displayName, verified); if (ne) return bad(ne, 422);
@@ -90,6 +110,7 @@ export async function POST(req: NextRequest) {
     case "phoneStart": {
       const ph = normPhone(d.phone); if (!ph) return bad("شماره‌ی موبایل معتبر نیست");
       if (limited(`smsv:${u.id}`, 5, 3600_000)) return bad("تعداد درخواست زیاد است", 429);
+      if (await needsProof(u.id)) return bad(PROOF_FIRST, 403);
       const no = await stepUp(u.id, d.password, d.code2); if (no) return bad(no, 401);
       const taken = (await db.query("SELECT 1 FROM users WHERE phone=$1 AND id<>$2", [ph, u.id])).rowCount; if (taken) return bad("این شماره برای حساب دیگری ثبت شده است", 409);
       const e = await issueOtp(ph, "verify", u.id); if (e) return bad(e, 429); return NextResponse.json({ sent: true });

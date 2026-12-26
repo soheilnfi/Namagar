@@ -12,7 +12,7 @@ type Data = {
   invites: { id: number; name: string }[];
 };
 const EV_FA: Record<string, string> = {
-  login: "ورود", "login-failed": "رمز اشتباه", "2fa-failed": "کد دومرحله‌ای اشتباه", "backup-code-used": "ورود با کد پشتیبان", "password-changed": "تغییر رمز",
+  login: "ورود", "login-failed": "رمز اشتباه", "2fa-failed": "کد دومرحله‌ای اشتباه", "backup-code-used": "ورود با کد پشتیبان", "password-changed": "تغییر رمز", "password-reset": "بازیابی رمز", "reset-asked": "درخواست بازیابی رمز", "email-changed": "تغییر ایمیل", "email-verified": "تأیید ایمیل",
   "session-revoked": "بستن یک نشست", "sessions-revoked": "بستن نشست‌های دیگر", "totp-enabled": "فعال‌سازی ورود دومرحله‌ای", "totp-disabled": "غیرفعال‌سازی ورود دومرحله‌ای",
   "backup-codes-new": "کدهای پشتیبان تازه", "phone-verified": "تأیید موبایل", "phone-removed": "حذف موبایل", "data-export": "دریافت خروجی داده‌ها", "org-joined": "پیوستن به سازمان",
 };
@@ -63,7 +63,7 @@ export default function AccountPage() {
             <td>{!s.current && <button className="btn sm" onClick={() => act({ act: "revoke", id: s.id }, "نشست بسته شد")}>خروج</button>}</td></tr>)}
         </tbody></table>
         <details style={{ marginTop: 10 }}><summary className="muted">گزارش امنیتی (۳۰ رویداد آخر)</summary>
-          <table className="tbl"><tbody>{d.events.map((e, k) => <tr key={k}><td className={/failed/.test(e.kind) ? "neg" : ""}>{EV_FA[e.kind] ?? e.kind}{e.detail && e.kind === "login" ? ` (${e.detail === "sms" ? "پیامک" : "رمز"})` : ""}</td><td dir="ltr">{e.ip ?? ""}</td><td>{when(e.created_at)}</td></tr>)}</tbody></table>
+          <table className="tbl"><tbody>{d.events.map((e, k) => <tr key={k}><td className={/failed/.test(e.kind) ? "neg" : ""}>{EV_FA[e.kind] ?? e.kind}{e.detail && e.kind === "login" ? ` (${e.detail === "sms" ? "پیامک" : e.detail === "reset" ? "بازیابی رمز" : "رمز"})` : ""}</td><td dir="ltr">{e.ip ?? ""}</td><td>{when(e.created_at)}</td></tr>)}</tbody></table>
         </details>
       </section>
 
@@ -115,7 +115,8 @@ function Email({ d, flash, reload }: { d: Data; flash: (ok: boolean, t: string) 
       <div className="kv"><span>ایمیل</span><b dir="ltr">{d.email}</b>
         {d.emailVerified ? <span className="chip">تأییدشده</span>
           : !d.emailAvailable ? <span className="muted">تأیید ایمیل هنوز راه‌اندازی نشده</span>
-          : !sent && <button className="btn sm" onClick={async () => { if (await post({ act: "emailStart" })) { setSent(true); flash(true, "کد به ایمیل شما فرستاده شد"); } }}>تأیید ایمیل</button>}</div>
+          : !sent && <button className="btn sm" onClick={async () => { if (await post({ act: "emailStart" })) { setSent(true); flash(true, "کد به ایمیل شما فرستاده شد"); } }}>تأیید ایمیل</button>}
+        {!d.emailVerified && d.emailAvailable && <a className="btn sm" href="/verify?next=/account">ایمیل اشتباه است</a>}</div>
       {sent && !d.emailVerified && <form className="kv" onSubmit={async (e) => { e.preventDefault(); if (await post({ act: "confirm", channel: "email", code })) { flash(true, "ایمیل تأیید شد"); setSent(false); setCode(""); reload(); } }}>
         <span>کد ایمیل</span><input value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" inputMode="numeric" maxLength={6} required style={{ width: 110 }} /><button className="btn sm primary">تأیید</button></form>}
     </>

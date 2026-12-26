@@ -10,7 +10,9 @@ export const FEATURES = {
 export type Feature = keyof typeof FEATURES;
 export const SETTINGS = {
   referral: { enabled: true, rewardDays: 14, rewardPlan: "basic", firstPaymentOnly: true },
-  signup: { open: true, requireInvite: false, smsLogin: true },
+  signup: { open: true, requireInvite: false, smsLogin: true,
+    // costly features (assistant, API keys, SMS) wait until the address is proved; has no effect while the server cannot send email
+    verifyEmail: true },
   features: Object.fromEntries(Object.keys(FEATURES).map((k) => [k, true])) as Record<Feature, boolean>,
   billing: { periods: [{ months: 1, fa: "ماهانه", discount: 0 }, { months: 3, fa: "سه‌ماهه", discount: 0.1 }, { months: 12, fa: "سالانه", discount: 0.2 }], vatPct: 0, gatewayOpen: true,
     // everything open to everyone: no plan limits, nothing on sale. Subscriptions already bought stay as they are.

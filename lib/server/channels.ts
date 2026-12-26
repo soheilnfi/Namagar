@@ -78,8 +78,8 @@ export async function confirmVerify(userId: number, ch: "eitaa" | "email", code:
   const r = (await db.query("DELETE FROM channel_codes WHERE code=$1 AND user_id=$2 AND expires_at>now() RETURNING pending", [`${ch}:${userId}:${code.trim()}`, userId])).rows[0];
   if (!r) return false;
   const t = open<{ token?: string; chatId?: string; email?: string }>(r.pending, `chan:${userId}`);
-  if (ch === "email") await db.query("UPDATE users SET email_verified_at=now() WHERE id=$1 AND lower(email)=lower($2)", [userId, t.email]);
-  else await db.query("INSERT INTO channel_links(user_id,channel,target) VALUES($1,'eitaa',$2) ON CONFLICT (user_id,channel) DO UPDATE SET target=EXCLUDED.target, linked_at=now()", [userId, seal(t, `chan:${userId}`)]);
+  if (ch === "email") return !!(await db.query("UPDATE users SET email_verified_at=now() WHERE id=$1 AND lower(email)=lower($2)", [userId, t.email])).rowCount;
+  await db.query("INSERT INTO channel_links(user_id,channel,target) VALUES($1,'eitaa',$2) ON CONFLICT (user_id,channel) DO UPDATE SET target=EXCLUDED.target, linked_at=now()", [userId, seal(t, `chan:${userId}`)]);
   return true;
 }
 /** Poll Telegram/Bale for "/start <code>" messages (called by the alert worker). */

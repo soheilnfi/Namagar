@@ -54,12 +54,13 @@ export async function devPhoneUser(phone: string) {
     [`${phone}@phone.namagar.test`, `کاربر ${phone.slice(-4)}`, `!dev-${randomBytes(16).toString("hex")}`, phone]);
   return r.rows[0] as { id: string; totp_enabled_at: Date | null };
 }
+type OtpPurpose = "login" | "verify" | "reset";
 export const smsAvailable = () => !!process.env.KAVENEGAR_API_KEY || process.env.NODE_ENV !== "production";
 /**
  * Issue a 6-digit code (2 min). One live code per phone+purpose; resend after 60 s. Every path that sends shares the
  * same budgets: per number (hour and day) and for the whole service (SMS_HOURLY_BUDGET), since each message costs money.
  */
-export async function issueOtp(phone: string, purpose: "login" | "verify", userId: number | null): Promise<string | null> {
+export async function issueOtp(phone: string, purpose: OtpPurpose, userId: number | null): Promise<string | null> {
   const budgets: [string, number, number][] = [[`otp:h:${phone}`, 5, 3600_000], [`otp:d:${phone}`, 20, 86400_000], ["otp:all", Number(process.env.SMS_HOURLY_BUDGET) || 300, 3600_000]];
   const reserved: string[] = []; const refund = () => reserved.forEach(giveBack);
   for (const [key, max, window] of budgets) {
@@ -73,11 +74,11 @@ export async function issueOtp(phone: string, purpose: "login" | "verify", userI
     WHERE phone_otps.created_at < now() - interval '60 seconds' RETURNING 1`, [phone, purpose, sha(`${phone}:${code}`), userId]);
   if (!r.rowCount) { refund(); return "یک دقیقه صبر کنید و دوباره درخواست کنید"; }
   const brand = process.env.BRAND_NAME || "نماگر";
-  if (!(await sendSms(phone, `کد ${purpose === "login" ? "ورود" : "تأیید"} ${brand}: ${code}\nاین کد را به کسی ندهید.`))) return "ارسال پیامک ممکن نشد";
+  if (!(await sendSms(phone, `کد ${{ login: "ورود", verify: "تأیید", reset: "بازیابی رمز" }[purpose]} ${brand}: ${code}\nاین کد را به کسی ندهید.`))) return "ارسال پیامک ممکن نشد";
   return null;
 }
 /** Check a code: at most 5 attempts, single use. Returns the stored user id (for verify) or 0 (login) on success. */
-export async function checkOtp(phone: string, purpose: "login" | "verify", code: string, consume = true): Promise<number | null> {
+export async function checkOtp(phone: string, purpose: OtpPurpose, code: string, consume = true): Promise<number | null> {
   const r = await db.query("UPDATE phone_otps SET attempts=attempts+1 WHERE phone=$1 AND purpose=$2 AND expires_at>now() AND attempts<5 RETURNING code_hash, user_id", [phone, purpose]);
   const row = r.rows[0]; if (!row || row.code_hash !== sha(`${phone}:${norm(code)}`)) return null;
   if (consume) await db.query("DELETE FROM phone_otps WHERE phone=$1 AND purpose=$2", [phone, purpose]);
@@ -153,7 +154,7 @@ export async function deleteAccount(userId: number) {
   const c = await db.connect();
   try {
     await c.query("BEGIN");
-    for (const t of ["sessions", "watchlist_items", "watchlists", "chart_layouts", "chart_templates", "chart_multi", "replay_sessions", "alerts", "push_subscriptions", "totp_backup_codes", "trade_connections", "trade_unlocks", "api_keys", "org_members", "phone_otps"]) {
+    for (const t of ["sessions", "watchlist_items", "watchlists", "chart_layouts", "chart_templates", "chart_multi", "replay_sessions", "alerts", "push_subscriptions", "totp_backup_codes", "trade_connections", "trade_unlocks", "api_keys", "org_members", "phone_otps", "password_resets"]) {
       await c.query("SAVEPOINT s"); try { await c.query(`DELETE FROM ${t} WHERE user_id=$1`, [userId]); await c.query("RELEASE SAVEPOINT s"); } catch { await c.query("ROLLBACK TO SAVEPOINT s"); }
     }
     await c.query("SAVEPOINT s"); try { await c.query("DELETE FROM portfolios WHERE user_id=$1", [userId]); await c.query("RELEASE SAVEPOINT s"); } catch { await c.query("ROLLBACK TO SAVEPOINT s"); }
